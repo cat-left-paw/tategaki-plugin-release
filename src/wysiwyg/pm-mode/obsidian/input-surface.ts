@@ -131,6 +131,11 @@ export function createInputSurface(options: {
 	presentation?: CompositionPresentationPort;
 	/** M4b (D-M4-8): the setting "display while composing", read once when a composition starts (it holds for that composition). */
 	preeditDisplay?(): PreeditDisplay;
+	/**
+	 * 1.5.0 A3c: while the paragraph plain editing's field is open the focus is the field's: a call that would give the focus to the surface (the end of a pointer gesture, a leaf that became active, a dialog that closed, the
+	 * safety net) goes to the field instead (this gives it the focus and answers true), and the surface is left alone.
+	 */
+	redirectFocus?(): boolean;
 	record?: SurfaceRecord;
 }) {
 	const { host, scrollHost, treeRoot } = options;
@@ -745,7 +750,7 @@ export function createInputSurface(options: {
 		 */
 		releaseCommitEcho(): void { commitEcho = null; },
 		/** Focus the surface (never while composing). Returns whether it holds the focus. */
-		focus: (): boolean => settleRetained(() => {
+		focus: (): boolean => options.redirectFocus?.() ? false : settleRetained(() => {
 			if (!enabled || composing) return false;
 			const had = hasFocus();
 			place();
@@ -756,6 +761,8 @@ export function createInputSurface(options: {
 			if (!had && hasFocus() && text()) caretToEnd();
 			return hasFocus();
 		}),
+		/** 1.5.0 A5 (D-A5-26): whether the surface is in use (`setEnabled`); it keeps its editable state while a composition is going on whatever this says. */
+		isEnabled: (): boolean => enabled,
 		setEnabled: (value: boolean): void => settleRetained(() => {
 			if (value === enabled) return;
 			enabled = value;

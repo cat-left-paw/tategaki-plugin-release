@@ -1,5 +1,6 @@
 import type { PmModeDocumentState } from "../pm/document-state";
-import { HIDDEN_LINE_KINDS, footnoteReferenceAt, textPositionAt } from "../input/model-position";
+import { HIDDEN_LINE_KINDS, contentEnd, contentStart, footnoteReferenceAt, textPositionAt } from "../input/model-position";
+import { fenceRole } from "../input/source-raw";
 
 /** The ends of a pointer selection in model (flat) positions, `anchor` where the gesture began. */
 export interface PointerEnds { readonly anchor: number; readonly head: number }
@@ -71,4 +72,26 @@ export function normalizePointerSelection(state: PmModeDocumentState, anchor: nu
 	// An end that moved to the other end of the range (an inner edge) leaves nothing selected: a caret.
 	if (from >= to) return { anchor: from, head: from };
 	return forward ? { anchor: from, head: to } : { anchor: to, head: from };
+}
+
+/**
+ * 1.5.0 A3d (D-A3d-12). Where a click goes that cannot put a caret where it was made: on a horizontal rule's line, a code fence's line or the frontmatter, which show no text. The legacy writing mode
+ * moves such a click to a visible place near it (`sot-pointer.ts` `normalizeOffsetToVisible`); the same here, with the place the display gives a caret in (a line of text, a blank line included; not a part, a rule, a fence or
+ * a folded section's gap). A horizontal rule and a code block's opening fence go to the head of the next such line; a closing fence goes to the end of the nearest one before it (the code's last line); the
+ * frontmatter goes to the head of the next. Where there is none in that direction, the other one. `index` is the block the click was on. Null when no line of the note takes a caret (the click then does nothing, as before).
+ */
+export function caretSnapTarget(state: PmModeDocumentState, index: number): number | null {
+	const map = state.sourceMap, count = state.blocks.length;
+	if (index < 0 || index >= count) return null;
+	const at = (i: number) => map.blockAtPm(map.pmFrom[i]);
+	const start = at(index);
+	const takesCaret = (i: number): number | null => { const block = at(i); return block.type === "line" && !HIDDEN_LINE_KINDS.has(block.kind) ? i : null; };
+	const forward = (): number | null => { for (let i = index + 1; i < count; i++) { const found = takesCaret(i); if (found !== null) return found; } return null; };
+	const backward = (): number | null => { for (let i = index - 1; i >= 0; i--) { const found = takesCaret(i); if (found !== null) return found; } return null; };
+	const closing = start.type === "line" && start.kind === "code-fence" && fenceRole(state, start.startLine) === "close";
+	const first = closing ? backward() : forward();
+	const found = first ?? (closing ? forward() : backward());
+	if (found === null) return null;
+	const block = at(found);
+	return closing === (first !== null) ? contentEnd(block) : contentStart(block);
 }

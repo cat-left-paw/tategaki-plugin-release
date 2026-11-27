@@ -529,26 +529,6 @@ body.tategaki-status-bar-hidden .status-bar {
 	touch-action: none;
 }
 
-/*
- * Book mode (measured-pagination.ts, paged-reading-mode.ts): the former inline styles of the measuring page and of the page transition.
- * Nothing else sets white-space or visibility on these elements; text-align-last is !important because the measured block has its own rules (headings: auto).
- */
-.page-content.tategaki-measure-normal-space {
-	white-space: normal;
-}
-
-.page-content.tategaki-measure-hidden {
-	visibility: hidden;
-}
-
-.tategaki-measure-last-line-start {
-	text-align-last: start !important;
-}
-
-.tategaki-pages-transition-hidden {
-	visibility: hidden;
-}
-
 .tategaki-wysiwyg-editor .ProseMirror em {
 	font-style: italic !important;
 	background: none !important;
@@ -1043,12 +1023,6 @@ ruby {
 	writing-mode: horizontal-tb;
 }
 
-/* ページ分割計測時はルビを無視する */
-.tategaki-pagination-ignore-ruby rt,
-.tategaki-pagination-ignore-ruby .tategaki-aozora-ruby-rt {
-	display: none !important;
-}
-
 /* TipTap編集時の疑似ルビ（ネイティブ<ruby>/<rt>を使わない） */
 .tategaki-wysiwyg-editor .ProseMirror .tategaki-aozora-ruby {
 	position: relative;
@@ -1413,9 +1387,7 @@ ruby {
 	margin-bottom: 3em;
 }
 
-.tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter,
-.tategaki-reading-paged-pages-container.pages-horizontal-reverse
-	.tategaki-frontmatter {
+.tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter {
 	margin-bottom: 0;
 	margin-left: 3em;
 	margin-right: 0;
@@ -1805,6 +1777,34 @@ ruby {
 	margin-right: 20px;
 }
 
+/* 操作が広い行（フォントの選択など）は、説明を上、操作を下にした全幅の縦並びにする（横並びだと、説明が 1〜2 字ずつ折り返す） */
+.tategaki-settings-item.is-stacked {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+}
+
+.tategaki-settings-item.is-stacked .tategaki-settings-item-info {
+	flex: 0 0 auto;
+	margin-right: 0;
+}
+
+.tategaki-settings-item.is-stacked .tategaki-settings-item-control {
+	flex: 0 0 auto;
+	justify-content: flex-start;
+	text-align: start;
+}
+
+.tategaki-settings-item.is-stacked .tategaki-font-setting-wrapper {
+	width: 100%;
+	min-width: 0;
+}
+
+.tategaki-settings-item.is-stacked .tategaki-settings-item-control > .tategaki-settings-select {
+	flex: 1 1 auto;
+	max-width: 100%;
+}
+
 .tategaki-settings-item-name {
 	margin-bottom: 4px;
 	font-weight: 500;
@@ -2057,7 +2057,8 @@ ruby {
 
 .tategaki-theme-selector-select {
 	flex: 1;
-	padding: 8px 12px;
+	/* 1.5.0 A6: Obsidian's select has a fixed height (--input-height); vertical padding here cut off the bottom of the text */
+	padding: 0 12px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-s);
 	background: var(--background-primary);
@@ -2557,6 +2558,26 @@ ruby {
 	padding-right: 0 !important;
 }
 
+/*
+ * Replaces the former inline `paddingTop = "0px"` / `paddingBottom = "0px"` (reading-view.ts `onOpen`). Obsidian's own
+ * `.workspace-leaf-content .view-content { padding: 12px 12px 32px; padding-bottom: max(safe-area, 32px) }` has specificity (0,2,0), above this container's
+ * `padding: 0` (0,1,0) (the left and the right have `!important`), so the book got a band of 12px above and 32px below it. The class is repeated to reach (0,3,0), as the new writing mode's
+ * content element does (`.tategaki-pm-content`).
+ */
+.tategaki-reading-view-container.tategaki-reading-view-container.tategaki-reading-view-container {
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+/*
+ * 電話では view header が内容の上に浮く: ページはそれを避ける（高さは onOpen が custom property で渡す）。class は Obsidian の body の class（`is-phone`）と重ならない名前。
+ * 上の規則より class が 1 つ多く（0,4,0）、後ろに置く。
+ */
+.tategaki-reading-view-container.tategaki-reading-view-container.tategaki-reading-view-container.tategaki-reading-phone {
+	padding-top: calc(var(--tategaki-safe-area-top, 0px) + var(--tategaki-view-header-height, 0px));
+	padding-bottom: var(--tategaki-reading-bottom-offset, 0px);
+}
+
 .tategaki-reading-toolbar-row {
 	display: flex;
 	align-items: center;
@@ -2605,6 +2626,22 @@ ruby {
 	min-width: 0;
 }
 
+/*
+ * 1.5.0 A5 (D-A5-7): the setting "Keep the toolbar on one row" (toolbar-single-row.ts puts the class on the frame). The toolbar does not wrap; what does not fit is reached by scrolling it sideways, with a thin scrollbar under it
+ * (shown only while it overflows). The buttons keep their size.
+ */
+.is-toolbar-single-row .contenteditable-toolbar.tategaki-toolbar-desktop {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: thin;
+}
+
+.is-toolbar-single-row .contenteditable-toolbar.tategaki-toolbar-desktop .contenteditable-toolbar-button,
+.is-toolbar-single-row .contenteditable-toolbar.tategaki-toolbar-desktop .contenteditable-toolbar-separator {
+	flex: 0 0 auto;
+}
+
 .contenteditable-toolbar.tiptap-toolbar-mobile {
 	display: flex;
 	align-items: center;
@@ -2632,14 +2669,6 @@ ruby {
 .tiptap-toolbar-mobile .contenteditable-toolbar-button,
 .tiptap-toolbar-mobile .contenteditable-toolbar-separator {
 	flex: 0 0 auto;
-}
-
-.tategaki-reading-toolbar-right {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 0 8px;
-	flex-shrink: 0;
 }
 
 .tategaki-reading-view-area {
@@ -2673,17 +2702,21 @@ ruby {
 	overflow: hidden;
 }
 
-.tategaki-reading-mode-badge {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 2px 8px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 999px;
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
-	font-size: 11px;
-	white-space: nowrap;
+/*
+ * B3 round 3 (R8): the page's frame, for the display setting "Show page frame" (`common.pageScale` of 1 or less; the class is put on the root by reading-view.ts `applyPageFrame`). The values are
+ * the new writing mode's, from `src/wysiwyg/pm-mode/obsidian/styles/settings-style.ts` (`computePmModeStyle`): the margins around the page `40px 32px 22px 32px`
+ * (`--tategaki-pm-page-inset`) and its shadow `0 6px 12px rgba(0,0,0,0.4)` (`--tategaki-pm-page-shadow`); outside the page is the page background color
+ * (`pageBackgroundColor`), the page itself is the background color (`backgroundColor`). The book is laid out inside the host, which is inside the margins, so the book's header, footer and scrubber are on the
+ * page; the row of buttons above the book (when the view header is hidden) is outside, above. A test compares these two values with the new writing mode's.
+ */
+.tategaki-reading-view-root.tategaki-reading-framed {
+	padding: 40px 32px 22px 32px;
+	background: var(--tategaki-reading-frame-outside, var(--background-secondary));
+}
+
+.tategaki-reading-view-root.tategaki-reading-framed .tategaki-reading-view-host {
+	box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+	background: var(--tategaki-reading-frame-paper, var(--background-primary));
 }
 
 .contenteditable-toolbar-separator {
@@ -2702,6 +2735,16 @@ ruby {
 .tategaki-pm-frame {
 	display: flex;
 	flex-direction: column;
+	/* (A5: the width is the view's: a frame that a theme makes vertical from outside would otherwise be as wide as its content, and the outline's list, a percentage of it, with it) */
+	width: 100%;
+	/* 1.5.0 A5 (D-A5-5): the page's colour (the legacy writing mode's frame has it), so that the place of the hidden toolbar is not Obsidian's bare background */
+	background: var(--tategaki-pm-frame-background, var(--background-primary));
+}
+
+/* 1.5.0 A5 (D-A5-31): the frame is the view's content element, and Obsidian's ".workspace-split.mod-root .view-content { background-color: var(--background-primary) }" (specificity 0,3,0) is stronger than the rule above (0,1,0), so the place of the
+   hidden toolbar was Obsidian's white on a page of another colour. Only the background is raised, by the repeated class (4 times: 0,4,0, above Obsidian's; a theme that is more specific than that is the theme's own choice). */
+.tategaki-pm-frame.tategaki-pm-frame.tategaki-pm-frame.tategaki-pm-frame {
+	background: var(--tategaki-pm-frame-background, var(--background-primary));
 }
 
 .tategaki-pm-frame > .tategaki-pm-toolbar.contenteditable-toolbar {
@@ -2717,6 +2760,54 @@ ruby {
 }
 
 /*
+ * 1.5.0 A1a (D-A1-6), A1h (D-A1h-1): the toolbar hidden automatically (the setting "Hide the toolbar automatically"; toolbar-auto-hide.ts puts the classes while it is on, and nothing while it is off).
+ * The toolbar keeps its place in the flow (it was laid over the body in A1a, which moved the body up by the toolbar's height and made a shown toolbar cover the text): hidden is how it looks only
+ * (opacity and no pointer), so the body is where it is with the setting off, and the Tab key can still focus a button (which shows the toolbar). The hot zone is a thin strip at the top edge
+ * that takes the pointer only while the toolbar is hidden. The short fade is cut by prefers-reduced-motion.
+ */
+.is-toolbar-auto-hide {
+	position: relative;
+}
+
+.is-toolbar-auto-hide > .tategaki-auto-hide-toolbar {
+	transition: opacity 0.15s ease;
+}
+
+.is-toolbar-auto-hide > .tategaki-auto-hide-toolbar.is-toolbar-hidden {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.is-toolbar-auto-hide > .tategaki-toolbar-hot-zone {
+	position: absolute;
+	inset-block-start: var(--tategaki-hot-zone-top, 0);
+	inset-inline: 0;
+	z-index: 31;
+	/* 1.5.0 A5 (D-A5-6): the toolbar's own height (measured by toolbar-auto-hide.ts), so that the pointer brought to where the hidden toolbar was shows it; 8px where nothing was measured */
+	height: var(--tategaki-hot-zone-height, 8px);
+	pointer-events: none;
+}
+
+.is-toolbar-auto-hide > .tategaki-toolbar-hot-zone.is-armed {
+	pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.is-toolbar-auto-hide > .tategaki-auto-hide-toolbar {
+		transition: none;
+	}
+}
+
+/*
+ * 1.5.0 A1h (D-A1h-4): the buttons of the view header that view-header-actions.ts makes (through Obsidian's `addAction`; Obsidian's own `.view-action` look is theirs). A button that cannot be used now
+ * (composing, held text: its label says why) is dimmed and shows no pointer; `aria-disabled` is what the component writes (the press does nothing).
+ */
+.view-action.tategaki-view-action[aria-disabled="true"] {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/*
  * Replaces the former inline `position:relative;overflow:hidden;padding:0` on the new writing mode's content element (pm-mode-view.ts). The class is repeated to reach
  * specificity (0,4,0), above Obsidian's own `.view-content` / `.workspace-leaf-content[data-type] .view-content` rules, so it keeps winning like the inline declaration did.
  */
@@ -2727,11 +2818,150 @@ ruby {
 }
 
 /*
- * Replaces the former inline `cssText` on the new writing mode's tab badge itself (pm-workspace.ts). The class is repeated to reach specificity (0,3,0) so it keeps winning over
+ * 1.5.0 A3e (D-A3e-1), A5 (D-A5-9: over the text and translucent again, as A3e had it; A3c round 2's R12 put it beside the text): the new writing mode's own outline (outline-panel.ts). A list at the right side of the view, below the toolbar
+ * (its top edge is the body's, written as a custom property by the panel), with the look of the legacy writing mode's and the page viewer's lists (a line on its left, its own scroll, 80% of the page colour and a blur; the header 90%).
+ * It lies over the display: opening and closing it does not change the display's width (nothing is laid out again). A caret that is revealed (the jump from the list is one) is shown to the left of it (caret-reveal.ts, `obscuredRight`);
+ * the scroll cannot pass the start of the document, so a heading in the first column of the vertical layout can stay under the (translucent) list. The width is `min(280px, 40%)` of the frame. Its text is horizontal whatever the
+ * note's direction is. It is a child of the frame, not of the body that holds the display: the body's focus safety net sends a focus that lands inside it back to the input surface.
+ */
+.tategaki-pm-frame {
+	--tategaki-pm-outline-width: min(280px, 40%);
+}
+
+.tategaki-pm-frame > .tategaki-pm-outline-panel {
+	position: absolute;
+	top: var(--tategaki-pm-outline-top, 0px);
+	right: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	width: var(--tategaki-pm-outline-width);
+	overflow: hidden;
+	border-left: 1px solid var(--background-modifier-border);
+	/* 1.5.0 A5 (D-A5-9): over the text and translucent, as the legacy writing mode's and the page viewer's lists are (the same values: 80% and a blur) */
+	background: color-mix(in srgb, var(--background-primary) 80%, transparent);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	writing-mode: horizontal-tb;
+	direction: ltr;
+	z-index: 900;
+}
+
+.tategaki-pm-outline-header {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	font-weight: 600;
+	background: color-mix(in srgb, var(--background-primary) 90%, transparent);
+}
+
+.tategaki-pm-outline-list {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 6px 0;
+	overflow: auto;
+}
+
+.tategaki-pm-outline-empty {
+	padding: 8px 12px;
+	color: var(--text-muted);
+}
+
+.tategaki-pm-outline-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 12px 6px var(--tategaki-pm-outline-indent, 12px);
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.tategaki-pm-outline-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.tategaki-pm-outline-row:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: -2px;
+}
+
+.tategaki-pm-outline-row.is-active {
+	color: var(--text-accent);
+	background: var(--background-modifier-hover);
+	font-weight: 600;
+}
+
+.tategaki-pm-outline-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.tategaki-pm-outline-toggle {
+	display: inline-flex;
+	flex: 0 0 16px;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	color: var(--text-muted);
+}
+
+.tategaki-pm-outline-toggle .svg-icon,
+.tategaki-pm-outline-folded-mark .svg-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.tategaki-pm-outline-folded-mark {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	color: var(--text-faint);
+}
+
+/* 1.5.0 A5 (D-A5-10): the balloon button of a heading that has text under it: its opening text is shown (a preview, the same as the folded heading's balloon) while the pointer is on it. It does not jump. */
+.tategaki-pm-outline-opening {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 4px;
+	color: var(--text-faint);
+}
+
+.tategaki-pm-outline-opening:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+}
+
+.tategaki-pm-outline-opening .svg-icon {
+	width: 14px;
+	height: 14px;
+}
+
+/* 1.5.0 A5 (D-A5-11): the notice of an operation that was stopped for a composition has a sentence that says what to do when the composition does not end, and the button that offers to discard it (the notice is Obsidian's, outside the Shadow DOM). */
+.tategaki-pm-notice-hint {
+	margin-top: 0.4em;
+	opacity: 0.85;
+}
+
+.tategaki-pm-notice-discard {
+	margin-top: 0.6em;
+}
+
+/*
+ * Replaces the former inline `cssText` on the badge of the paired Markdown tab (pm-workspace.ts). The class is repeated to reach specificity (0,3,0) so it keeps winning over
  * Obsidian's tab header / view header rules like the inline declarations did (the parts below keep their own rules).
  */
-.tategaki-pm-paired-badge.tategaki-pm-paired-badge.tategaki-pm-paired-badge,
-.tategaki-pm-tab-badge.tategaki-pm-tab-badge.tategaki-pm-tab-badge {
+.tategaki-pm-paired-badge.tategaki-pm-paired-badge.tategaki-pm-paired-badge {
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
@@ -2748,18 +2978,16 @@ ruby {
 }
 
 /*
- * Replaces the former inline `display:inline-flex;align-items:center;justify-content:center` and `font-size:11px;line-height:1.1` on the parts of the new writing mode's tab badge
+ * Replaces the former inline `display:inline-flex;align-items:center;justify-content:center` and `font-size:11px;line-height:1.1` on the parts of the paired Markdown tab's badge
  * (pm-workspace.ts). The badge's own class is in the selector (0,2,0), so the parts win over Obsidian's tab header rules.
  */
-.tategaki-pm-paired-badge .tategaki-pm-badge-icon,
-.tategaki-pm-tab-badge .tategaki-pm-badge-icon {
+.tategaki-pm-paired-badge .tategaki-pm-badge-icon {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 }
 
-.tategaki-pm-paired-badge .tategaki-pm-badge-text,
-.tategaki-pm-tab-badge .tategaki-pm-badge-text {
+.tategaki-pm-paired-badge .tategaki-pm-badge-text {
 	font-size: 11px;
 	line-height: 1.1;
 }
@@ -3202,168 +3430,197 @@ ruby {
 	text-overflow: ellipsis;
 }
 
-.tategaki-reading-mode-container {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	overflow: hidden;
-	background: var(--tategaki-page-background-color, var(--background-primary));
-	z-index: 10;
-}
-
-.tategaki-reading-mode-snapshot {
-	position: relative;
-	width: 100%;
-	height: 100%;
-}
-
 /* ========================================
-   実測ページネーション（Reading Mode）
+   書籍モード（ページビューア）: CSS Columns で 1 つの flow を組み、transform でページを送る
+   根 > stage > frame（1 ページの可視の箱）> flow（multicol）。section ごとの frame は重ね、active でない frame も visibility で隠す
+   （display: none にすると測れない）。flow の値（幅・高さ・column・padding・transform）は pager が CSS 変数で渡す（src/preview/book/）。
+   Origin: Nyoze src/ui/page-viewer/PageViewerWindowRoot.css（frame・flow・両端揃え・VLB1・break-before・画像・見出しの orphans/widows）@ 8cfd2dbd
    ======================================== */
 
-/* ページコンテナ全体 */
-.tategaki-reading-paged-container {
-	background: var(--tategaki-background-color, var(--background-primary));
-	overflow: hidden;
-	position: relative;
+/* flow だけが読む変数は継承させない（既定は継承。flow の変数を付け替えると子孫すべての style が無効になり、縦書きの 1 ページめくりが 100〜200 ms かかった）。
+   `--tategaki-book-image-inline / -block` は子孫の img が読むので登録しない（継承のまま）。 */
+@property --tategaki-book-flow-transform {
+	syntax: "*";
+	inherits: false;
 }
 
-/* ページビューポート（スクロール可能領域） */
-.tategaki-reading-paged-viewport {
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	overflow-x: hidden;
-	overflow-y: auto;
-	scrollbar-width: none;
-	-ms-overflow-style: none;
-	overscroll-behavior: none;
-	z-index: 10;
-	background: var(--tategaki-background-color, var(--background-primary));
+@property --tategaki-book-flow-width {
+	syntax: "*";
+	inherits: false;
 }
 
-.tategaki-reading-paged-viewport.pages-horizontal-reverse {
-	overflow-x: auto;
-	overflow-y: hidden;
-	scroll-snap-type: x mandatory;
-	scroll-padding-inline: 0px;
+@property --tategaki-book-flow-height {
+	syntax: "*";
+	inherits: false;
 }
 
-.tategaki-reading-paged-viewport.pages-vertical {
-	overflow-y: auto;
-	overflow-x: hidden;
-	scroll-snap-type: y mandatory;
+@property --tategaki-book-column-width {
+	syntax: "*";
+	inherits: false;
 }
 
-.tategaki-reading-paged-viewport::-webkit-scrollbar {
-	width: 0;
-	height: 0;
+@property --tategaki-book-column-gap {
+	syntax: "*";
+	inherits: false;
 }
 
-/* ページコンテナ（フレックスボックス） */
-.tategaki-reading-paged-pages-container {
-	display: flex;
-	flex-direction: column;
-	gap: var(--tategaki-reading-page-gap, 20px);
-	width: 100%;
-	min-height: 100%;
-	background: var(--tategaki-background-color, var(--background-primary));
+@property --tategaki-book-flow-padding {
+	syntax: "*";
+	inherits: false;
 }
 
-.tategaki-reading-paged-pages-container.pages-horizontal-reverse {
-	flex-direction: row-reverse;
-	gap: var(--tategaki-reading-page-gap, 20px);
-	width: max-content;
-	height: 100%;
-	min-height: 100%;
+/* ページめくりの効果（fade / blur）の長さ。stage に付け替えるので、継承させない: ぼかしは out が 200 ms・in が 250 ms で値が変わり、継承されると
+   そのたびに本文全部の style と layout を計算し直す（70 万字・縦書きで 1 回 100〜250 ms の停止。ぼかしだけが重かった本当の原因）。fade は 200・200 で変わらない。 */
+@property --tategaki-book-turn-duration {
+	syntax: "*";
+	inherits: false;
 }
 
-.tategaki-reading-paged-pages-container.pages-vertical {
-	flex-direction: column;
+/* 窓の大きさを変えている間 frame が持つ大きさ。frame だけが読む（継承させない: 根に付けると、変えるたびに本文全部の style を計算し直す、約 110 ms）。 */
+@property --tategaki-book-frozen-width {
+	syntax: "*";
+	inherits: false;
 }
 
-.tategaki-reading-paged-pages-container-staging {
+@property --tategaki-book-frozen-height {
+	syntax: "*";
+	inherits: false;
+}
+
+/* overflow: clip（hidden ではない）: scroll の容器にならないので、本文の中のリンクに focus が移っても frame・stage・根が scroll してページの窓がずれない。 */
+.tategaki-book-root {
 	position: absolute;
 	inset: 0;
-	visibility: hidden;
-	pointer-events: none;
-	overflow: hidden;
-	z-index: 0;
-}
-
-/* 個別ページ */
-.tategaki-page {
-	width: 100%;
-	max-width: var(--tategaki-reading-page-width, 800px);
-	height: var(--tategaki-viewport-height, 600px);
-	box-sizing: border-box;
-	padding: var(--tategaki-reading-padding-top, 40px)
-		var(--tategaki-reading-padding-right, 60px)
-		var(--tategaki-reading-padding-bottom, 40px)
-		var(--tategaki-reading-padding-left, 60px);
-	writing-mode: var(--tategaki-writing-mode, vertical-rl);
-	text-orientation: mixed;
-	direction: ltr;
+	overflow: clip;
 	background: var(--tategaki-background-color, var(--background-primary));
-	overflow: hidden;
+	color: var(--tategaki-text-color, var(--text-normal));
 	font-family: var(--tategaki-font-family, var(--font-text));
 	font-size: var(--tategaki-font-size, 16px);
 	line-height: var(--tategaki-line-height, 1.8);
 	letter-spacing: var(--tategaki-letter-spacing, 0);
-	color: var(--tategaki-text-color, var(--text-normal));
-	white-space: normal;
 }
 
-.tategaki-reading-paged-pages-container.pages-horizontal-reverse
-	.tategaki-page {
-	flex: 0 0 var(--tategaki-reading-page-width, 800px);
-	width: var(--tategaki-reading-page-width, 800px);
-	scroll-snap-align: end;
+.tategaki-book-root[data-writing-mode="vertical-rl"] {
+	writing-mode: vertical-rl;
+	text-orientation: mixed;
 }
 
-.tategaki-reading-paged-pages-container.pages-vertical .tategaki-page {
-	scroll-snap-align: start;
-}
-
-/* 縦書きモードのページ */
-.tategaki-page[data-writing-mode="vertical-rl"] {
-	text-align: justify;
-	text-align-last: start;
-	text-wrap: pretty;
-}
-
-/* 横書きモードのページ */
-.tategaki-page[data-writing-mode="horizontal-tb"] {
+.tategaki-book-root[data-writing-mode="horizontal-tb"] {
 	writing-mode: horizontal-tb;
-	text-orientation: initial;
+}
+
+.tategaki-book-stage {
+	position: absolute;
+	inset: 0;
+	overflow: clip;
+}
+
+/* 1 ページの可視の箱。inset は `ページ余白 − G/2`（負でもよい。根が切る）。clientWidth / Height がそのまま column の実測になる。 */
+.tategaki-book-frame {
+	position: absolute;
+	top: var(--tategaki-book-inset-top, 0);
+	right: var(--tategaki-book-inset-right, 0);
+	bottom: var(--tategaki-book-inset-bottom, 0);
+	left: var(--tategaki-book-inset-left, 0);
+	overflow: clip;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.tategaki-book-frame[data-active="true"] {
+	visibility: visible;
+	pointer-events: auto;
+}
+
+/* 位置を復元している間（深い位置の再描画）は、まだ組み終わっていないページを見せない。opacity にするのは、visibility が継承されるため（付け外しで本文全部の style を計算し直す）。 */
+.tategaki-book-root[data-restoring="true"] .tategaki-book-stage {
+	opacity: 0;
+}
+
+/* 遠くへ跳んでいる間（End・見出し・復元）の「待っています」の印。100 ms 以内に終われば出ない（view が data-busy を付ける）。
+   根に cursor は付けない（継承されるので、付け外しのたびに本文全部の style を計算し直す。70 万字の本で 120 ms かかった）。印は疑似要素だけ。 */
+.tategaki-book-root[data-busy="true"]::after {
+	content: "";
+	position: absolute;
+	left: 16px;
+	bottom: 16px;
+	width: 14px;
+	height: 14px;
+	box-sizing: border-box;
+	border: 2px solid var(--tategaki-text-color, var(--text-muted));
+	border-top-color: transparent;
+	border-radius: 50%;
+	opacity: 0.6;
+	animation: tategaki-book-busy-spin 0.9s linear infinite;
+	pointer-events: none;
+}
+
+@keyframes tategaki-book-busy-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tategaki-book-root[data-busy="true"]::after {
+		animation: none;
+	}
+}
+
+/* 窓の大きさを変えている間（resize の debounce の間）は、frame を前の大きさのままにする（flow の column は前の大きさのまま）。
+   縦書きは右上、横書きは左上に固定。大きさは view が根の変数に入れる。 */
+.tategaki-book-root[data-resizing="true"] .tategaki-book-frame {
+	width: var(--tategaki-book-frozen-width);
+	height: var(--tategaki-book-frozen-height);
+	bottom: auto;
+}
+
+.tategaki-book-root[data-resizing="true"][data-writing-mode="vertical-rl"] .tategaki-book-frame {
+	left: auto;
+}
+
+.tategaki-book-root[data-resizing="true"][data-writing-mode="horizontal-tb"] .tategaki-book-frame {
+	right: auto;
+}
+
+/* flow: column-fill: auto は必須（1 column = 1 ページ）。orphans / widows は 1（既定の 2 だとページの末尾に 1 行以上の空きが出る）。 */
+.tategaki-page.tategaki-book-flow {
+	box-sizing: border-box;
+	width: var(--tategaki-book-flow-width, 100%);
+	height: var(--tategaki-book-flow-height, 100%);
+	column-width: var(--tategaki-book-column-width, auto);
+	column-gap: var(--tategaki-book-column-gap, 0);
+	column-fill: auto;
+	padding: var(--tategaki-book-flow-padding, 0);
+	transform: var(--tategaki-book-flow-transform, none);
+	orphans: 1;
+	widows: 1;
+	line-break: strict;
+	word-break: normal;
+	overflow-wrap: break-word;
+	hanging-punctuation: first allow-end;
+	text-wrap: pretty;
+	text-orientation: mixed;
+	text-align: justify;
+	text-align-last: auto;
+}
+
+.tategaki-page.tategaki-book-flow[data-writing-mode="vertical-rl"] {
+	text-justify: inter-character;
+}
+
+/* 固定ページ（表紙・章扉）は CSS Columns の外。frame と同じ範囲で、flow と同じ inline 端の padding を持つ（文字の領域が同じ）。 */
+.tategaki-page.tategaki-book-fixed {
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	padding: var(--tategaki-book-flow-padding-fixed, 0);
+	overflow: hidden;
+	text-orientation: mixed;
 	text-align: justify;
 	text-align-last: start;
-	text-wrap: pretty;
 }
 
-/* ProseMirror統合 */
-.tategaki-page .ProseMirror {
-	writing-mode: inherit;
-	text-orientation: inherit;
-	font-family: inherit;
-	font-size: inherit;
-	line-height: inherit;
-	letter-spacing: inherit;
-	color: inherit;
-	background-color: transparent;
-	padding: 0 !important;
-	margin: 0 !important;
-	min-height: auto;
-	white-space: normal;
-	width: auto;
-	max-width: 100%;
-}
-
-/* ページコンテンツ */
 .tategaki-page .page-content {
 	width: 100%;
 	height: 100%;
@@ -3377,6 +3634,39 @@ ruby {
 	text-align-last: start;
 }
 
+/* VLB1: 縦書きの段落末に、折り返しの機会を与えるゼロ幅スペース（Chromium の列末の巻き戻りの回避）。空行は view が `tategaki-book-blank` を付けて除く。 */
+.tategaki-book-root[data-writing-mode="vertical-rl"] .tategaki-book-flow p::after {
+	content: "\200B" / "";
+}
+
+.tategaki-book-root[data-writing-mode="vertical-rl"] .tategaki-book-flow p.tategaki-book-blank::after {
+	content: none;
+}
+
+/* 見出しの前の改ページ（`data-tategaki-page-break-before`）。先頭の block には付けない。見出しに break-after: avoid は付けない（空きが増える）。 */
+.tategaki-book-flow [data-tategaki-page-break-before="true"]:not(:first-child) {
+	break-before: column;
+}
+
+/* ProseMirror の根。幅・高さは指定しない: 縦書きでは `max-width` が block 長（column の並び方向）の上限になり、flow の中身が根の box からはみ出して
+   2 ページ目以降へ当たり判定（選択・クリック）が届かなくなる。 */
+.tategaki-page .ProseMirror {
+	/* 他の plugin / theme が `.ProseMirror { max-width }` を書いても、この 2 つは打ち消す（上の理由） */
+	max-width: none;
+	max-height: none;
+	writing-mode: inherit;
+	text-orientation: inherit;
+	font-family: inherit;
+	font-size: inherit;
+	line-height: inherit;
+	letter-spacing: inherit;
+	color: inherit;
+	background-color: transparent;
+	padding: 0 !important;
+	margin: 0 !important;
+	white-space: normal;
+}
+
 .tategaki-page h1,
 .tategaki-page h2,
 .tategaki-page h3,
@@ -3387,6 +3677,34 @@ ruby {
 	color: var(--tategaki-heading-text-color, var(--tategaki-text-color, inherit));
 	text-align: var(--tategaki-heading-align, start);
 	text-align-last: auto;
+	orphans: 2;
+	widows: 2;
+}
+
+/* 見出しのフォントが「Obsidian の見出しフォントに合わせる」のとき（根の class。値は `var(--h1-font)` の 1 つ）: 階層ごとに Obsidian の --hN-font を使う。
+   間に別のカスタムプロパティを挟まない: Obsidian の既定の `inherit` がそのカスタムプロパティ自身への keyword になり、h2〜h6 に h1 のフォントが当たる。 */
+.tategaki-book-root.tategaki-heading-font-obsidian .tategaki-page h1 {
+	font-family: var(--h1-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-book-root.tategaki-heading-font-obsidian .tategaki-page h2 {
+	font-family: var(--h2-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-book-root.tategaki-heading-font-obsidian .tategaki-page h3 {
+	font-family: var(--h3-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-book-root.tategaki-heading-font-obsidian .tategaki-page h4 {
+	font-family: var(--h4-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-book-root.tategaki-heading-font-obsidian .tategaki-page h5 {
+	font-family: var(--h5-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-book-root.tategaki-heading-font-obsidian .tategaki-page h6 {
+	font-family: var(--h6-font, var(--tategaki-font-family, inherit));
 }
 
 .tategaki-page .page-content p,
@@ -3401,166 +3719,354 @@ ruby {
 	text-align-last: start;
 }
 
-.tategaki-page .page-content .tategaki-continued-block {
-	text-align-last: justify;
-}
-.tategaki-page .page-content .tategaki-continued-block-short-last {
-	text-align-last: start;
-}
-
-/* ルビの設定 */
-.tategaki-reading-paged-container .tategaki-page ruby {
+/* ルビ */
+.tategaki-book-root .tategaki-page ruby {
 	ruby-align: center;
 	ruby-position: over;
-	font-size: inherit !important; /* Japanese-novel-rubyの影響を受けないようにする */
+	font-size: inherit !important; /* Japanese-novel-ruby の影響を受けないようにする */
 }
 
-/* ルビのベーステキスト（親文字）のサイズをリセット */
-.tategaki-reading-paged-container .tategaki-page ruby rb,
-.tategaki-reading-paged-container .tategaki-page ruby > :not(rt) {
+.tategaki-book-root .tategaki-page ruby rb,
+.tategaki-book-root .tategaki-page ruby > :not(rt) {
 	font-size: 1em !important;
 }
 
 /* 書籍モードのルビサイズ - Japanese-novel-ruby プラグインの設定よりも優先 */
-/* セレクタの詳細度を最大限に上げて、Japanese-novel-rubyの影響を完全に無効化 */
-.tategaki-reading-paged-container .tategaki-page[data-page] rt,
-.tategaki-reading-paged-container .tategaki-page[data-page] .page-content rt,
-.tategaki-reading-paged-container .tategaki-page rt {
+.tategaki-book-root .tategaki-page rt {
 	all: revert !important; /* ブラウザのデフォルトスタイルに戻す */
-	/* 必要なプロパティを再設定 */
 	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em) !important;
 	line-height: 1.2 !important;
 	writing-mode: inherit !important;
 	text-orientation: inherit !important;
 }
 
-/* ========================================
- * ページ遷移効果（書籍モード用）
- * ======================================== */
-
-/* フェード効果 */
-.tategaki-reading-paged-pages-container.page-transition-fade-out {
-	animation: tategaki-page-fade-out 200ms ease-in forwards;
+/* 画像: inline の上限は column の幅（pitch ではない。gap/2 の padding に食い込む）、block の上限は frame の block 長。回転せず、小さい画像は拡大しない。 */
+.tategaki-book-flow img {
+	max-inline-size: var(--tategaki-book-image-inline, 100%);
+	max-block-size: var(--tategaki-book-image-block, 100%);
+	object-fit: contain;
+	break-inside: avoid;
 }
 
-.tategaki-reading-paged-pages-container.page-transition-fade-in {
-	animation: tategaki-page-fade-in 200ms ease-out forwards;
+/* 画像が大きさを指定したとき（`![[x.png|200]]`・`|200x100`、`data-tategaki-width`）: 書いている所と同じに、物理の幅と高さの**両方**を N px 以下にする（縦横比は保つ、小さい画像は
+   拡大しない）。frame の上限（上）を超えない。縦書きは inline 側が物理の高さ・block 側が物理の幅なので、どちらも同じ N を使えば書字方向を分けなくてよい。変数は view が img へ付ける
+   （`--tategaki-book-image-width`）。 */
+.tategaki-book-flow img[data-tategaki-width] {
+	max-inline-size: min(var(--tategaki-book-image-inline, 100%), var(--tategaki-book-image-width, 100000px));
+	max-block-size: min(var(--tategaki-book-image-block, 100%), var(--tategaki-book-image-width, 100000px));
 }
 
-@keyframes tategaki-page-fade-out {
-	from {
-		opacity: 1;
-	}
-	to {
-		opacity: 0;
-	}
+/* 表紙・章扉の画像（flow の上限の変数を持たない）: 指定した N と、置かれた箱の大きさ */
+.tategaki-book-fixed img[data-tategaki-width] {
+	max-inline-size: min(100%, var(--tategaki-book-image-width, 100000px));
+	max-block-size: min(100%, var(--tategaki-book-image-width, 100000px));
 }
 
-@keyframes tategaki-page-fade-in {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
+/* code と表は column の外へはみ出させない */
+.tategaki-book-flow pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	text-align: start;
+	max-inline-size: 100%;
 }
 
-/* ブラー効果 */
-.tategaki-reading-paged-pages-container.page-transition-blur-out {
-	animation: tategaki-page-blur-out 200ms ease-in forwards;
+.tategaki-book-flow table {
+	table-layout: fixed;
+	inline-size: 100%;
+	overflow-wrap: anywhere;
 }
 
-.tategaki-reading-paged-pages-container.page-transition-blur-in {
-	animation: tategaki-page-blur-in 250ms ease-out forwards;
+.tategaki-book-flow td,
+.tategaki-book-flow th {
+	text-align: start;
 }
 
-@keyframes tategaki-page-blur-out {
-	from {
-		opacity: 1;
-		filter: blur(0);
-	}
-	to {
-		opacity: 0;
-		filter: blur(8px);
-	}
-}
-
-@keyframes tategaki-page-blur-in {
-	from {
-		opacity: 0;
-		filter: blur(8px);
-	}
-	to {
-		opacity: 1;
-		filter: blur(0);
-	}
-}
-
-/* マスクを使った擬似スライド効果（スクロールと独立） */
-.page-transition-mask {
+/* header / footer: 余白の帯の中の overlay（frame・flow の大きさに加わらない。pointer-events: none） */
+.tategaki-book-header,
+.tategaki-book-footer {
 	position: absolute;
-	top: 0;
 	left: 0;
-	width: 100%;
-	height: 100%;
+	right: 0;
+	height: 24px;
+	display: flex;
+	align-items: center;
+	padding: 0 16px;
+	box-sizing: border-box;
+	font-size: 12px;
+	color: var(--tategaki-text-color, var(--text-muted));
 	background: var(--tategaki-background-color, var(--background-primary));
-	z-index: 100;
+	opacity: 0.7;
+	writing-mode: horizontal-tb !important;
+	text-orientation: mixed !important;
+	pointer-events: none;
+	z-index: 3;
+}
+
+/* 表紙（ページ番号 0）では header・footer を出さない（本文のページではない）。 */
+.tategaki-book-header.is-cover-hidden,
+.tategaki-book-footer.is-cover-hidden {
+	display: none;
+}
+
+.tategaki-book-header {
+	top: 0;
+}
+
+.tategaki-book-footer {
+	bottom: 0;
+}
+
+.tategaki-book-header.align-left,
+.tategaki-book-footer.align-left {
+	justify-content: flex-start;
+}
+
+.tategaki-book-header.align-center,
+.tategaki-book-footer.align-center {
+	justify-content: center;
+}
+
+.tategaki-book-header.align-right,
+.tategaki-book-footer.align-right {
+	justify-content: flex-end;
+}
+
+/* 下の scrubber（B2）。本文の上に重ねた overlay（本文を押し下げない）。書字方向に関わらず横書き・左から右。普段は見えず、ポインタが乗った・focus がある・ドラッグ中
+   （`is-active`）だけ見える。rail は当たりの範囲が見える線より高い（線は ::before）。z-index は header・footer（3）より上。 */
+.tategaki-book-scrubber-zone {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 4;
+	box-sizing: border-box;
+	height: 28px;
+	display: flex;
+	align-items: center;
+	padding: 0 20px;
+	writing-mode: horizontal-tb !important;
+	text-orientation: mixed !important;
+	direction: ltr;
+}
+
+/* 位置を復元している間（まだページが決まっていない）は出さない。 */
+.tategaki-book-root[data-restoring="true"] .tategaki-book-scrubber-zone {
+	display: none;
+}
+
+.tategaki-book-scrubber-rail {
+	position: relative;
+	width: 100%;
+	height: 24px;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.15s ease;
+	touch-action: none;
+	background: transparent;
+}
+
+.tategaki-book-scrubber-rail::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	height: 3px;
+	margin-top: -1.5px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 16%, transparent);
+	transition: height 0.15s ease, background 0.15s ease;
 	pointer-events: none;
 }
 
-/* 縦書き: 右→左にマスクを流す（次ページが左から出てくる印象） */
-.page-transition-mask.slide-horizontal {
-	animation: tategaki-mask-slide-horizontal 350ms ease-out forwards;
+.tategaki-book-scrubber-rail:focus-visible {
+	outline: 2px solid var(--interactive-accent, currentColor);
+	outline-offset: 3px;
 }
 
-@keyframes tategaki-mask-slide-horizontal {
+.tategaki-book-scrubber-zone:hover .tategaki-book-scrubber-rail,
+.tategaki-book-scrubber-zone:focus-within .tategaki-book-scrubber-rail,
+.tategaki-book-scrubber-zone.is-active .tategaki-book-scrubber-rail {
+	opacity: 1;
+}
+
+.tategaki-book-scrubber-zone:hover .tategaki-book-scrubber-rail::before,
+.tategaki-book-scrubber-zone:focus-within .tategaki-book-scrubber-rail::before {
+	height: 4px;
+	margin-top: -2px;
+	background: color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 22%, transparent);
+}
+
+.tategaki-book-scrubber-zone.is-active .tategaki-book-scrubber-rail::before {
+	height: 5px;
+	margin-top: -2.5px;
+	background: color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 30%, transparent);
+}
+
+.tategaki-book-scrubber-thumb {
+	position: absolute;
+	top: 50%;
+	left: var(--tategaki-book-scrubber-position, 0%);
+	width: 10px;
+	height: 10px;
+	margin: -5px 0 0 -5px;
+	border-radius: 50%;
+	background: var(--tategaki-heading-text-color, var(--tategaki-text-color, currentColor));
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--tategaki-page-background-color, var(--background-primary)) 70%, transparent);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.15s ease, transform 0.1s ease;
+	z-index: 1;
+}
+
+.tategaki-book-scrubber-zone:hover .tategaki-book-scrubber-thumb,
+.tategaki-book-scrubber-zone:focus-within .tategaki-book-scrubber-thumb {
+	opacity: 0.95;
+}
+
+.tategaki-book-scrubber-zone.is-active .tategaki-book-scrubber-thumb {
+	opacity: 1;
+	transform: scale(1.3);
+	background: var(--interactive-accent, currentColor);
+}
+
+/* 「X / Y」: bar が見えている間だけ。rail の右端の上に浮かせる（rail の幅を変えないように、flex の外）。footer のページ番号を出さない設定でも位置が分かる。 */
+.tategaki-book-scrubber-label {
+	position: absolute;
+	right: 20px;
+	bottom: 24px;
+	padding: 3px 8px;
+	border-radius: 10px;
+	font-size: 11px;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--tategaki-text-color, var(--text-muted));
+	background: color-mix(in srgb, var(--tategaki-page-background-color, var(--background-primary)) 88%, transparent);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 12%, transparent);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.15s ease;
+}
+
+.tategaki-book-scrubber-zone:hover .tategaki-book-scrubber-label,
+.tategaki-book-scrubber-zone:focus-within .tategaki-book-scrubber-label,
+.tategaki-book-scrubber-zone.is-active .tategaki-book-scrubber-label {
+	opacity: 0.95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tategaki-book-scrubber-rail,
+	.tategaki-book-scrubber-rail::before,
+	.tategaki-book-scrubber-thumb,
+	.tategaki-book-scrubber-label {
+		transition: none;
+	}
+}
+
+/* ページめくりの効果: 読み手の操作でページが変わったときだけ、stage（fade / blur）か mask と overlay（slide）を動かす。flow の transform は触らない。 */
+.tategaki-book-stage.is-turning-fade-out {
+	animation: tategaki-book-fade-out var(--tategaki-book-turn-duration, 200ms) ease-in forwards;
+}
+
+.tategaki-book-stage.is-turning-fade-in {
+	animation: tategaki-book-fade-in var(--tategaki-book-turn-duration, 200ms) ease-out;
+}
+
+.tategaki-book-stage.is-turning-blur-out {
+	animation: tategaki-book-blur-out var(--tategaki-book-turn-duration, 200ms) ease-in forwards;
+}
+
+.tategaki-book-stage.is-turning-blur-in {
+	animation: tategaki-book-blur-in var(--tategaki-book-turn-duration, 250ms) ease-out;
+}
+
+@keyframes tategaki-book-fade-out {
 	from {
-		transform: translateX(0);
+		opacity: 1;
 	}
 	to {
-		transform: translateX(-100%);
+		opacity: 0;
 	}
 }
 
-/* 縦書き戻る: 左→右にマスクを流す（前ページが右から出てくる印象） */
-.page-transition-mask.slide-horizontal-reverse {
-	animation: tategaki-mask-slide-horizontal-reverse 200ms ease-out forwards;
-}
-
-@keyframes tategaki-mask-slide-horizontal-reverse {
+@keyframes tategaki-book-fade-in {
 	from {
-		transform: translateX(0);
+		opacity: 0;
 	}
 	to {
-		transform: translateX(100%);
+		opacity: 1;
 	}
 }
 
-/* 横書き: 上→下にマスクを流す（次ページが下から出てくる印象） */
-.page-transition-mask.slide-vertical {
-	animation: tategaki-mask-slide-vertical 350ms ease-out forwards;
-}
-
-@keyframes tategaki-mask-slide-vertical {
+@keyframes tategaki-book-blur-out {
 	from {
-		transform: translateY(0);
+		opacity: 1;
+		filter: blur(0);
 	}
 	to {
-		transform: translateY(100%);
+		opacity: 0;
+		filter: blur(8px);
 	}
 }
 
-/* 横書き戻る: 下→上にマスクを流す（前ページが上から出てくる印象） */
-.page-transition-mask.slide-vertical-reverse {
-	animation: tategaki-mask-slide-vertical-reverse 200ms ease-out forwards;
-}
-
-@keyframes tategaki-mask-slide-vertical-reverse {
+@keyframes tategaki-book-blur-in {
 	from {
-		transform: translateY(0);
+		opacity: 0;
+		filter: blur(8px);
 	}
 	to {
-		transform: translateY(-100%);
+		opacity: 1;
+		filter: blur(0);
+	}
+}
+
+.tategaki-book-turn-mask,
+.tategaki-book-turn-overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	pointer-events: none;
+	opacity: 0;
+}
+
+.tategaki-book-turn-mask {
+	background: var(--tategaki-background-color, var(--background-primary));
+}
+
+@keyframes tategaki-book-slide-layer {
+	from {
+		transform: translateX(0%);
+	}
+	to {
+		transform: translateX(var(--tategaki-book-slide-exit-x, 0%));
+	}
+}
+
+.tategaki-book-turn-mask.is-turning-slide {
+	opacity: 1;
+	animation: tategaki-book-slide-layer var(--tategaki-book-turn-duration, 350ms) ease-out forwards;
+}
+
+.tategaki-book-turn-overlay.is-turning-slide {
+	opacity: 1;
+	background: linear-gradient(
+		to right,
+		transparent,
+		color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 14%, transparent) 45%,
+		transparent 85%
+	);
+	animation: tategaki-book-slide-layer var(--tategaki-book-turn-duration, 350ms) ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tategaki-book-stage.is-turning-fade-out,
+	.tategaki-book-stage.is-turning-fade-in,
+	.tategaki-book-stage.is-turning-blur-out,
+	.tategaki-book-stage.is-turning-blur-in,
+	.tategaki-book-turn-mask.is-turning-slide,
+	.tategaki-book-turn-overlay.is-turning-slide {
+		animation: none;
 	}
 }
 
@@ -3632,48 +4138,48 @@ ruby {
 }
 
 /* 書籍モード：見出し区切り線 */
-.tategaki-reading-paged-container.tategaki-heading-divider-h1 .tategaki-page h1,
-.tategaki-reading-paged-container.tategaki-heading-divider-h1 .tategaki-page .ProseMirror h1 {
+.tategaki-book-root.tategaki-heading-divider-h1 .tategaki-page h1,
+.tategaki-book-root.tategaki-heading-divider-h1 .tategaki-page .ProseMirror h1 {
 	border-block-end: 1px solid var(
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
 	padding-block-end: 0.15em !important;
 }
-.tategaki-reading-paged-container.tategaki-heading-divider-h2 .tategaki-page h2,
-.tategaki-reading-paged-container.tategaki-heading-divider-h2 .tategaki-page .ProseMirror h2 {
+.tategaki-book-root.tategaki-heading-divider-h2 .tategaki-page h2,
+.tategaki-book-root.tategaki-heading-divider-h2 .tategaki-page .ProseMirror h2 {
 	border-block-end: 1px solid var(
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
 	padding-block-end: 0.15em !important;
 }
-.tategaki-reading-paged-container.tategaki-heading-divider-h3 .tategaki-page h3,
-.tategaki-reading-paged-container.tategaki-heading-divider-h3 .tategaki-page .ProseMirror h3 {
+.tategaki-book-root.tategaki-heading-divider-h3 .tategaki-page h3,
+.tategaki-book-root.tategaki-heading-divider-h3 .tategaki-page .ProseMirror h3 {
 	border-block-end: 1px solid var(
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
 	padding-block-end: 0.15em !important;
 }
-.tategaki-reading-paged-container.tategaki-heading-divider-h4 .tategaki-page h4,
-.tategaki-reading-paged-container.tategaki-heading-divider-h4 .tategaki-page .ProseMirror h4 {
+.tategaki-book-root.tategaki-heading-divider-h4 .tategaki-page h4,
+.tategaki-book-root.tategaki-heading-divider-h4 .tategaki-page .ProseMirror h4 {
 	border-block-end: 1px solid var(
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
 	padding-block-end: 0.15em !important;
 }
-.tategaki-reading-paged-container.tategaki-heading-divider-h5 .tategaki-page h5,
-.tategaki-reading-paged-container.tategaki-heading-divider-h5 .tategaki-page .ProseMirror h5 {
+.tategaki-book-root.tategaki-heading-divider-h5 .tategaki-page h5,
+.tategaki-book-root.tategaki-heading-divider-h5 .tategaki-page .ProseMirror h5 {
 	border-block-end: 1px solid var(
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
 	padding-block-end: 0.15em !important;
 }
-.tategaki-reading-paged-container.tategaki-heading-divider-h6 .tategaki-page h6,
-.tategaki-reading-paged-container.tategaki-heading-divider-h6 .tategaki-page .ProseMirror h6 {
+.tategaki-book-root.tategaki-heading-divider-h6 .tategaki-page h6,
+.tategaki-book-root.tategaki-heading-divider-h6 .tategaki-page .ProseMirror h6 {
 	border-block-end: 1px solid var(
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
@@ -3698,8 +4204,7 @@ ruby {
 	margin-bottom: 3em !important;
 }
 
-.tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter,
-.tategaki-page[style*="vertical-rl"] .tategaki-frontmatter {
+.tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter {
 	margin-bottom: 0 !important;
 	margin-left: 3em !important;
 	margin-right: 0 !important;
@@ -4481,6 +4986,31 @@ ruby {
 	font-size: 1.05em;
 }
 
+/* 見出しのフォントが「Obsidian の見出しフォントに合わせる」のとき: 見出しの階層ごとに Obsidian の --hN-font を使う（Obsidian に変数がなければ本文のフォント） */
+.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-1 {
+	font-family: var(--h1-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-2 {
+	font-family: var(--h2-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-3 {
+	font-family: var(--h3-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-4 {
+	font-family: var(--h4-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-5 {
+	font-family: var(--h5-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-6 {
+	font-family: var(--h6-font, var(--tategaki-font-family, inherit));
+}
+
 .tategaki-sot-line.tategaki-md-blockquote {
 	background-color: var(--background-secondary);
 	border-radius: 6px;
@@ -4567,8 +5097,11 @@ ruby {
 	color: var(--tategaki-text-color, var(--tategaki-app-text-normal));
 }
 
+/* 1.5.0 A5 (D-A5-28): the accent is the callout's colour as it is. Obsidian 1.15 defines `--callout-color` as a colour ("#086ddd"), so `rgb(var(--callout-color))` was an invalid colour there and every `color-mix` below (the background, the
+   border, the icon) was dropped. The versions before 1.15 and the themes that follow them define it as the three numbers of an RGB colour ("8, 109, 221"): the view's root has the mark `data-tategaki-callout-channels`
+   (callout-colors.ts; both writing modes) and the next rule puts the numbers in `rgb()`. */
 .tategaki-md-callout-widget-content .callout {
-	--tategaki-callout-accent: rgb(var(--callout-color, 128, 128, 128));
+	--tategaki-callout-accent: var(--callout-color, rgb(128, 128, 128));
 	--callout-title-color: var(
 		--tategaki-text-color,
 		var(--tategaki-app-text-normal)
@@ -4590,6 +5123,10 @@ ruby {
 	) !important;
 	box-shadow: none;
 	mix-blend-mode: normal !important;
+}
+
+[data-tategaki-callout-channels] .tategaki-md-callout-widget-content .callout {
+	--tategaki-callout-accent: rgb(var(--callout-color, 128, 128, 128));
 }
 
 .tategaki-md-callout-widget-content .callout-title,
@@ -4632,6 +5169,48 @@ ruby {
 
 .tategaki-md-callout-widget-content .callout.is-collapsed .callout-content {
 	display: none;
+}
+
+/*
+ * 1.5.0 A5 (D-A5-29, D-A5-30; the parts' rules of the new writing mode). A part (a callout, a table, a math block) is not in the display's shadow tree: it is drawn in the host's light DOM, in a `tategaki-pm-part` that is a
+ * child of the `tategaki-pm-host` element, and shown through a slot (pm/slot-parts.ts), so the rules for it are here (the stylesheet of the shadow tree does not reach it) and carry `tategaki-pm-host > tategaki-pm-part`, which the
+ * legacy writing mode's lines do not have. The values that are inherited (the writing mode, the variables) come to a part through its slot from the display's root.
+ *
+ * A callout in a vertical document is vertical (the host has `data-tategaki-pm-vertical`, mount.ts): the inner box takes the display's writing mode instead of the legacy mode's horizontal one, has no height limit and no scroll
+ * of its own (a long callout is columns that go on, as the text does), and Obsidian's physical margin and padding (written for the horizontal layout: the 24px of the callout's start side is on the left) are written again
+ * in logical terms. A table, a code block and a math block inside stay horizontal boxes (as they are in the text), and the content box scrolls (Obsidian's `overflow-x: auto`), so a box longer than the column is not cut by the
+ * callout's `overflow: hidden`. The fold's arrow points along the columns (to the left in `vertical-rl`) while the callout is open, and down while it is collapsed.
+ */
+tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-inner {
+	writing-mode: inherit;
+	text-orientation: inherit;
+	max-block-size: none;
+	overflow: visible;
+}
+
+tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout {
+	margin: 0;
+	margin-block: 1em;
+	padding: 0;
+	padding-block: var(--size-4-3, 12px);
+	padding-inline: var(--size-4-6, 24px) var(--size-4-3, 12px);
+}
+
+tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-content .callout {
+	margin-block-start: 20px;
+}
+
+tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold .svg-icon {
+	transform: rotate(90deg);
+}
+
+tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold.is-collapsed .svg-icon {
+	transform: none;
+}
+
+tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-content :is(table, pre, .math-block) {
+	writing-mode: horizontal-tb;
+	text-orientation: mixed;
 }
 
 .tategaki-sot-line.tategaki-md-footnote-def {
@@ -4949,6 +5528,32 @@ ruby {
 	background: var(--tategaki-surface-emphasis-bg);
 	color: var(--text-normal);
 	border-color: var(--background-modifier-border);
+}
+
+/*
+ * 1.5.0 A6 (D-A6-31): the whole header row is filled (both writing modes). Obsidian 1.15.1 paints every second header cell with
+ * `--table-column-alt-background` (`.markdown-rendered thead tr>th:nth-child(2n+2)`, (0,2,3); the table's own background, transparent, by default),
+ * which won over the rule above (0,1,1) and left the header filled in every other column. Two classes and four elements (0,2,4) win over it.
+ */
+.tategaki-md-table-widget-content.markdown-rendered table thead tr > th,
+.tategaki-md-table-widget-content.markdown-rendered table thead tr > td {
+	background: var(--tategaki-surface-emphasis-bg);
+}
+
+/*
+ * 1.5.0 A5 (D-A5-30): a table of the new writing mode is its cells' rules, not a frame around the whole (the widget's own box, with its border, radius and background, made a second frame outside the table's own outer rules), and the
+ * rules are the display's table colour (`--tategaki-table-border`: the text colour at 40%, defined in the display's stylesheet and inherited here through the slot; the theme's `--background-modifier-border` is the 28% mix and is faint).
+ * The legacy writing mode's table is as it was (these rules carry `tategaki-pm-part`, which its lines do not have). The cells' rule is 1px all round and has to win over Obsidian's `.markdown-rendered td / th`
+ * (0,1,1), `thead tr>th` (0,1,3) and its first/last-child width rules (0,2,3), and over the rule above (0,1,1): two classes and four elements (0,2,4).
+ */
+tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-inner {
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+
+tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-rendered table :is(th, td) {
+	border: 1px solid var(--tategaki-table-border, var(--background-modifier-border));
 }
 
 .tategaki-sot-line.tategaki-md-deflist-hidden {
@@ -5632,27 +6237,27 @@ ruby {
 
 /* 章扉ページの見出しサイズ */
 .tategaki-title-page-heading:is(h1) {
-	font-size: 2em;
+	font-size: calc(2em * var(--tategaki-heading-scale, 1));
 }
 
 .tategaki-title-page-heading:is(h2) {
-	font-size: 1.75em;
+	font-size: calc(1.75em * var(--tategaki-heading-scale, 1));
 }
 
 .tategaki-title-page-heading:is(h3) {
-	font-size: 1.5em;
+	font-size: calc(1.5em * var(--tategaki-heading-scale, 1));
 }
 
 .tategaki-title-page-heading:is(h4) {
-	font-size: 1.25em;
+	font-size: calc(1.25em * var(--tategaki-heading-scale, 1));
 }
 
 .tategaki-title-page-heading:is(h5) {
-	font-size: 1.125em;
+	font-size: calc(1.125em * var(--tategaki-heading-scale, 1));
 }
 
 .tategaki-title-page-heading:is(h6) {
-	font-size: 1em;
+	font-size: calc(1em * var(--tategaki-heading-scale, 1));
 }
 
 /* ─── compat チェックリスト (Nyoze 方式: li[data-checked]) ────────────────── */
@@ -5730,4 +6335,79 @@ ruby {
 
 .tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .tategaki-heading-fold-toggle.is-folded::before {
 	content: "▼";
+}
+
+/* Keep the display menu alongside the first row, outside its scroll area. */
+.contenteditable-toolbar.tategaki-command-toolbar {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	padding: 8px;
+	min-width: 0;
+	writing-mode: horizontal-tb;
+	direction: ltr;
+	background-color: var(--background-secondary);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tategaki-command-toolbar > .contenteditable-toolbar {
+	background: transparent;
+	border: 0;
+	padding: 0;
+}
+
+.tategaki-command-toolbar .contenteditable-toolbar-button {
+	/* Match the height of the separators when icons use a smaller size. */
+	min-block-size: 24px;
+}
+
+.tategaki-command-toolbar > button[data-command="toolbarDisplay"] {
+	flex: 0 0 auto;
+}
+
+.tategaki-funding-link {
+	display: block;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+/* A6: heading scale for the legacy writing mode and the page viewer. */
+.tategaki-sot-line.tategaki-md-heading-1 {
+	font-size: calc(1.6em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-sot-line.tategaki-md-heading-2 {
+	font-size: calc(1.45em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-sot-line.tategaki-md-heading-3 {
+	font-size: calc(1.3em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-sot-line.tategaki-md-heading-4 {
+	font-size: calc(1.2em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-sot-line.tategaki-md-heading-5 {
+	font-size: calc(1.1em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-sot-line.tategaki-md-heading-6 {
+	font-size: calc(1.05em * var(--tategaki-heading-scale, 1));
+}
+
+/* Match the specificity of Obsidian’s bare h1–h6 rules so frontmatter classes keep their own typography.
+   Use Obsidian’s --hN-size, with Chromium’s default heading sizes for environments without those variables. */
+:where(.tategaki-page) h1 {
+	font-size: calc(var(--h1-size, 2em) * var(--tategaki-heading-scale, 1));
+}
+:where(.tategaki-page) h2 {
+	font-size: calc(var(--h2-size, 1.5em) * var(--tategaki-heading-scale, 1));
+}
+:where(.tategaki-page) h3 {
+	font-size: calc(var(--h3-size, 1.17em) * var(--tategaki-heading-scale, 1));
+}
+:where(.tategaki-page) h4 {
+	font-size: calc(var(--h4-size, 1em) * var(--tategaki-heading-scale, 1));
+}
+:where(.tategaki-page) h5 {
+	font-size: calc(var(--h5-size, 0.83em) * var(--tategaki-heading-scale, 1));
+}
+:where(.tategaki-page) h6 {
+	font-size: calc(var(--h6-size, 0.67em) * var(--tategaki-heading-scale, 1));
 }

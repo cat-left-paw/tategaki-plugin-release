@@ -14,7 +14,7 @@
 //   turning the setting on); the lending's `isLent` stands for `isPointerSelecting`. The follow runs inside the reveal's one step (`caret-reveal.ts`, D-M3-8: not twice) and, for a
 //   composition (which the reveal leaves alone), in the display job. The caret it follows is the display's, or the input surface's own while a composition or held text is there
 //   (V's pending caret). The tail spacer is a block after the last chunk, a widget at the end of the display document (`pm/decorations.ts` `tailSpacerDecorations`): the root's own box
-//   is as wide as the view and the chunks overflow it, so the root's padding (V's `padding-block-end` on its content element) adds no scrollable length here. It exists only while Typewriter is on.
+//   is as wide as the view and the chunks overflow it, so the root's padding (V's `padding-block-end` on its content element) adds no scrollable length here. It exists whatever Typewriter, the plain views and the focus are (A3d E15).
 import { resolveSoTTypewriterScrollPlan } from "../../sot/sot-typewriter-scroll";
 import { resolveSoTTypewriterSuppressionDecision, type SoTTypewriterSuppressionState } from "../../sot/sot-typewriter-suppression";
 import { computeSoTScrollPastEndExtent } from "../../sot/sot-scroll-past-end";
@@ -46,9 +46,9 @@ export function planTypewriterFollow(input: { viewport: DOMRect; caret: Placemen
 	return { axis: plan.scrollAxis, delta: plan.scrollDelta };
 }
 
-/** The tail spacer's extent in CSS px: one viewport's main-axis size (V: ratio 1), 0 while Typewriter is off. */
-export function tailSpacerExtent(settings: Pick<PmModeDisplaySettings, "typewriter">, vertical: boolean, clientWidth: number, clientHeight: number): number {
-	return settings.typewriter ? Math.round(computeSoTScrollPastEndExtent(vertical ? clientWidth : clientHeight)) : 0;
+/** The tail spacer's extent in CSS px: one viewport's main-axis size (V: ratio 1). 1.5.0 A3d E15 (D-A3d-14): always, as the legacy writing mode's (`sot-scroll-past-end.ts`): Typewriter, the plain views and the focus do not change it. */
+export function tailSpacerExtent(vertical: boolean, clientWidth: number, clientHeight: number): number {
+	return Math.round(computeSoTScrollPastEndExtent(vertical ? clientWidth : clientHeight));
 }
 
 export function createTypewriter(options: {

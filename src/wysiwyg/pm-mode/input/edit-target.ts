@@ -34,7 +34,11 @@ export type BlockedReason =
 	| "atom-neighbor"
 	/** Between blocks (no text position). */
 	| "gap"
-	| "newline-in-payload";
+	| "newline-in-payload"
+	/** 1.5.0 A1c, A1d (R2, R6): a command's new source would join the line below it into a heading (a `---`/`===` under a plain line), start an HTML block, or join a quote with the callout below it; the display model does not read those, Markdown does. */
+	| "setext"
+	| "html-start"
+	| "callout-join";
 
 /**
  * The edit's target in the model document (flat, `state.doc`). The display selection and every plan

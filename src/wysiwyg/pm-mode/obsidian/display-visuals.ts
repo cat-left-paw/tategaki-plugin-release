@@ -116,6 +116,8 @@ export function createDisplayVisuals(options: {
 	affinity(): "head" | "end";
 	settings(): PmModeDisplaySettings;
 	isEligible(): boolean;
+	/** 1.5.0 A3d R3 (D-A3d-17): the note's own editor has the focus (and the surface and the paragraph plain editing's field do not): the caret and the band are drawn for it, with none of what belongs to the surface. */
+	noteLive?(): boolean;
 	/** `caret-reveal.ts`'s `requestDisplay`: the job (its reads; it returns its writes) runs in the next display frame, once. */
 	requestFrame(job: () => (() => void) | void): void;
 	/** R2-2 (J28): the job scrolled (Typewriter's follow of a composition, or turned on): keep the caret's line where it is through the chunk resizes, as the reveal does (`chunk-skip.ts`'s `keepAfterReveal`). */
@@ -147,12 +149,13 @@ export function createDisplayVisuals(options: {
 		return typewriter.follow(() => planTypewriterFollow({ viewport: context.box, caret: caret.rect, writingMode: context.writingMode, settings: options.settings() }));
 	};
 
-	const hide = (): void => {
+	/** `extent`: the tail spacer's size read in this frame's reads (A3d E15, D-A3d-14: the spacer is one viewport whether the caret is drawn or not), or null when it could not be read (the window is gone). */
+	const hide = (extent: number | null): void => {
 		counts.hidden++;
 		pseudoCaret.set(null, "horizontal", { color: "" });
 		band.set(null);
 		setNativeCaretHidden(false);
-		if (!options.settings().typewriter && !view.isDestroyed) display.setTailSpacer(0);
+		if (extent !== null && !view.isDestroyed) { lastSpacerExtent = extent; display.setTailSpacer(extent); }
 		lastFrame = { caret: false, band: false, scroll: 0 };
 	};
 
@@ -167,10 +170,16 @@ export function createDisplayVisuals(options: {
 			enabled: true, eligible: options.isEligible(), documentFocused: scrollHost.ownerDocument.hasFocus(), surfaceFocused: surface.hasFocus(),
 			connected: surface.element.isConnected, state: options.state(), composing: surface.isComposing(),
 		});
-		if (!live || !win) return () => { hide(); typewriter.endFrame(); lastMs = performance.now() - started; };
+		// A3d R3: the note's own editor has the focus: the caret (a collapsed selection) and the band are drawn, as for the surface but without what is the surface's (its native caret's mark, held text, a composition, Typewriter's own follow)
+		const note = !live && !!win && !view.isDestroyed && selection.empty && !options.isLent() && options.noteLive?.() === true;
+		if ((!live && !note) || !win) {
+			// E15 (D-A3d-14): the spacer is written in this frame too (no focus, a plain view, a range: it is the same one viewport); its size is read here, before the write, with the writing direction of the display's root.
+			const idle = win && !view.isDestroyed ? tailSpacerExtent(win.getComputedStyle(view.dom).writingMode.startsWith("vertical"), scrollHost.clientWidth, scrollHost.clientHeight) : null;
+			return () => { hide(idle); typewriter.endFrame(); lastMs = performance.now() - started; };
+		}
 
 		// ---- reads (the geometry) ----
-		const composing = surface.isComposing(), held = composing || surface.text() !== "";
+		const composing = !note && surface.isComposing(), held = composing || (!note && surface.text() !== "");
 		const caret = readDisplayCaret(display, "head", options.affinity());
 		let rect: PlacementRect | null = caret?.rect ?? null;
 		if (held) {
@@ -194,11 +203,11 @@ export function createDisplayVisuals(options: {
 				lineBox: blockRect, writingMode, fontSize, lineHeight, origin });
 		}
 		let plan: TypewriterPlan | null = null;
-		if (settings.typewriter && typewriter.followRequested && !typewriter.decidedThisFrame && rect) {
+		if (!note && settings.typewriter && typewriter.followRequested && !typewriter.decidedThisFrame && rect) {
 			const at = rect;
 			plan = typewriter.follow(() => planTypewriterFollow({ viewport: box, caret: at, writingMode, settings }));
 		}
-		const extent = tailSpacerExtent(settings, vertical, scrollHost.clientWidth, scrollHost.clientHeight);
+		const extent = tailSpacerExtent(vertical, scrollHost.clientWidth, scrollHost.clientHeight);
 		lastSpacerExtent = extent;
 		const shape = rect ? buildPseudoCaretShape({ rect, origin, vertical, thickness: settings.caretWidth }) : null;
 
@@ -215,7 +224,7 @@ export function createDisplayVisuals(options: {
 				}
 			}
 			pseudoCaret.set(shape, vertical ? "vertical" : "horizontal", { color: settings.caretColor });
-			setNativeCaretHidden(shape !== null);
+			setNativeCaretHidden(!note && shape !== null);
 			band.set(lineBox);
 			display.setTailSpacer(extent);
 			counts.drawn++;

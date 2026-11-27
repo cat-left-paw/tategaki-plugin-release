@@ -215,6 +215,17 @@ export function sameDisplay(expected: DisplayExpectation, actual: PMNode, follow
 }
 
 /**
+ * 1.5.0 A3d (D-A3d-35): whether two line blocks display the same but for the depth of the list line (`listDepth`, `listBullet`): the same kind, the same levels and markers and task state, the same characters with the same
+ * marks. The depth of a list line is the count of the items above it that it belongs to, so a line that an edit does not write can show another depth after it (the parent's marker went, a line was joined to an item).
+ */
+export function sameBesidesListDepth(a: PMNode, b: PMNode): boolean {
+	if (a.type.name !== "line" || b.type.name !== "line" || a.attrs.kind !== b.attrs.kind) return false;
+	const da = a.attrs.dataset as Record<string, string>, db = b.attrs.dataset as Record<string, string>;
+	for (const key of DATASET_KEYS) if (key !== "listDepth" && key !== "listBullet" && (da[key] ?? "") !== (db[key] ?? "")) return false;
+	return sameTokens(lineTokens(a), lineTokens(b));
+}
+
+/**
  * The blocks that differ between two model documents: `[from, oldTo)` in `before` and
  * `[from, newTo)` in `after` (by display; equal prefix and suffix are cut off). `numberFree`: lines
  * that differ only in an ordered list's number count as the same (a renumbered list).

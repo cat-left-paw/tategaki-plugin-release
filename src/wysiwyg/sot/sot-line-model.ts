@@ -2,6 +2,8 @@ import type { LineRange } from "./line-ranges";
 
 export type SoTLineModelState = {
 	lineBlockKinds: string[];
+	/** 1.5.0 A3d F4: the depth the new writing mode gives each list line (an item's count of the items it belongs to; 0 for any other line), set by `pm-mode/source/line-model.ts`; the current writing mode does not have it. */
+	lineListDepth?: number[];
 	lineCodeFenceInfo: (string | null)[];
 	lineCodeLang: (string | null)[];
 	lineCodeBlockPart: (
@@ -34,6 +36,12 @@ export type RecomputeLineBlockKindsOptions = {
 	lines: string[];
 	collapsedHeadingLines: Set<number>;
 	normalizeLinkLabel: (label: string) => string;
+	/**
+	 * 1.5.0 A3d F5 (D-A3d-33, from what Obsidian 1.15.1 does with a table; Q-A3d-1 = (a)): the new writing mode reads a table the way Obsidian does, which is not the way the current writing mode does. Not a table: lines right after a line of a
+	 * paragraph (a plain line that is no heading and no rule: a paragraph, a list item, a quote's line), and a header row and a delimiter row of which only one starts with `|` (its first character, a blank included). A table: a delimiter whose
+	 * every column has one dash or more (the current reading wants three), and one of a single column. The number of columns is not compared. The current writing mode does not ask for it.
+	 */
+	obsidianTables?: boolean;
 };
 
 export function computeLineRangesFromLines(lines: string[]): LineRange[] {
@@ -46,6 +54,17 @@ export function computeLineRangesFromLines(lines: string[]): LineRange[] {
 		offset = to + 1;
 	}
 	return ranges;
+}
+
+/**
+ * A3d F5 (D-A3d-33): whether the line before line `index` is a line of a paragraph: a plain line (its block kind is `normal`) with text that is no heading and no rule. Obsidian reads the lines right after it as its own (a table's
+ * header row and delimiter row are plain lines there). `kinds` are the block kinds of the lines (`lineBlockKinds`). Also read by the planner's display check (`input/display-rereads.ts`) to see why a table's reading changed.
+ */
+export function followsParagraphLine(lines: readonly string[], kinds: readonly string[], index: number): boolean {
+	if (index <= 0 || kinds[index - 1] !== "normal") return false;
+	const previous = lines[index - 1] ?? "";
+	if (previous.trim().length === 0 || /^#{1,6}[ \t]+/.test(previous)) return false;
+	return !/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(previous);
 }
 
 export function recomputeLineBlockKinds(
@@ -319,13 +338,24 @@ export function recomputeLineBlockKinds(
 		return false;
 	};
 
+	/** 1.5.0 A3d F5 (D-A3d-33): the delimiter row of a table as Obsidian reads it: every column has one dash or more, with colons for the alignment; one column is enough. */
+	const isTableSeparatorLineObsidian = (line: string): boolean => {
+		const trimmed = line.trim();
+		if (!trimmed.includes("|")) return false;
+		return /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(trimmed);
+	};
+	const followsParagraph = (index: number): boolean => followsParagraphLine(lines, lineBlockKinds, index);
+
 	for (let i = 0; i < lines.length - 1; i += 1) {
 		if (lineBlockKinds[i] !== "normal") continue;
 		if (lineBlockKinds[i + 1] !== "normal") continue;
 		const header = lines[i] ?? "";
 		const sep = lines[i + 1] ?? "";
 		if (!hasUnescapedPipe(header)) continue;
-		if (!isTableSeparatorLine(sep)) continue;
+		if (options.obsidianTables === true) {
+			// (A3d F5, D-A3d-33: the rows are plain lines where Obsidian reads them so)
+			if (!isTableSeparatorLineObsidian(sep) || followsParagraph(i) || (header[0] === "|") !== (sep[0] === "|")) continue;
+		} else if (!isTableSeparatorLine(sep)) continue;
 
 		lineBlockKinds[i] = "table-row";
 		lineTableIsHeader[i] = true;

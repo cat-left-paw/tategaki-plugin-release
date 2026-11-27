@@ -12,7 +12,8 @@ import { sortChanges, type SourceChange } from "./source-change";
 
 /** CodeMirror's `userEvent` for each kind of edit (M2 design §5.6). */
 /** The clipboard stage: a cut is `delete.cut` and a paste `input.paste` (CodeMirror's own names; the paste is one step of the history). */
-export type EditUserEvent = "input.type" | "delete.backward" | "delete.forward" | "delete.cut" | "input.paste" | "input";
+/** 1.5.0 A1b: a command of the toolbar or the menu that writes the note (`input.format`: an inline format; A1c: `input.block`: a block command; one step of the history of its own). */
+export type EditUserEvent = "input.type" | "delete.backward" | "delete.forward" | "delete.cut" | "input.paste" | "input.format" | "input.block" | "input";
 
 /** A planned edit that displays as intended (or, for typed notation, as typed). */
 export interface PlannedEdit {
@@ -23,6 +24,8 @@ export interface PlannedEdit {
 	readonly selection: SourceSelection;
 	/** The display position of the caret (the selection field's hint), when it is known. */
 	readonly hint: SourcePoint | null;
+	/** 1.5.0 A1b: the display positions of a range selection's two ends (a command keeps the same shown characters selected); instead of `hint`. */
+	readonly hints?: { readonly anchor: SourcePoint; readonly head: SourcePoint };
 	readonly userEvent: EditUserEvent;
 	readonly note: string;
 	readonly checked: CheckedEdit;
@@ -283,20 +286,24 @@ export function deleteShown(tr: Transform, from: number, to: number): Transform 
 }
 
 /**
- * Ranges the plans never write (M2-1 review S4): from inside one Ruby / TCY into another (what is
- * left of them would join into one). Null when the range may be edited. (M1-7, D-M17-6: S7's second
- * case, a range from an earlier line into a footnote definition, is gone: the label of a definition
- * shows as its own characters, so the range removes them like any other.)
+ * Ranges the plans never write (M2-1 review S4): from inside one Ruby / TCY into another (what is left of them would join into one). Null when the range may be edited. (M1-7, D-M17-6: S7's second
+ * case, a range from an earlier line into a footnote definition, is gone: the label of a definition shows as its own characters, so the range removes them like any other.)
+ *
+ * 1.5.0 A2 (D-A2-4): `mode` "kept" is what the plain replacement (`source-raw.ts`) also keeps refused: a range that ends strictly inside a TCY (a TCY is one unit, its inner edges are its outer ones; a
+ * selection of the new mode never ends there, one put from outside can), and (round 1, D-A2-15, the author's decision of 2026-11-14) a range from inside one Ruby or TCY into another. The others ("all" is every
+ * one) are refused by the earlier way only: a plain replacement writes them.
  */
-export function refusedRange(state: PmModeDocumentState, from: number, to: number): BlockedReason | null {
+export function refusedRange(state: PmModeDocumentState, from: number, to: number, mode: "all" | "kept" = "all"): BlockedReason | null {
 	const $from = state.doc.resolve(from), $to = state.doc.resolve(to);
 	// Positions, not node identity: two containers with the same content may be one shared node.
 	if ($from.start() !== $to.start() && $from.parent.isInline && $to.parent.isInline) return "structure";
-	const map = state.sourceMap;
-	// A heading with a closing `##` is not joined to another line (its `##` would show as text or go;
-	// how is a design question, M2-1 REPORT §8 1): nor by a range over a line break (review 6 S-L).
-	const startBlock = map.blockAtPm(from), endLine = blockEndingAt(state, to);
-	if (startBlock.from !== endLine.from && [startBlock, endLine].some(b => b.type === "line" && b.kind === "heading" && suffixStart(b) < b.to)) return "structure";
+	if (mode === "all") {
+		const map = state.sourceMap;
+		// A heading with a closing `##` is not joined to another line (its `##` would show as text or go;
+		// how is a design question, M2-1 REPORT §8 1): nor by a range over a line break (review 6 S-L).
+		const startBlock = map.blockAtPm(from), endLine = blockEndingAt(state, to);
+		if (startBlock.from !== endLine.from && [startBlock, endLine].some(b => b.type === "line" && b.kind === "heading" && suffixStart(b) < b.to)) return "structure";
+	}
 	// A TCY is one unit (D13, 2026-10-23): no range ends strictly inside one (its inner edges are its outer ones).
 	for (const $end of [$from, $to]) if ($end.parent.type.name === "tcy" && $end.parentOffset > 0 && $end.parentOffset < $end.parent.content.size) return "structure";
 	return null;

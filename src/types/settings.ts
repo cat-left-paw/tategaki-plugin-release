@@ -2,6 +2,7 @@
  * Tategaki Plugin v2.0 設定型定義
  */
 
+import { DEFAULT_HEADING_FONT_SCALE, normalizeHeadingFontScale } from "../core/heading-font-scale";
 import {
 	DEFAULT_AUTO_TCY_MAX_DIGITS,
 	DEFAULT_AUTO_TCY_MIN_DIGITS,
@@ -78,6 +79,7 @@ export interface ThemePreset {
 	name: string;
 	description: string;
 	mode: ThemeMode; // テーマモード
+	colorsOnly?: boolean;
 	settings: {
 		fontFamily: string;
 		fontSize: number;
@@ -127,6 +129,7 @@ export interface CommonSettings {
 	headingSpacing: number; // 見出し間隔
 	rubyVerticalGap: number; // 縦書き時のルビの左右距離（em）
 	rubyHorizontalGap: number; // 横書き時のルビの上下距離（em）
+	headingFontScale: number; // 見出しの文字サイズの倍率 (%)
 	headingFontFamily: string; // 見出しフォント（空の場合は本文と同じ）
 	headingTextColor: string; // 見出し文字色（空の場合は本文と同じ）
 	headingMarginAfter: number; // 見出し後マージン (em)
@@ -256,7 +259,7 @@ export interface WysiwygSettings {
  * 現在の設定バージョン
  * 新しい設定が追加された時にインクリメントする
  */
-export const CURRENT_SETTINGS_VERSION = 7;
+export const CURRENT_SETTINGS_VERSION = 8;
 
 /**
  * メイン設定インターフェース
@@ -272,10 +275,18 @@ export interface TategakiV2Settings {
 	lastViewOpenPlacement: ViewOpenPlacement;
 	// 互換モードの廃止（1.4.0）を知らせたか（1度だけ知らせる）
 	compatModeRetiredNoticeShown?: boolean;
-	enablePmMode: boolean;
+	// 1.5.0 A4: 「旧執筆モードを使う」（これまでの執筆・参照モード。既定 OFF。執筆モードを使えない環境では、この設定に関係なく旧執筆モードを使う）
+	enableLegacyWritingMode: boolean;
+	// 1.5.0 A4: 執筆モードが既定になった知らせの印。false は「知らせる（まだ出していない）」、true は「出した」、未設定は「知らせない」（新しく入れた人・最初から執筆モードの人）。
+	// 版 8 への移行で、保存された lastViewMode が "edit"・"preview" だった人にだけ false が立つ
+	writingModeDefaultNoticeShown?: boolean;
 	pmPreeditDisplay: PmPreeditDisplay;
 	// Obsidian のステータスバーが Tategaki のビューに重なるときの扱い
 	statusBarOverlap: StatusBarOverlapMode;
+	// 1.5.0 A1a: ツールバーを自動で隠す（打ち始める・本文をクリックすると隠れ、上端へポインタを動かすか Tab で出る。既定 OFF）
+	autoHideToolbar: boolean;
+	// 1.5.0 A5 (D-A5-7): ツールバーを 1 行にする（折り返さず、入りきらないボタンは横にスクロール。既定 OFF）
+	toolbarSingleRow: boolean;
 
 	// 共通設定
 	common: CommonSettings;
@@ -287,28 +298,9 @@ export interface TategakiV2Settings {
 	// テーマシステム
 	themes: ThemePreset[];
 	activeTheme: string; // テーマID または "obsidian-base"
+	// 1.5.0 A0b: テーマを切り替えたときに、書体（フォント・文字サイズ・行間など）も切り替えるか。OFF のときは色だけを適用する（保存は色と書体の両方のまま）
+	themeAppliesTypography: boolean;
 	customFonts: string[];
-
-	// Obsidianテーマ使用中の一時的なカスタマイズ
-	temporaryOverrides: {
-		fontFamily?: string;
-		fontSize?: number;
-		lineHeight?: number;
-		letterSpacing?: number;
-		textColor?: string;
-		backgroundColor?: string;
-		pageBackgroundColor?: string;
-		accentColor?: string;
-		rubySize?: number;
-		headingSpacing?: number;
-		rubyVerticalGap?: number;
-		rubyHorizontalGap?: number;
-		headingFontFamily?: string;
-		headingTextColor?: string;
-		headingMarginAfter?: number;
-		headingDividerLevels?: HeadingDividerLevels;
-		headingAlign?: HeadingAlign;
-	};
 
 	// コントロールパネル設定
 	controlPanel: {
@@ -317,6 +309,65 @@ export interface TategakiV2Settings {
 		autoHide: boolean;
 	};
 }
+
+const DEFAULT_THEME_TYPOGRAPHY = {
+	fontFamily: "Yu Mincho, Hiragino Mincho ProN, serif",
+	fontSize: 18,
+	lineHeight: 1.8,
+};
+
+const DEFAULT_THEME_SPACING = { paragraphSpacing: 1, headingSpacing: 2 };
+
+const COLOR_ONLY_THEMES = [
+	{
+		id: "kinari",
+		name: "生成り",
+		description: "生成りの紙の色（色だけ）",
+		colors: { text: "#3b342b", background: "#f3eee2", pageBackground: "#e2dacb", headingText: "#2a241c", accent: "#a0522d" },
+	},
+	{
+		id: "hai-seiji",
+		name: "灰青磁",
+		description: "灰みの青磁の色（色だけ）",
+		colors: { text: "#343a33", background: "#e5e8e3", pageBackground: "#d2d6cf", headingText: "#242a23", accent: "#62796a" },
+	},
+	{
+		id: "hai-mihanada",
+		name: "灰水縹",
+		description: "灰みの水縹の色（色だけ）",
+		colors: { text: "#31363c", background: "#e6e9ec", pageBackground: "#d3d8dd", headingText: "#21262c", accent: "#5d7287" },
+	},
+	{
+		id: "fuji-nezu",
+		name: "藤鼠",
+		description: "紫がかった鼠色（色だけ）",
+		colors: { text: "#3a3640", background: "#e9e6eb", pageBackground: "#d7d3da", headingText: "#2a2630", accent: "#7b6e88" },
+	},
+	{
+		id: "sumi",
+		name: "墨",
+		description: "墨の暗い色（色だけ）",
+		colors: { text: "#e6e1d8", background: "#262523", pageBackground: "#1b1a18", headingText: "#f4f0e8", accent: "#c9a86a" },
+	},
+	{
+		id: "ai",
+		name: "藍",
+		description: "藍の暗い色（色だけ）",
+		colors: { text: "#dde5ee", background: "#1c2633", pageBackground: "#141c27", headingText: "#eef3f9", accent: "#7fb0e0" },
+	},
+	{
+		id: "koke",
+		name: "苔",
+		description: "暗い灰緑（色だけ）",
+		colors: { text: "#dcdfd9", background: "#262b27", pageBackground: "#1c201d", headingText: "#ecefe9", accent: "#a2b39f" },
+	},
+	{
+		id: "hatoba",
+		name: "鳩羽",
+		description: "暗い紫灰（色だけ）",
+		colors: { text: "#e2dfe5", background: "#2b2930", pageBackground: "#211f25", headingText: "#f0edf2", accent: "#b0a6ba" },
+	},
+] as const;
 
 /**
  * プリセットテーマID（削除不可）
@@ -328,6 +379,7 @@ export const PRESET_THEME_IDS = [
 	"dusty-navy",
 	"dark",
 	"paper-like",
+	...COLOR_ONLY_THEMES.map(theme => theme.id),
 ] as const;
 
 /**
@@ -340,11 +392,13 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 	// モード設定
 	defaultMode: "tiptap",
 	showModeDialog: true,
-	lastViewMode: "edit",
+	lastViewMode: "pm",
 	lastViewOpenPlacement: "right",
-	enablePmMode: false,
+	enableLegacyWritingMode: false,
 	pmPreeditDisplay: "inline",
 	statusBarOverlap: "translucent",
+	autoHideToolbar: false,
+	toolbarSingleRow: false,
 
 	// 共通設定
 		common: {
@@ -353,7 +407,8 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 			fontSize: 18,
 		lineHeight: 1.8, // 行間
 		letterSpacing: 0,
-		pageScale: 1,
+		// 1.5.0: 「ページ枠の表示」の既定は「なし」（全画面）。1 以下で枠あり、1 より大きいと全画面（設定画面の「非表示」が書く値と同じ 1.05）。保存済みの値は移行しない。
+		pageScale: 1.05,
 		textColor: "#2e2e2e",
 		backgroundColor: "#ffffff",
 		pageBackgroundColor: "#f5f5f5",
@@ -363,6 +418,7 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 			headingSpacing: 2,
 			rubyVerticalGap: 0,
 			rubyHorizontalGap: 0,
+			headingFontScale: DEFAULT_HEADING_FONT_SCALE,
 			headingFontFamily: "", // 空の場合は本文と同じ
 		headingTextColor: "", // 空の場合は本文と同じ
 		headingMarginAfter: 0.45,
@@ -443,9 +499,7 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 			description: "標準的な縦書きテーマ",
 			mode: "custom",
 			settings: {
-				fontFamily: "Yu Mincho, Hiragino Mincho ProN, serif",
-				fontSize: 18,
-				lineHeight: 1.8,
+				...DEFAULT_THEME_TYPOGRAPHY,
 				headingFontFamily: "", // 本文と同じ
 				colors: {
 					text: "#2e2e2e",
@@ -454,10 +508,7 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 					accent: "#1e90ff",
 					headingText: "", // 本文と同じ
 				},
-				spacing: {
-					paragraphSpacing: 1,
-					headingSpacing: 2,
-				},
+				spacing: { ...DEFAULT_THEME_SPACING },
 			},
 		},
 		{
@@ -584,10 +635,22 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 				},
 			},
 		},
+		...COLOR_ONLY_THEMES.map(({ id, name, description, colors }): ThemePreset => ({
+			id,
+			name,
+			description,
+			mode: "custom",
+			colorsOnly: true,
+			settings: {
+				...DEFAULT_THEME_TYPOGRAPHY,
+				colors: { ...colors },
+				spacing: { ...DEFAULT_THEME_SPACING },
+			},
+		})),
 	],
 	activeTheme: "obsidian-base",
+	themeAppliesTypography: false,
 	customFonts: [],
-	temporaryOverrides: {},
 
 	// コントロールパネル
 	controlPanel: {
@@ -606,6 +669,23 @@ function asRecord(value: unknown): UnknownRecord | null {
 		: null;
 }
 
+/**
+ * 1.5.0 A0b: the retired `temporaryOverrides` of a saved data file, folded into `common` so that the display is what it was (the old effective settings were `common` with the overrides over it).
+ * Only the keys the old effective settings took, and only values of the kind the key holds (a string for a font or a color, a finite number for a size, an object for the dividers, a string for the alignment);
+ * anything else is dropped. The overrides win over what `common` has. With none to fold, `common` is returned as it is.
+ */
+const OVERRIDE_STRING_KEYS = ["fontFamily", "textColor", "backgroundColor", "pageBackgroundColor", "accentColor", "headingFontFamily", "headingTextColor", "headingAlign"] as const;
+const OVERRIDE_NUMBER_KEYS = ["fontSize", "lineHeight", "letterSpacing", "rubySize", "headingSpacing", "rubyVerticalGap", "rubyHorizontalGap", "headingMarginAfter"] as const;
+export function foldTemporaryOverrides(common: UnknownRecord | null, overrides: UnknownRecord | null): UnknownRecord | null {
+	if (!overrides) return common;
+	const folded: UnknownRecord = {};
+	for (const key of OVERRIDE_STRING_KEYS) if (typeof overrides[key] === "string") folded[key] = overrides[key];
+	for (const key of OVERRIDE_NUMBER_KEYS) if (typeof overrides[key] === "number" && Number.isFinite(overrides[key])) folded[key] = overrides[key];
+	const dividers = overrides.headingDividerLevels;
+	if (dividers && typeof dividers === "object" && !Array.isArray(dividers)) folded.headingDividerLevels = dividers;
+	return Object.keys(folded).length > 0 ? { ...(common ?? {}), ...folded } : common;
+}
+
 /** Reads and deletes keys that the typed settings no longer (or not yet) declare. */
 function loose(value: object): UnknownRecord {
 	return value as UnknownRecord;
@@ -617,28 +697,52 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 
 	if (settings) {
 		validated.defaultMode = "tiptap";
+		// 1.5.0 A4（版 8）: 執筆モードが既定になった。版 8 より前の設定は、保存された「最後に使ったモード」が旧執筆モード（"edit"・"preview"）・廃止した互換モード（"compat"）なら "pm"（執筆モード）にする。
+		// 一度だけ（移行した設定は版 8 で保存され、2 回目は何もしない）。"edit"・"preview" から移した人と、"pm" だが執筆モードの設定が ON でなかった人（実際は旧執筆モードで開いていた）にだけ、既定になった知らせの印（false）を立てる。"reading"・"pm"・壊れた値は、そのまま・既定のまま。
+		const migrating = !(typeof settings.settingsVersion === "number" && settings.settingsVersion >= 8);
 		if (
 			settings.lastViewMode === "edit" ||
 			settings.lastViewMode === "preview" ||
 			settings.lastViewMode === "reading" ||
 			settings.lastViewMode === "pm"
 		) {
-			validated.lastViewMode = settings.lastViewMode;
+			if (migrating && (settings.lastViewMode === "edit" || settings.lastViewMode === "preview")) {
+				validated.lastViewMode = "pm";
+				validated.writingModeDefaultNoticeShown = false;
+			} else if (migrating && settings.lastViewMode === "pm" && settings.enablePmMode !== true) {
+				// 1.5.0 A4 (D-A4-15): 1.4.x の "pm" は、執筆モードの設定（enablePmMode）が ON でなければ実際には旧執筆モードで開いていた（開けないモードは旧執筆モードへ落ちる）。この人にも知らせる
+				validated.lastViewMode = "pm";
+				validated.writingModeDefaultNoticeShown = false;
+			} else {
+				validated.lastViewMode = settings.lastViewMode;
+			}
 		} else if (settings.lastViewMode === "compat") {
-			// 1.4.0: 互換モードを廃止した。執筆・参照モードで開く。
-			validated.lastViewMode = "edit";
+			// 1.4.0: 互換モードを廃止した。1.5.0 から執筆モードで開く。
+			validated.lastViewMode = "pm";
 		}
 		if (typeof settings.compatModeRetiredNoticeShown === "boolean") {
 			validated.compatModeRetiredNoticeShown = settings.compatModeRetiredNoticeShown;
 		}
-		if (typeof settings.enablePmMode === "boolean") {
-			validated.enablePmMode = settings.enablePmMode;
+		if (typeof settings.enableLegacyWritingMode === "boolean") {
+			validated.enableLegacyWritingMode = settings.enableLegacyWritingMode;
+		}
+		if (!migrating && typeof settings.writingModeDefaultNoticeShown === "boolean") {
+			validated.writingModeDefaultNoticeShown = settings.writingModeDefaultNoticeShown;
 		}
 		if (settings.pmPreeditDisplay === "inline" || settings.pmPreeditDisplay === "overlay") {
 			validated.pmPreeditDisplay = settings.pmPreeditDisplay;
 		}
 		if (isStatusBarOverlapMode(settings.statusBarOverlap)) {
 			validated.statusBarOverlap = settings.statusBarOverlap;
+		}
+		if (typeof settings.autoHideToolbar === "boolean") {
+			validated.autoHideToolbar = settings.autoHideToolbar;
+		}
+		if (typeof settings.toolbarSingleRow === "boolean") {
+			validated.toolbarSingleRow = settings.toolbarSingleRow;
+		}
+		if (typeof settings.themeAppliesTypography === "boolean") {
+			validated.themeAppliesTypography = settings.themeAppliesTypography;
 		}
 
 		// ビューを開く場所のバリデーション
@@ -658,7 +762,11 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 		// 設定バージョンを更新
 		validated.settingsVersion = CURRENT_SETTINGS_VERSION;
 
-		const commonInput = asRecord(settings.common);
+		// 1.5.0 A0b: `temporaryOverrides`（アプリテーマ使用中の一時的な上書き）は廃止した。古い data.json に値が残っていれば、表示を変えないよう common へ畳み込む。
+		const commonInput = foldTemporaryOverrides(
+			asRecord(settings.common),
+			asRecord(settings.temporaryOverrides),
+		);
 		if (commonInput) {
 			const mergedCommon: CommonSettings = {
 				...validated.common,
@@ -677,10 +785,16 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 					mergedCommon.rubyHorizontalGap,
 				DEFAULT_V2_SETTINGS.common.rubyHorizontalGap
 			);
+			// pageScale（ページ枠の表示）: 値が無いときは既定（上の展開が入れる）。数でない値のときも既定へ落とす。保存済みの数は、1 でも、そのまま残す
+			const storedPageScale = loose(mergedCommon).pageScale;
+			if (typeof storedPageScale !== "number" || !Number.isFinite(storedPageScale)) {
+				mergedCommon.pageScale = DEFAULT_V2_SETTINGS.common.pageScale;
+			}
 			if (typeof loose(mergedCommon).debugLogging !== "boolean") {
 				mergedCommon.debugLogging =
 					DEFAULT_V2_SETTINGS.common.debugLogging;
 			}
+			mergedCommon.headingFontScale = normalizeHeadingFontScale(mergedCommon.headingFontScale);
 			// headingMarginAfter
 			const headingMarginAfter = Number(mergedCommon.headingMarginAfter);
 			mergedCommon.headingMarginAfter = Number.isFinite(headingMarginAfter)
@@ -1030,16 +1144,6 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 			});
 		} else {
 			validated.customFonts = [...DEFAULT_V2_SETTINGS.customFonts];
-		}
-
-		// temporaryOverridesのマイグレーション
-		const temporaryOverridesInput = asRecord(settings.temporaryOverrides);
-		if (temporaryOverridesInput) {
-			validated.temporaryOverrides = {
-				...(temporaryOverridesInput as typeof validated.temporaryOverrides),
-			};
-		} else {
-			validated.temporaryOverrides = {};
 		}
 	}
 

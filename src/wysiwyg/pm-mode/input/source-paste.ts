@@ -4,13 +4,15 @@ import { definitionLabelRange } from "../source/line-decoration";
 import type { BlockMapping } from "../source/source-map";
 import type { SourceModelOptions } from "../source/source-model";
 import { changedBlocks, lineChars, lineShape, lineTokenKeys } from "./display-signature";
+import { displayAfterRereads } from "./display-rereads";
 import { applyCandidate, keepsNotationOf } from "./edit-check";
 import { blocked, boundaryOnly, caretContext, composeEdits, contextAfter, editAtSource, insertionPlaces, refusedRange, withRubyDelimiter, type Plan } from "./edit-plan";
 import { resolveEditTarget, type EditContext } from "./edit-target";
 import { contentEnd, contentStart, HIDDEN_LINE_KINDS, outsideAtEdges, textPositionAt } from "./model-position";
 import { applySourceChanges, type SourceChange } from "./source-change";
 import { planCommitChecked } from "./source-commit";
-import { planDeletion } from "./source-deletion";
+import { planDeletionChecked } from "./source-deletion";
+import { codeLineCaret, planRawEdit, withRawReplace } from "./source-raw";
 import type { EditUserEvent } from "./edit-plan";
 
 /**
@@ -180,6 +182,8 @@ export interface VerbatimIntent {
 	readonly pair?: { open: string; close: string; pos: number } | null;
 	/** D-C-8: the tokens the text shows alone (`aloneKeys`); the text is written only where nothing outside it changes and it shows as they are (`outsideKept`). */
 	readonly outside?: readonly string[];
+	/** 1.5.0 A2: the second step of a range (the text at the caret the removal left): the earlier way's whole, no plain write at the caret (a refused range is the plain replacement of the whole range, `planPaste`). */
+	readonly checkedOnly?: boolean;
 }
 
 /**
@@ -207,7 +211,7 @@ export function planVerbatim(ctx: EditContext, text: string, userEvent: EditUser
 			checked = delimited ? attempt(delimited) : null;
 			if (!checked || !rubiesKept(state.doc, checked.after.doc)) return blocked("structure");
 		}
-		if (intent.outside && !outsideKept(state.doc, checked.after.doc, intent.outside)) return blocked("structure");
+		if (intent.outside && !outsideKept(state.doc, displayAfterRereads(state, checked.after, checked.changes), intent.outside)) return blocked("structure");
 		if (pair && !becameNotation(state, checked.after, pair, text)) return blocked("structure");
 		return editAtSource(checked, caret, userEvent);
 	};
@@ -228,9 +232,9 @@ export function planVerbatim(ctx: EditContext, text: string, userEvent: EditUser
 		const refused = refusedRange(state, target.from, target.to);
 		if (refused) return blocked(refused);
 		// The range goes as its Backspace removes it (checked), and the text goes at the caret that leaves: one edit.
-		const removed = planDeletion(ctx, "Backspace");
+		const removed = planDeletionChecked(ctx, "Backspace");
 		if (removed.kind !== "edit") return removed.kind === "blocked" ? removed : blocked("structure");
-		const inserted = planVerbatim(contextAfter(removed), text, userEvent, note);
+		const inserted = planVerbatim(contextAfter(removed), text, userEvent, note, { checkedOnly: true });
 		return inserted.kind === "edit" ? composeEdits(state, removed, inserted) : inserted;
 	}
 	const position = textPositionAt(state, target.pos);
@@ -267,10 +271,18 @@ export function planVerbatim(ctx: EditContext, text: string, userEvent: EditUser
 		at = put.from;
 	}
 	if (inDefinitionLabel(block, at) || inDefinitionLabel(block, offset)) return blocked("structure");
-	return written([{ from: at, to: at, insert: text }], editIntent, at + text.length);
+	const plan = written([{ from: at, to: at, insert: text }], editIntent, at + text.length);
+	// 1.5.0 A2 (D-A2-9): a paste at a caret that the checks of the written text refuse (`structure`: a notation lost, a Ruby changed) goes in as it is, at the place a character typed there would go (the
+	// refusals above stay: no place to type, a TCY, a Ruby's base with a mark, the frontmatter, a definition's label). The two ways of typing (D-C-8, D-C-9) are not changed.
+	return note === "paste" && !intent.checkedOnly && plan.kind === "blocked" && plan.reason === "structure" ? planRawEdit(ctx, at, at, text, userEvent, "paste") : plan;
 }
 
 /** D-C-4 to D-C-7: a paste of `text` (already `\n` for every line break). */
 export function planPaste(ctx: EditContext, text: string): Plan {
-	return planVerbatim(ctx, text, "input.paste", "paste");
+	const plan = planVerbatim(ctx, text, "input.paste", "paste");
+	// 1.5.0 A2 (D-A2-1, D-A2-7): over a range the earlier way refuses (`structure`), the text replaces the range's source as it is (one change); in a code line, at the caret, it goes in as it is
+	const raw = withRawReplace(ctx, plan, text, "input.paste", "paste");
+	if (raw !== plan) return raw;
+	const code = plan.kind === "blocked" && plan.reason === "structure" ? codeLineCaret(ctx) : null;
+	return code !== null ? planRawEdit(ctx, code, code, text, "input.paste", "paste-code") : plan;
 }

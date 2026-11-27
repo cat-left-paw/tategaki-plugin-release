@@ -1,8 +1,11 @@
 import { pmModeStylesheet } from "./styles/stylesheet";
 import { computePmModeStyle } from "./styles/settings-style";
 import { attachPmModeWheelScroll } from "./wheel-scroll";
+import { markCalloutColorForm } from "../../shared/callout-colors";
 import type { CommonSettings, TategakiV2Settings } from "../../../types/settings";
 
+/** 1.5.0 A5 (D-A5-29): the host's mark for a vertical document (styles.css reads it for the parts, which the shadow tree's stylesheet does not reach). */
+export const VERTICAL_ATTRIBUTE = "data-tategaki-pm-vertical";
 type ConstructableSheet = CSSStyleSheet & { replaceSync(css: string): void };
 type AdoptedRoot = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
 type MountWindow = Window & { CSSStyleSheet: new () => ConstructableSheet; ResizeObserver: typeof ResizeObserver };
@@ -57,7 +60,11 @@ export function createPmModeMount(container: HTMLElement, settings: TategakiV2Se
 		for (const [name, value] of Object.entries(style.variables)) host.style.setProperty(name, value);
 		frameVerticalPadding = style.frameVerticalPadding;
 		vertical = style.writingMode.startsWith("vertical");
+		// 1.5.0 A5 (D-A5-29): the parts' rules in styles.css (a callout in a vertical document is vertical) read this mark: the parts are in the host's light DOM, out of the shadow tree's stylesheet
+		if (vertical) host.setAttribute(VERTICAL_ATTRIBUTE, ""); else host.removeAttribute(VERTICAL_ATTRIBUTE);
 		applyHeight();
+		// 1.5.0 A5 (D-A5-18): the form of Obsidian's callout colours (colours, or the numbers of an RGB colour)
+		markCalloutColorForm(host);
 	}
 	updateSettings(settings, common);
 	const detachWheel = attachPmModeWheelScroll(scroll, () => vertical);

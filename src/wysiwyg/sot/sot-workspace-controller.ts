@@ -20,7 +20,6 @@ const PAIRED_MARKDOWN_BADGE_CLASS = "tategaki-paired-tab-badge";
 const PAIRED_MARKDOWN_BADGE_ICON_CLASS = "tategaki-paired-tab-badge-icon";
 const PAIRED_MARKDOWN_BADGE_TEXT_CLASS = "tategaki-paired-tab-badge-text";
 const SOT_TAB_BADGE_CLASS = "tategaki-sot-tab-badge";
-const SOT_TAB_BADGE_TITLE = "Tategaki 執筆・参照";
 const RECENT_FILE_LIMIT = 50;
 
 type MarkdownViewWithCodeMirror = MarkdownView & {
@@ -425,6 +424,13 @@ export class SoTWorkspaceController {
 			}
 			return this.host.pairedMarkdownView;
 		}
+		// 1.5.0 A3d F3 (D-A3d-22): a tab Obsidian restored and has not shown yet (a deferred leaf, Obsidian 1.7.2 and later) is not a `MarkdownView` yet: if it is the note's, it is loaded and used (the note does not get a second tab)
+		const deferred = this.findDeferredLeafForFile(file.path);
+		if (deferred) {
+			const load = (deferred as { loadIfDeferred?: () => Promise<void> }).loadIfDeferred;
+			if (typeof load === "function") await load.call(deferred);
+			if (!this.isOpeningViewCurrent()) return null;
+		}
 		const existingLeaf = this.findMarkdownLeafForFile(file.path);
 		if (existingLeaf) {
 			const view = existingLeaf.view;
@@ -458,6 +464,16 @@ export class SoTWorkspaceController {
 			this.host.pairedMarkdownView = leaf.view;
 			this.applyPairedMarkdownBadge(leaf, leaf.view);
 			return leaf.view;
+		}
+		return null;
+	}
+
+	/** 1.5.0 A3d F3: the Markdown tab of the note that Obsidian has not loaded yet (`isDeferred`, Obsidian 1.7.2 and later): its saved state says the note. */
+	findDeferredLeafForFile(filePath: string): WorkspaceLeaf | null {
+		for (const leaf of this.host.app.workspace.getLeavesOfType("markdown")) {
+			if ((leaf as { isDeferred?: boolean }).isDeferred !== true) continue;
+			const state = leaf.getViewState?.()?.state as { file?: unknown } | undefined;
+			if (state?.file === filePath) return leaf;
 		}
 		return null;
 	}
@@ -589,8 +605,9 @@ export class SoTWorkspaceController {
 		const doc = badgeHost.ownerDocument ?? document;
 		const badge = doc.createElement("span");
 		badge.className = SOT_TAB_BADGE_CLASS;
-		badge.setAttribute("aria-label", SOT_TAB_BADGE_TITLE);
-		badge.setAttribute("title", SOT_TAB_BADGE_TITLE);
+		const badgeTitle = t("badge.legacyTab.title");
+		badge.setAttribute("aria-label", badgeTitle);
+		badge.setAttribute("title", badgeTitle);
 		const iconEl = doc.createElement("span");
 		iconEl.className = PAIRED_MARKDOWN_BADGE_ICON_CLASS;
 		badge.appendChild(iconEl);

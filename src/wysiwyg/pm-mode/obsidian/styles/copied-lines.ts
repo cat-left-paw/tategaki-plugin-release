@@ -541,6 +541,31 @@ export const copiedLineCss = String.raw`
 	font-size: 1.05em;
 }
 
+/* A0b: 見出しのフォントが「Obsidian の見出しフォントに合わせる」のとき: 見出しの階層ごとに Obsidian の --hN-font を使う（Obsidian に変数がなければ本文のフォント） */
+.tategaki-pm-root.tategaki-heading-font-obsidian .tategaki-pm-line.tategaki-md-heading-1 {
+	font-family: var(--h1-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-pm-root.tategaki-heading-font-obsidian .tategaki-pm-line.tategaki-md-heading-2 {
+	font-family: var(--h2-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-pm-root.tategaki-heading-font-obsidian .tategaki-pm-line.tategaki-md-heading-3 {
+	font-family: var(--h3-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-pm-root.tategaki-heading-font-obsidian .tategaki-pm-line.tategaki-md-heading-4 {
+	font-family: var(--h4-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-pm-root.tategaki-heading-font-obsidian .tategaki-pm-line.tategaki-md-heading-5 {
+	font-family: var(--h5-font, var(--tategaki-font-family, inherit));
+}
+
+.tategaki-pm-root.tategaki-heading-font-obsidian .tategaki-pm-line.tategaki-md-heading-6 {
+	font-family: var(--h6-font, var(--tategaki-font-family, inherit));
+}
+
 /* styles.css:4343 */
 .tategaki-pm-root .tategaki-pm-line.tategaki-md-blockquote {
 	background-color: var(--background-secondary);

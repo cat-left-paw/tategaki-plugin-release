@@ -12,6 +12,7 @@
 //   M3a adds H3 navigation and Select All after the unchanged retained/IME branches; handled keys also have view-scope entries.
 //   M2-4d L14 also holds a deletion begun during IME after its end (empty or committed); keyup ends that hold.
 //   M3a round 2 (R2-10): `escape` closes a range to its head caret; the view's window-capture Escape guard calls it.
+//   1.5.0 A3a: Tab, Shift+Tab and Cmd/Ctrl+arrow are the list outline operations where they can be done (`listOutline`); the rest is as before.
 import { classifySurfaceKey, isCompositionMismatch, isModifierOnly } from "../input/surface-state";
 import { blocksUnclaimedWindowsCharacter } from "../input/composition-intent";
 import type { EditOwner } from "../input/edit-owner";
@@ -53,6 +54,13 @@ function deletionKeyOf(event: Pick<KeyboardEvent, "key" | "code" | "keyCode">): 
 	return null;
 }
 
+/** 1.5.0 A3a (D-A3-2): the item move a key makes, or null: Cmd (Ctrl on Windows and Linux) with no Shift or Alt; in horizontal writing up is "before" and down "after", in vertical writing right is "before" and left "after". */
+export function listMoveKey(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">, mac: boolean, mode: SupportedEditorWritingMode): "move-up" | "move-down" | null {
+	if (event.shiftKey || event.altKey || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return null;
+	const [before, after] = mode === "vertical-rl" ? ["ArrowRight", "ArrowLeft"] : ["ArrowUp", "ArrowDown"];
+	return event.key === before ? "move-up" : event.key === after ? "move-down" : null;
+}
+
 export function createKeyRouter(options: {
 	surface: InputSurface;
 	currentOwner(): EditOwner;
@@ -60,6 +68,8 @@ export function createKeyRouter(options: {
 	navigation?: { readonly mode: SupportedEditorWritingMode; navigate(op: NavigationOp): boolean; selectAll(): boolean; closeRange(): boolean };
 	/** K2: observe every trusted key, including keys not passed to the owner. */
 	onKeyDown?(event: KeyboardEvent): void;
+	/** 1.5.0 A3a (D-A3-1, D-A3-2): the list outline operation of Tab, Shift+Tab and the move keys; true where it wrote (a key it could not use does what it did before: Tab nothing, a move key the caret's move). */
+	listOutline?(op: "indent" | "outdent" | "move-up" | "move-down"): boolean;
 	/** M3c round 2 (R2-1): a key goes to the surface's own held text (D-M3-16): the browser moves its caret by default, and the display (the pseudo caret) reads where the caret is after that, in the next frame. */
 	onHeldTextKey?(): void;
 	record?: SurfaceRecord;
@@ -96,8 +106,12 @@ export function createKeyRouter(options: {
 			record("unclaimed-windows-character-blocked", { key: event.key });
 			return true;
 		};
-		// The focus never leaves the view by Tab, with or without retained text.
-		if (event.key === "Tab") { event.preventDefault(); record("tab-default-blocked"); return; }
+		// The focus never leaves the view by Tab, with or without retained text. A3a (D-A3-1): a Tab without Ctrl, Cmd or Alt, with no retained text, is the list's indent (Shift+Tab: outdent) where there is an item.
+		if (event.key === "Tab") {
+			event.preventDefault(); record("tab-default-blocked");
+			if (options.listOutline && !surface.text() && !event.ctrlKey && !event.metaKey && !event.altKey) record("list-outline", { key: "Tab", shift: event.shiftKey, handled: options.listOutline(event.shiftKey ? "outdent" : "indent") });
+			return;
+		}
 		// With retained text the keys work on that text only (Backspace and Delete empty it: I5). Nothing reaches the owner.
 		if (surface.text()) {
 			options.onHeldTextKey?.();
@@ -118,6 +132,13 @@ export function createKeyRouter(options: {
 		if ((mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && /^a$/i.test(event.key) && options.navigation) {
 			event.preventDefault(); event.stopPropagation();
 			const moved = options.navigation.selectAll(); record("navigation-all", { moved }); return;
+		}
+		// A3a (D-A3-2): Cmd/Ctrl+arrow moves the item the caret is in (Nyoze's keys: up and down in horizontal writing, right and left in vertical); where it cannot move one it is the key it was (the caret's move)
+		const moveOp = options.listOutline && options.navigation ? listMoveKey(event, mac, options.navigation.mode) : null;
+		if (moveOp && options.listOutline) {
+			const moved = options.listOutline(moveOp);
+			record("list-move", { key: event.key, op: moveOp, moved });
+			if (moved) { event.preventDefault(); event.stopPropagation(); return; }
 		}
 		const route = classifySurfaceKey(event);
 		if (route === "retain") { blockUnclaimedWindowsKey(); return; }

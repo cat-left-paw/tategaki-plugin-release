@@ -9,8 +9,9 @@ import type { InputSurface, SurfaceRecord } from "./input-surface";
 import { lendsPointer } from "./pointer-lending";
 
 /**
- * The context menu of the display: it stops the browser's own menu, puts Copy, Cut and Paste, and moves neither the caret nor the selection (the right button lends no pointer, `pointer-lending.ts`; nor
- * does a press with Ctrl, Cmd or Alt, which the macOS Ctrl+click is: D-C-18).
+ * The context menu of the display: it stops the browser's own menu, puts Copy, Cut and Paste, and moves neither the caret nor the selection by the browser (the right button lends no pointer, `pointer-lending.ts`; nor
+ * does a press with Ctrl, Cmd or Alt, which the macOS Ctrl+click is: D-C-18). 1.5.0 A3d round 4 (D-A3d-48): where the press is outside the range now selected, the view puts the caret there itself (`placeCaret`),
+ * as a single left click would, before the menu is made: the commands of the menu (headings, lists) then act on the line that was pressed.
  * Copy and Cut are on only where there is a selection and nothing composing or held (D-C-11); Paste is on where nothing is composing or held. The surface is given the focus back when the menu is
  * closed (`refocus`). The clipboard is asked at the moment an item is chosen and read or written there (asynchronously, as the API is): the note it writes to is the one at the choosing
  * (`snapshotInsertion`), and the owner refuses it as `stale` if the note has changed while the clipboard was read (the text stays on the clipboard). A Cut writes the clipboard first and the
@@ -19,7 +20,11 @@ import { lendsPointer } from "./pointer-lending";
 /** D-C-21: a `keydown` of Escape (what Obsidian's keymap hands to a menu's `hide`). Duck-typed: a popout window has its own `KeyboardEvent` class. */
 const isEscapeKeydown = (event: unknown): event is KeyboardEvent => typeof event === "object" && event !== null && (event as { type?: unknown }).type === "keydown" && (event as { key?: unknown }).key === "Escape";
 
-export function createPmModeContextMenu(options: { container: HTMLElement; surface: InputSurface; owner: ClipboardOwner; isEligible(): boolean; refocus(): void; record: SurfaceRecord; notify?: (reason: ClipboardBusy) => void }) {
+export function createPmModeContextMenu(options: { container: HTMLElement; surface: InputSurface; /** 1.5.0 A3c (§6): the paragraph plain editing's field has no menu of this view's (what the field gives is the app's own). */ ignore?(event: Event): boolean; /** A3c round 1 (R4): why Copy, Cut and Paste are not available now (the field is open: the note's selection is in the block it holds, which the display does not show), or null. */ blockedReason?(): string | null; owner: ClipboardOwner; isEligible(): boolean; refocus(): void; record: SurfaceRecord; notify?: (reason: ClipboardBusy) => void;
+	/** 1.5.0 A1a (D-A1-1): the shared menu's other items (Select all, and the commands of the later stages), added after Copy, Cut and Paste (which stay this code's own). */
+	commandMenu?: (menu: Menu) => void;
+	/** 1.5.0 A3d round 4 (D-A3d-48): the press that shows the menu (the right button, the macOS Ctrl+click) puts the caret where it is pressed when that is outside the range (`pointer-lending.ts`'s `placeAtMenuPress`), before the menu is made: its commands and Copy and Cut act on what is selected then. */
+	placeCaret?(event: MouseEvent): boolean }) {
 	const { container, surface, owner, record } = options;
 	/**
 	 * D-C-21 (O-1): the Escape that closed the menu is not the one that closes a range (R2-10). Obsidian 1.15.0 (`app.js`): the keymap is a `window` capture listener made at the start of the app, so it runs
@@ -38,8 +43,15 @@ export function createPmModeContextMenu(options: { container: HTMLElement; surfa
 	 * a later key. Only an Escape inside this view's own element is kept (the guard looks at the same thing).
 	 */
 	let relayedClose: { readonly target: EventTarget | null } | null = null;
+	/**
+	 * A1e (E3): the menu is open (from when it is shown to the first `hide`). A submenu (Obsidian 1.15's `MenuItem.setSubmenu`, which the shared menu uses for the headings) is a menu Obsidian makes and this
+	 * code does not subclass, so the Escape that closes only the submenu does not come to `hide` here; the menu it belongs to is still open then. While a menu is open, Obsidian's keymap gives every Escape to
+	 * the top menu's scope (it closes that menu), so an Escape that reaches the view's guard while this menu is open was the menu's, and it does not close a range.
+	 */
+	let open = false;
 	class EscapeAwareMenu extends Menu {
 		override hide(event?: unknown): this {
+			open = false;
 			if (isEscapeKeydown(event)) {
 				closedByEscape.add(event);
 				relayedClose = container.contains(event.target as Node | null) ? { target: event.target } : null;
@@ -91,16 +103,22 @@ export function createPmModeContextMenu(options: { container: HTMLElement; surfa
 		record("menu-clipboard", { item: "paste", handled: receipt === "committed", receipt, length: text.length });
 	};
 	const onContextMenu = (event: MouseEvent): void => {
-		if (!options.isEligible()) return;
+		if (!options.isEligible() || options.ignore?.(event)) return;
 		event.preventDefault();
 		event.stopPropagation();
+		// D-A3d-48: a press (the right button, or Ctrl with the primary one: the macOS Ctrl+click) puts the caret first; a menu that the keyboard asked for (the menu key) has no point to put it at
+		if (event.button === 2 || (event.button === 0 && event.ctrlKey)) options.placeCaret?.(event);
 		const composing = surface.isComposing(), retained = !!surface.text();
-		const takes = mayCopyCutFromSurface({ focused: true, eligible: true, composing, retained, selectionEmpty: owner.selectionEmpty() }), pastes = !composing && !retained;
+		const blocked = options.blockedReason?.() ?? null;
+		const takes = blocked === null && mayCopyCutFromSurface({ focused: true, eligible: true, composing, retained, selectionEmpty: owner.selectionEmpty() }), pastes = blocked === null && !composing && !retained;
+		const titled = (key: "common.copy" | "common.cut" | "common.paste"): string => (blocked === null ? t(key) : t("toolbar.disabledReason", { title: t(key), reason: blocked }));
 		const menu = new EscapeAwareMenu();
-		menu.addItem(item => item.setTitle(t("common.copy")).setIcon("copy").setDisabled(!takes).onClick(() => { void copy(); }));
-		menu.addItem(item => item.setTitle(t("common.cut")).setIcon("scissors").setDisabled(!takes).onClick(() => { void cut(); }));
-		menu.addItem(item => item.setTitle(t("common.paste")).setIcon("clipboard-paste").setDisabled(!pastes).onClick(() => { void paste(); }));
+		menu.addItem(item => item.setTitle(titled("common.copy")).setIcon("copy").setDisabled(!takes).onClick(() => { void copy(); }));
+		menu.addItem(item => item.setTitle(titled("common.cut")).setIcon("scissors").setDisabled(!takes).onClick(() => { void cut(); }));
+		menu.addItem(item => item.setTitle(titled("common.paste")).setIcon("clipboard-paste").setDisabled(!pastes).onClick(() => { void paste(); }));
+		options.commandMenu?.(menu);
 		relayedClose = null; // (a menu opened again: an Escape that closed the earlier one has been answered)
+		open = true;
 		menu.onHide(() => options.refocus());
 		menu.showAtMouseEvent(event);
 		record("context-menu", { takes, pastes });
@@ -111,7 +129,7 @@ export function createPmModeContextMenu(options: { container: HTMLElement; surfa
 	// CodeMirror, so that the two differ (macOS's Ctrl+click, which is also the menu's press, made the display show a caret over the range that CodeMirror kept: a Backspace then took the range that
 	// was not shown). A press that is lent (no modifier, or Shift) is the lease's, and the fold toggles' `click` is not affected by a `mousedown` that is stopped.
 	const onPress = (event: MouseEvent): void => {
-		if (!options.isEligible()) return;
+		if (!options.isEligible() || options.ignore?.(event)) return;
 		if (event.button === 2 || (event.button === 0 && !lendsPointer(event))) event.preventDefault();
 	};
 	container.addEventListener("mousedown", onPress, true);
@@ -120,7 +138,7 @@ export function createPmModeContextMenu(options: { container: HTMLElement; surfa
 		/** D-C-21: whether this Escape keydown is the one that closed the context menu (the view's Escape guard asks, so that the key does not also close a range). */
 		closedByEscape: (event: KeyboardEvent): boolean => {
 			const relayed = relayedClose; relayedClose = null;
-			return closedByEscape.has(event) || (relayed !== null && relayed.target === event.target);
+			return closedByEscape.has(event) || (relayed !== null && relayed.target === event.target) || open;
 		},
 		destroy(): void { container.removeEventListener("mousedown", onPress, true); container.removeEventListener("contextmenu", onContextMenu); },
 	};

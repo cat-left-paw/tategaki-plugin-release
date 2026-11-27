@@ -1,7 +1,8 @@
 // Copied from src/wysiwyg/sot/sot-workspace-controller.ts (391-436, 438-447, 449-471, 473-489, 491-543, 545-551, 553-577, 579-584, 586-614, 616-628, 630-638) @ 3603e14 (2026-10-17).
 // Local changes: PM host/notice/badges; omit file switching, recent files, editor adapter and focus work.
 // Local changes: Notify once for every pair-loss path; use ownerDocument and nodeType for popout-safe badge lookup.
-// Local changes: The badge's own look is in styles.css (`.tategaki-pm-paired-badge`, `.tategaki-pm-tab-badge`; 1.4.0 moved it from an inline cssText).
+// Local changes: The badge's own look is in styles.css (`.tategaki-pm-paired-badge`; 1.4.0 moved it from an inline cssText).
+// Local changes: 1.5.0 A4 (D-A4-8): the writing mode's own tab badge is gone (its tab is told by the note's title and the icon, as the page viewer's is); the badge on the paired Markdown tab says the same "縦" / "V" and "Editing in Tategaki" as the legacy writing mode's.
 // Local changes: Enter editing at pair construction while preserving the leaf editing preference.
 import { requireMarkdownEditingMode } from "../../sot/markdown-editing-mode";
 import { MarkdownView, Notice, setIcon, type App, type TFile, type WorkspaceLeaf } from "obsidian";
@@ -19,16 +20,19 @@ export interface PmWorkspaceHost {
 	pairedMarkdownView: MarkdownView | null;
 	pairedMarkdownBadgeLeaf: WorkspaceLeaf | null;
 	pairedMarkdownBadgeEl: HTMLElement | null;
-	pmTabBadgeEl: HTMLElement | null;
 	pairedMismatchNotified: boolean;
 	isClosed(): boolean;
 	closeSelf(): void;
 	registerEvent(ref: ReturnType<App["workspace"]["on"]>): void;
 }
+/** `loadIfDeferred` of Obsidian 1.7.2 and later: the tab's own view is made (a leaf that is not deferred, or an older Obsidian, has nothing to load). */
+async function loadDeferredLeaf(leaf: WorkspaceLeaf): Promise<void> {
+	const load = (leaf as { loadIfDeferred?: () => Promise<void> }).loadIfDeferred;
+	if (typeof load === "function") await load.call(leaf);
+}
 const PAIRED_MARKDOWN_BADGE_CLASS = "tategaki-pm-paired-badge";
 const PAIRED_MARKDOWN_BADGE_ICON_CLASS = "tategaki-pm-badge-icon";
 const PAIRED_MARKDOWN_BADGE_TEXT_CLASS = "tategaki-pm-badge-text";
-const PM_TAB_BADGE_CLASS = "tategaki-pm-tab-badge";
 
 export class PmWorkspaceController {
 	constructor(private readonly host: PmWorkspaceHost) {}
@@ -40,7 +44,7 @@ export class PmWorkspaceController {
 		this.host.closeSelf();
 	}
 	registerWorkspacePairGuards(): void {
-		const check = () => { if (!this.host.isClosed()) { this.ensurePairedMarkdownView(); if (!this.host.isClosed()) this.applyPmTabBadge(); } };
+		const check = () => { if (!this.host.isClosed()) this.ensurePairedMarkdownView(); };
 		check();
 		this.host.registerEvent(this.host.app.workspace.on("file-open", check));
 		this.host.registerEvent(this.host.app.workspace.on("active-leaf-change", check));
@@ -63,6 +67,12 @@ export class PmWorkspaceController {
 				);
 			}
 			return this.host.pairedMarkdownView;
+		}
+		// 1.5.0 A3d F3 (D-A3d-21): a tab Obsidian restored and has not shown yet (a deferred leaf, Obsidian 1.7.2 and later) is not a `MarkdownView` yet: if it is the note's, it is loaded and used, so that the note does not get a second tab
+		const deferred = this.findDeferredLeafForFile(file.path);
+		if (deferred) {
+			await loadDeferredLeaf(deferred);
+			if (this.host.isClosed()) return null;
 		}
 		const existingLeaf = this.findMarkdownLeafForFile(file.path);
 		if (existingLeaf) {
@@ -97,6 +107,16 @@ export class PmWorkspaceController {
 			this.host.pairedMarkdownView = leaf.view;
 			this.applyPairedMarkdownBadge(leaf, leaf.view);
 			return leaf.view;
+		}
+		return null;
+	}
+
+	/** 1.5.0 A3d F3: the Markdown tab of the note that Obsidian has not loaded yet (`isDeferred`, Obsidian 1.7.2 and later; an older one has none): its saved state says the note. */
+	findDeferredLeafForFile(filePath: string): WorkspaceLeaf | null {
+		for (const leaf of this.host.app.workspace.getLeavesOfType("markdown")) {
+			if ((leaf as { isDeferred?: boolean }).isDeferred !== true) continue;
+			const state = leaf.getViewState?.()?.state as { file?: unknown } | undefined;
+			if (state?.file === filePath) return leaf;
 		}
 		return null;
 	}
@@ -177,7 +197,7 @@ export class PmWorkspaceController {
 			badge.className = PAIRED_MARKDOWN_BADGE_CLASS;
 			badgeHost.appendChild(badge);
 		}
-		const pairedBadgeTitle = t("pm.paired.title");
+		const pairedBadgeTitle = t("badge.pairedMarkdown.title");
 		badge.setAttribute("aria-label", pairedBadgeTitle);
 		badge.setAttribute("title", pairedBadgeTitle);
 		if (
@@ -195,7 +215,7 @@ export class PmWorkspaceController {
 		) {
 			const textEl = doc.createElement("span");
 			textEl.className = PAIRED_MARKDOWN_BADGE_TEXT_CLASS;
-			textEl.textContent = t("pm.badge.short");
+			textEl.textContent = t("badge.pairedMarkdown.short");
 			badge.appendChild(textEl);
 		}
 		if (badge.parentElement !== badgeHost) {
@@ -213,41 +233,6 @@ export class PmWorkspaceController {
 		}
 		this.host.pairedMarkdownBadgeLeaf = null;
 		this.host.pairedMarkdownBadgeEl = null;
-	}
-
-	applyPmTabBadge(): void {
-		const tabHeaderEl = this.getLeafTabHeaderEl(this.host.leaf);
-		const badgeHost =
-			(tabHeaderEl
-				? this.getTabHeaderTitleHost(tabHeaderEl)
-				: null) ?? this.getViewHeaderTitleHost(this.host.containerEl);
-		if (!badgeHost) return;
-		if (this.host.pmTabBadgeEl?.isConnected) return;
-		this.clearPmTabBadge();
-		const doc = badgeHost.ownerDocument ?? this.host.containerEl.ownerDocument;
-		const badge = doc.createElement("span");
-		badge.className = PM_TAB_BADGE_CLASS;
-		badge.setAttribute("aria-label", t("pm.badge.title"));
-		badge.setAttribute("title", t("pm.badge.title"));
-		const iconEl = doc.createElement("span");
-		iconEl.className = PAIRED_MARKDOWN_BADGE_ICON_CLASS;
-		badge.appendChild(iconEl);
-		setIcon(iconEl, "user-round-pen");
-			iconEl.querySelector("svg")?.setAttribute("width", "14");
-			iconEl.querySelector("svg")?.setAttribute("height", "14");
-		const textEl = doc.createElement("span");
-		textEl.className = PAIRED_MARKDOWN_BADGE_TEXT_CLASS;
-		textEl.textContent = t("pm.badge.short");
-		badge.appendChild(textEl);
-		badgeHost.insertBefore(badge, badgeHost.firstChild);
-		this.host.pmTabBadgeEl = badge;
-	}
-
-	clearPmTabBadge(): void {
-		if (this.host.pmTabBadgeEl?.isConnected) {
-			this.host.pmTabBadgeEl.remove();
-		}
-		this.host.pmTabBadgeEl = null;
 	}
 
 	getLeafTabHeaderEl(leaf: WorkspaceLeaf): HTMLElement | null {

@@ -2,6 +2,7 @@ import type { PmModeDocumentState } from "../pm/document-state";
 import type { PMNode } from "../pm/prosemirror";
 import type { SourceModelOptions } from "../source/source-model";
 import { changedBlocks, sameDisplay, textFollowingTargets, visibleTokens, type DisplayExpectation } from "./display-signature";
+import { displayAfterRereads } from "./display-rereads";
 import { normalizeLinkLabel } from "../source/inline-links";
 import { hasSeam, keepsEvenMath, keepsInertRuns, keepsNotation, lineIndexAt, lineNotations, MARK_CHARS, PLAIN_KINDS, seamJunctions, seamsNextToText, withoutSeams, wordChar, type EditIntent, type LineTable } from "./notation-inventory";
 import { applySourceChanges, canonicalChanges, lineStartAt, mapSourcePosition, sortChanges, type SourceChange } from "./source-change";
@@ -40,7 +41,10 @@ function newLineAt(lineStarts: readonly number[], changes: readonly SourceChange
 /**
  * The folded heading lines after the changes: the same rule as the follower's
  * `shiftCollapsedForUpdate` (obsidian/session.ts), from plain changes. A heading whose text is
- * gone (its mapped end not after its mapped start) is dropped.
+ * gone (its mapped end not after its mapped start) is dropped. 1.5.0 A2 round 1 (D-A2-12): so is a
+ * heading whose hidden lines (all the lines it hides, with the line break before them) the changes
+ * remove: what is left of its line (`# 次`, an empty `# `) must not take the fold, which would hide
+ * a section nobody chose.
  */
 export function mapCollapsedHeadingLines(state: PmModeDocumentState, collapsed: ReadonlySet<number>, changes: readonly SourceChange[]): Set<number> {
 	const length = state.source.length, canonical = canonicalChanges(changes, length);
@@ -51,6 +55,8 @@ export function mapCollapsedHeadingLines(state: PmModeDocumentState, collapsed: 
 		if (!range) continue;
 		const start = mapSourcePosition(changes, range.from, 1, length), end = mapSourcePosition(changes, range.to, -1, length);
 		if (end <= start) continue;
+		const sectionEnd = state.lineModel.lineHeadingSectionEnd[line], last = sectionEnd !== null && sectionEnd !== undefined ? state.lineRanges[sectionEnd] : undefined;
+		if (last && sectionEnd !== undefined && sectionEnd !== null && sectionEnd > line && mapSourcePosition(changes, last.to, -1, length) <= mapSourcePosition(changes, range.to, 1, length)) continue;
 		mapped.add(newLineAt(lineStarts, canonical, start));
 	}
 	return mapped;
@@ -148,7 +154,8 @@ export function firstExact(state: PmModeDocumentState, options: SourceModelOptio
 		if (!keepsNotation(state.source, tried.changes, source, intent, table)) continue;
 		const edit = applyCandidate(state, options, tried, source);
 		// The first step of a range's Enter may keep a seam beside math (`**$x$****d**`): its whole is checked.
-		if (sameDisplay(expected, edit.after.doc, following) && (keepSeams || keepsHiddenRuns(state, tried.changes, edit.after)) && keepsInertRuns(state.source, table, tried.changes, source, lineTable(edit.after)) && (keepSeams || keepsEvenMath(state.source, table, tried.changes, source, lineTable(edit.after)))) return edit;
+		// (A3d round 1, D-A3d-34 and D-A3d-35: what the edit changes of the lines below it by the notation's own rules is not a change of what it did not write: `displayAfterRereads`)
+		if ((sameDisplay(expected, edit.after.doc, following) || sameDisplay(expected, displayAfterRereads(state, edit.after, tried.changes), following)) && (keepSeams || keepsHiddenRuns(state, tried.changes, edit.after)) && keepsInertRuns(state.source, table, tried.changes, source, lineTable(edit.after)) && (keepSeams || keepsEvenMath(state.source, table, tried.changes, source, lineTable(edit.after)))) return edit;
 	}
 	return null;
 }

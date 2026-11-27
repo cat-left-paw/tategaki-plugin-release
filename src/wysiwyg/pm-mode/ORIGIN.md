@@ -287,3 +287,105 @@ D-C-25・D-C-26（2026-11-12。Opusのレビュー3回目の直し。包み§11.
 | --- | --- | --- |
 | `obsidian/styles/stylesheet.ts`（縦書きの普通の段落の行の`::after`の1つの規則） | `src/styles.css`のBETA-TY-VLB1（`p::after { content: "\200B" / ""; }`）、HEAD `6fb200f8`で読んだ。調査`docs/vertical-inline-boundary-line-break-investigation.md` | 対象は`tg-line.tategaki-pm-line`のうち、`data-md-kind`・`data-definition-label`のない行（見出し・list・引用・code・部品・定義の行は外す）。空の列を増やす形（trailingBreakを持つ行: 空の行、Ruby・縦中横・行内の数式で終わる行、変換の押し出しが段落末にある行）は、同じ規則の`:not(:has(> br.ProseMirror-trailingBreak))`で外す（Nyozeは別の規則2つ）。この新モードの規則（`m1-2-unit.ts`）で、位置の疑似classと兄弟のcombinatorは使わない |
 | `obsidian/commit-target-restriction.ts`（新）・`obsidian/source-owner.ts`・`obsidian/input-surface.ts`・`obsidian/input-notice.ts`・`obsidian/input-wiring.ts`・`input/source-commit.ts`・`src/shared/i18n.ts` | `src/editor-core/features/inputSurface/commitTargetRestriction.ts` ほか、PIS-INPUT-BLOCK-WARN1（`254120c9`。`inputSurface.ts`の`beforeinput`・`compositionstart`、`hostOwner.ts`、`docs/pis/input-block-warn1-report.md`） | 判定の1つの関数`resolveCommitTargetRestriction`は、Nyozeの3つの制限（縦中横・付箋のマーカー・Bのatom）の代わりに、新モードの確定先だけで断られる所（`canDisplayEditTarget(ctx, "commit")`と`resolveEditTarget`の`blocked`の`partial-ruby`・`partial-atom`・`structure`）を言う。確定（`commitText`）と事前の判定（`commitTargetRestriction`）の両方がこの関数を呼ぶ。直接の入力は`beforeinput`で止めて知らせ（`beforeinput-restricted`）、変換は`compositionstart`で知らせる（`composition-restricted`。止めない）。保持文字・failureがあるときは判定しない。同じ所で続けて打っても知らせは積み重ならない。知らせの文は新しく2つ。`refusedWhereverItGoes`は、確定の計画が目標より先に言う断り（改行・空）を、関数と共有する |
+
+### 1.5.0 A1e（2026-11-16、折りたたんだ見出しのプレビュー）
+
+| 写し先 | Vの元 | Local changes |
+| --- | --- | --- |
+| `pm/collapse-preview.ts`（新） | Vの`getCollapsedContentPreview`（`sot-wysiwyg-view.ts` V:636-674） | 新モードの行（`state.lines`、source の行そのもの）と見出しの節（`lineHeadingSectionEnd`・`lineHeadingHiddenBy`）から読む。数はVと同じ（空でない行を3行まで、前後の空白を除き、1行は50字まで、超えたら`...`）。字数はVと同じUTF-16の単位で数えるが、サロゲートペアは途中で切らない（Vは対の前半だけが残る）。表示のmodelは変えない |
+| `obsidian/collapse-preview.ts`（新） | Vの`showCollapsePreviewTooltip`・`hideCollapsePreviewTooltip`（V:676-712）。置き場所と位置の純関数（`sot/sot-collapse-preview-tooltip.ts`の`resolveSoTCollapsePreviewTooltipHost`・`computeSoTCollapsePreviewTooltipPosition`）はVのものをimportする。classと見た目（`styles.css`の`.tategaki-collapse-preview-tooltip`）もVの | 位置は`setCssStyles`で書く（1.3.4の規則: styleの直接代入をしない）。同時に出せるのは1つ。`hide(アイコン)`はそのアイコンのものだけを消す（取り除かれたアイコンが、ポインタの移った先のアイコンのプレビューを消さない）。ツールチップはアイコンのいるwindowのdocumentに置く（popoutの間違い） |
+| `pm/decorations.ts`・`pm/view.ts`（既存への追加） | Vの吹き出しのアイコンへのイベントの付け方（V:14240-14262） | アイコンのwidgetが`mouseenter`・`mouseleave`と、widgetが取り除かれたときのdestroyで、hook（`showCollapsePreview`・`hideCollapsePreview`）を呼ぶ。中身はポインタが来たときに今のmodelから読む（Vは描くときに読んで`data-preview`に持つ。アイコンは更新をまたいで残るので、古くなる）。表示が更新されたとき（折りたたみの切り替え・ノートの変更）と、view を閉じるときは、出ているプレビューを消す |
+
+### 1.5.0 A3a（2026-11-17、リストの Tab・上下の移動・空の項目の Enter・見出しの折りたたみ command）
+
+| 写し先 | 元（Nyoze・旧執筆モード） | Local changes |
+| --- | --- | --- |
+| `input/source-list-outline.ts`（新） | キーの割り当ては Nyoze の `useGlobalShortcuts.ts:466-519`（横書きは Cmd/Ctrl＋↑↓、縦書きは Cmd/Ctrl＋→←）。旧執筆モードの `sot-list-outliner.ts`（Tab・移動）・`sot-list-enter.ts`（`isSoTMarkerOnlyListLine`・`isSoTBlockquoteOnlyLine`、importして使うだけで変えない）は、動きの比べ先 | 計画（`planListOutline`・`planEmptyLineEnter`）は新しく書いた。旧の「4 の倍数で字下げを決める」ことはしない（空白 2 の入れ子で Shift+Tab が記号を外す旧の不具合が起きない）。リストは CommonMark として読む（項目は、字が届く位置が自分の字下げ以下のいちばん近い項目の下。4 桁以上離れたら項目でない。番号が 1 でない項目・字のない項目は、段落に続く位置では項目でない。字のない項目が同じ種類の項目の中にあるときだけは、編集器の読み方のとおり項目）。塊は項目の行・深い項目・字へ字下げした行・続きの行。書く前に、書いた後の行を同じ読み方でもう一度読み、深さが決めどおりでなければ何も書かない。番号は振り直す（先頭の番号は残し、入れ子の新しいリストは 1、移動は位置の番号を残す）。外した行が上の項目の続きに読まれるなら R15 と同じ行を挟む。旧執筆モードの動き・部品は変えない。**ラウンド 1**（A3A-REVIEW-1）: 元の note は表示が項目と見る行を全部項目として読む（`display` の読み。書いた後の行を読み直す `commonmark` の読みと分ける）。項目へ字下げした行は、種類（引用・部品・コード・html・見出し）に関わらずその項目の塊に入れて読み（引用だけの行は項目と一緒に動く。部品・html・折りたたみ・見出しが入る塊は断る）、領域は項目の外の字下げのない行（引用・部品・見出しなど）で終わる。caret が項目の続きの行・段落にあるときは、移動はその項目を動かす。字のない項目はどの種類の項目の中でも項目。挟む行は次の行の頭に書き（caret が行末なら挟んだ行へ移らない）、空の項目・空の引用の Enter は、字を打った後を読んで下にも行を挟み、Shift+Tab と同じ番号になる。新しい段は、その note がタブで入れ子にしていればタブ 1 つ、子がいればすぐ前（最後）の子の字下げ |
+| `input/source-enter.ts`・`input/source-command-block.ts`（既存への追加） | 旧 `sot-list-enter.ts` の Enter（空の項目・空の引用の記号を外す）の考え方 | `planEnter` は、Shift なしの Enter で caret が空の項目・空の引用の行にあるとき、`planEmptyLineEnter` の結果を返す（入れ子は 1 段浅く、いちばん浅い項目は記号を外し上の行との間に行を挟む）。字のある行・Shift+Enter は今のまま。`source-command-block.ts` は `lineAtOffset`・`selectedLines` を export し、リストを外す command（bullet・check・numbered の off）が `source-list-outline.ts` の `planUnlist` を呼ぶ（ラウンド 1 の R11。いちばん浅い Shift+Tab と同じ 1 つの関数。タブか 4 桁で字下げした子が段落に飲み込まれて項目が消える既存の不具合が直る。`source-command-joins.ts` へは、`lazySeparators` の省略できる引数 `hadNoParagraph` と、`itemColumn` が空行を越えて項目の 2 つ目の段落を読むことを足した） |
+| `obsidian/key-router.ts`・`obsidian/input-wiring.ts`・`obsidian/source-owner.ts`（既存への追加） | Nyoze の `useGlobalShortcuts.ts:466-519` のキー | Tab（Ctrl・Cmd・Alt なし、保持文字なし、変換中でない）は字下げ・字上げ。Cmd/Ctrl＋方向キー（`listMoveKey`）は、動かせたときだけ移動に使い、動かせないときは今のキーの扱い（navigation）へ渡す。`runListOutline` は `runBlockCommand` と同じ順（変換中・保持文字・書けないノート・事前の確かめ・計画・1 回の書き込み、操作は `command` で元に戻す 1 回）で、何も知らせない。`placeCaret` は見出しの折りたたみで caret を動かす 1 回の選択の transaction |
+| `obsidian/session.ts`・`obsidian/pm-mode-view.ts`（既存への追加）、`core/plugin.ts`（command の登録の並びへ 3 つ） | Nyoze の `headingFold.ts:321-335`（折りたたんで caret が隠れるとき、caret をその節の見出しの字の頭へ移す） | 見出しの折りたたみの command 3 つ（`pm-heading-fold-toggle`・`pm-heading-fold-all`・`pm-heading-unfold-all`：切り替え・すべて折りたたむ・すべて展開）は、`plugin.ts` の他の command と同じ並びで登録する（ラウンド 1 の R5。アプリの起動の直後から、ホットキーの設定とコマンドパレットに出る）。どれも `checkCallback` で、新執筆モードの view が active のときだけ出る。既定のキーなし。view の `runFoldCommand` を呼ぶだけ。「すべて」は表示の組み直しを 1 回にする。クリックで折りたたんで caret が隠れるときも同じに caret を移す（caret のときだけ。範囲は動かさない）。折りたたみの状態は保存しない |
+| `core/plugin.ts`（既存の変更、2 つの command だけ） | 旧の `sot-list-move-up`・`sot-list-move-down`（`callback`） | `checkCallback` にし、id・名前は変えない。今 active な view だけに効く（新執筆モードならその移動、旧執筆モードなら旧の移動）。ほかのタブの旧執筆モードの view には書かない（旧は、どこかに開いている旧の view を探して書いた） |
+
+### 1.5.0 A3a ラウンド 2（2026-11-18、Obsidian の番号の振り直しとの食い違い、R12・R13）
+
+| 写し先 | 元（Obsidian） | Local changes |
+| --- | --- | --- |
+| `input/renumber-accept.ts`（新） | Obsidian 1.15.1 の `app.js` の、vault の設定 `smartIndentList`（既定で有効）が足す transactionFilter（難読化された名は `lie`）の**働き**。コードは写していない（読んだのは働きだけ） | 番号付きの項目の番号を振り直す filter が足した変更を、新執筆モードの書き込みの一部として受け入れる形の純関数: 2 つの文書が、行の数も記号・字・字下げ・引用の記号も同じで、番号付きの項目の記号の**数字だけ**が違うか（`differsOnlyInNumbers`）、元の文書の offset が番号の変更を通すとどこにありうるか（`placesThroughNumbers`。filter は記号の全体〔数字・区切り・空白〕を書き換えるので、記号の中の offset は新しい記号のどこでもよい。CodeMirror はその一端へ写す） |
+| `obsidian/edit-guard.ts`・`obsidian/source-owner.ts`（既存への追加） | 同上 | 守りは、計画と合わない transaction を落とす前に、`isPlanWithNumbering`（計画の文書の番号の数字だけが違い、選択が計画の選択を番号の変更で写したもの）なら通す。所有者の書いた後の確かめも、番号だけの違いなら止めない（選択は同じ範囲で比べる）。`input/` の M2 の規則（audit・計画）は変えない。filter を避けるために `userEvent` を `set`・`input.renumber` にしたり、Obsidian の内部の annotation を付けたりはしていない |
+| `tests/pm-mode/obsidian-smart-indent-filter.ts`（新、試験だけ） | 同上（M3b の Escape の代役と同じ扱い） | 試験の CodeMirror へ入れる代役。働きを自分の言葉で書き直したもの（`m2-2b-browser-entry.ts` の open option `smartIndentList`） |
+
+### 1.5.0 A3a ラウンド 3（2026-11-18、番号付きの親の下の字下げ）
+
+| 写し先 | 元（Obsidian） | Local changes |
+| --- | --- | --- |
+| `input/source-list-outline.ts`（既存の変更、`childIndent` だけ） | Obsidian 1.15.1 の `app.js` の、番号の振り直し（`smartIndentList`）が**字下げを数える働き**（タブか空白 4 つを 1 段、空白 2・3 つは字下げでない）。コードは写していない | Tab で番号付きの親の下に新しい段を作る（写す子がいない）ときの字下げを、親の字の位置までの空白（`1. ` なら 3）から**空白 4 つ**（親の字がそれより奥なら、その位置まで）へ。空白 3 つの子は Obsidian が親と同じ段と読み、子の番号が `2.` などに振り直されるため。タブの入れ子はタブ、箇条書きの親は親の字の位置まで、写す子がいるときは子の字下げ、は変えない |
+| `tests/pm-mode/obsidian-smart-indent-filter.ts`（試験だけ、`caretMarkerFilter` を追加） | Obsidian の filter ではない試験用の代役 | caret のある行の番号の数字を書き換える。Tab が空白 4 つになり、代役の filter が caret の記号を書き換えなくなったので、守りと所有者の確かめが「書き換えられた記号の内側の caret」を通す道を、これで引き続き試す |
+
+### 1.5.0 ページ枠の既定（2026-11-19、10/22-160）
+
+| 写し先 | 元 | Local changes |
+| --- | --- | --- |
+| `obsidian/styles/settings-style.ts`（既存の変更、1 行） | `src/wysiwyg/sot-wysiwyg-view.ts` の `applyPageLayout`（同じ読み方の写し） | `common.pageScale` が無いときに `1`（枠あり）と読んでいたのを、既定の値（`DEFAULT_V2_SETTINGS.common.pageScale`、1.05＝全画面）を読む形にした。「ページ枠の表示」の既定が「なし」になったため。閾値（1 以下で枠あり）は同じ。`sot-wysiwyg-view.ts`・`preview/page-frame.ts`・設定画面の行も同じ形にそろえた |
+
+### 1.5.0 A3c（2026-11-19、段落プレーン編集）
+
+| 写し先 | 元 | Local changes |
+| --- | --- | --- |
+| `input/plain-edit.ts`（新） | 旧執筆モードの `sot-plain-edit-controller.ts`（`getBlockLineRange`・`handleEnter`・`handleBackspace`・`handleDelete`・`handleArrowKey`・`checkTarget`・`getRangeFromSelection` の働き）と、`sot-focus-block-resolver.ts` の `resolveSoTFocusBlockForLineIndex`（そのまま呼ぶ）。形は Nyoze の `paragraphPlainMode.ts`（写さない: Nyoze の塊は段落・見出し・コードブロック・HTML だけで、書き戻しは読み直して 1 つの塊でなければ書かない） | DOM を持たない純関数にした。塊は旧執筆モードと同じ（段落・見出し・リスト・引用・水平線・空の行は 1 行、コードブロック・数式・表・callout・定義リスト・frontmatter は全部の行、折りたたまれた行は無し）。書き戻しは塊の範囲を欄の文字で置き換える 1 つの変更。違い: 端の Backspace・Delete のつなぎは、隣が表示される 1 行の塊のときだけ（D-A3c-4。旧は隣が部品でもつないだ）。書く前の確かめ（`plainEditTargetHolds`）は旧 `checkTarget` と同じ 3 つ（同じ文字・行の頭・行の末尾）。同じ文書かは controller が見る |
+| `obsidian/plain-edit.ts`（新） | 旧 `sot-plain-edit-controller.ts` の全体の流れ（開く・塊を離れると書いて開き直す・Esc で書いて出る・書けなければ欄の文字を残す）と、`sot-plain-edit-navigation.ts` の `resolveSoTPlainEditHomeEndSelection`（そのまま呼ぶ） | 旧は塊の後ろの全部の行へ `transform` を当てて押し出し、欄に直接 `style` を代入する。新は、塊の node を layout から外す class（node decoration）と、欄の分の場所を取る room（widget decoration）を表示へ足し、欄は表示の根の**外**（scroll 要素の子、aria-hidden の外）に置いて room の上へ重ねる（content 座標）。大きさは欄の文字が要る分を測り、room へも同じ大きさを書く（Obsidian の `setCssStyles`）。変換中は欄の key を扱わない。Esc は window の capture の守り（`PmModeInput.escape`）から。変更が自分の dispatch の中で見えたとき（`select`・`placeCaret`）は、それが戻ってから書く（`PmModeSourceOwner.afterGuard`）。timer は使わない |
+| `obsidian/source-owner.ts`（既存への追加） | `runBlockCommand` の流れ（変換中・書けない・preflight）と A2 の素の置換（`planRawEdit`） | `runPlainEdit`（1 つの変更・`isolateHistory`・読み取り専用の守り・A3a R13 の番号の受け入れ・書いた後の確かめは、ほかの書き込みと同じ道）、`canWritePlainEdit`、`afterGuard` |
+| `pm/view.ts`・`pm/decorations.ts`（既存への追加） | 表示の focus の node decoration（`focusLineDecorations`）と tail spacer の widget の作り方 | `setPlainEdit`（塊の node の class と room の widget）。更新では mapping で運ぶ |
+| `obsidian/session.ts`・`pm-mode-view.ts`・`input-wiring.ts`・`input-surface.ts`・`focus-safety.ts`・`pointer-lending.ts`・`context-menu.ts`・`command-adapter.ts`・`display-settings.ts`・`core/plugin.ts`（既存への追加） | 旧執筆モードの `toggleSourceMode` とツールバーの「sourceMode」ボタン（共有の `command-toolbar.ts` のもの）、`resolveSoTTypewriterAvailability` の `plainEditActive` | 欄が開いている間: focus は欄のもの（surface の `focus()` は欄へ向ける）、pointer の lease・右クリックのメニュー・focus の安全網は欄を素通り、Typewriter・現在行・focus の塊の帯を止める（`readDisplaySettings` の `plainEditActive`）、書式・ブロック・リスト・ルビ・縦中横・link・書式クリア・Undo/Redo・全選択・折りたたみの command・リストの移動は「段落プレーン編集中は使えません」、view の scope は欄の focus でも「止める」（Undo は欄のもの）。離れる操作（ファイルの切り替え・ページビューア・新しいウィンドウ・書字方向）は先に書く。command `pm-plain-edit-toggle`（既定のキーなし） |
+
+### 1.5.0 A3c ラウンド 1（2026-11-19、独立レビューの直し）
+
+| 写し先 | 元 | Local changes |
+| --- | --- | --- |
+| `obsidian/plain-edit.ts`（既存の変更） | 旧 `sot-plain-edit-controller.ts` の `isLeafActive`（旧は開き直した欄が focus を持たない）と `checkTarget` の retained の考え方 | 欄の字を捨てるのは、retained の欄を Esc・ボタン・command（明示）で閉じたときだけ。ほかの道（キー・ほかの塊のクリック・止められる操作・view の閉じ）では欄と字を残す（`finish` の `explicit`・`silent`）。view がアクティブでないとき（`canFocus`）は focus も caret の引き戻しもしない。門で断られた書き込みも retained。塊の範囲が丸ごと消えた変更（`MapMode.TrackDel`）は retained の道。変換中の欄がある view は作り直さない・閉じるときは blur で変換を終わらせてから書く（M4 の D-M4-12・D-M4-13）。欄が開いている間の部品のダブルクリックは、別の塊のクリックと同じ |
+| `obsidian/context-menu.ts`・`input-wiring.ts`（既存の変更） | 新執筆モードの右クリックのメニュー（C-b） | 欄が開いている間、コピー・切り取り・貼り付けは「段落プレーン編集中は使えません」の理由つきで使えない（`blockedReason`） |
+| `obsidian/source-owner.ts`・`session.ts`（既存の変更） | A3c の `afterGuard` | `applyPlan` の終わりでも流す（R7）。`rebuild` の `reapply` は更新があるときは follower の `documentChanged` に任せる（R10） |
+
+### 1.5.0 A3e 新執筆モード専用のアウトライン（2026-11-19）
+
+| 写し先（`src/wysiwyg/pm-mode/obsidian/`） | 元 | Local changes |
+| --- | --- | --- |
+| `outline-model.ts` の `visibleOutlineItems` | Nyoze `src/ui/utils/outlineVisibility.ts` の `resolveVisibleOutlineItems`（そのファイルの最後の変更は `b8c6c074`、2026-10-06。Nyozeの現在のHEADは `264c86c7`） | 規則はNyozeのまま（折りたたんだ見出しの下の、段が深い見出しを一覧から外す）。Nyozeは見出しの文書内の位置（`heading.pos`）で折りたたみを持つが、ここは一覧の中の添字で持つ。行が増減しても折りたたみが残るよう、`remapFolded` を足した（段・字・同じ段と字の何番目か、で対応づける。Nyozeにない） |
+| `outline-model.ts` の `activeHeadingIndex` | Nyoze `src/editor-core/features/outlineTracking.ts` の `resolveActiveHeadingIndex`（`b8c6c074`） | 規則はNyozeのまま（caretの位置以下で最後の見出し、前なら -1）。見出しの位置は行の頭のoffset、探し方は二分探索（Nyozeは前から順に見る） |
+
+新しく書いたもの（Nyozeに対応がない）: `outline-model.ts` の見出しの取り出し（行モデルの `lineHeadingSectionEnd` と `normal` の行から作る。コードブロック・数式・frontmatter・引用・表の中の `#` は入らない）と、見出しが見せる字（表示の行の読み `buildLinePresentation` を、プレーン表示を切って使う）、`outline-panel.ts`（一覧の画面。ページビューアのアウトラインの見た目。今いる見出しの強調、クリックで飛ぶ、一覧の中だけの折りたたみ、原稿で折りたたんだ見出しの印）、`outline-host.ts`（飛ぶ道。原稿の折りたたみを開き、caretを見出しの字の頭へ置いて表示を動かす）。`pm-mode-view.ts` は、一覧を持つ field、ボタンの開閉、CodeMirrorの更新ごとの更新、後片付け、view を作り直すときの開閉の引き継ぎだけを足した。
+
+### 1.5.0 A3c ラウンド 2（2026-11-19、A3e とのつなぎと実機の直し）
+
+| 写し先 | 元 | Local changes |
+| --- | --- | --- |
+| `obsidian/plain-edit.ts`（既存の変更） | 旧 `sot-plain-edit-controller.ts` の `startFromSelection`（書いていない字がなければノートの今の字を読み直す） | 欄に自分の直しがない（字が開いた時と同じ）ときは、ノートが変わると、欄を作り直す（`followNote`: 塊を写した先の行で決め直し、字と caret をノートの今の字へ。残さず、知らせず、focus を取らない）。塊が丸ごと消えたときは閉じる。自分の直しがあるときは、残す（ラウンド 1 のとおり）。Tab は `setRangeText` のまま（`execCommand` は `lint:obsidian` の警告が増えるため。欄の Undo で tab は戻らない） |
+| `obsidian/outline-host.ts`・`pm-mode-view.ts`（A3e の部品への足し） | A3e D-A3e-5 の申し送り（書いていない字を先に書く） | 一覧から飛ぶ前に `settlePlainEdit`（欄を書いて閉じる。書けなければ飛ばず、欄と字を残して知らせる）。欄が書いた後は行がずれるので、見出しを文字と level で探し直す（`findOutlineItemAgain`） |
+| `obsidian/outline-panel.ts`・`styles.css`（A3e の部品への足し） | A3e D-A3e-1 の「本文に重ねる」 | 本文に重ねる（A5 D-A5-9 で A3e の形へ戻した: 80％の半透明とぼかし8px、幅は `min(280px, 40%)`）。開閉で本文の幅は変わらない。表示するキャレットは一覧の左に出す（`caret-reveal.ts` の `obscuredRight`） |
+
+### 1.5.0 A3c ラウンド 3（2026-11-19、Mac の実機で見つけた直し、R15・R16）
+
+| 写し先 | 元 | Local changes |
+| --- | --- | --- |
+| `input/plain-edit-history.ts`（新規） | **Nyoze・旧執筆モードから写したものはない**（ブラウザの textarea の Undo が文書全体で 1 本であることへの、新モードの差） | 欄が持つ Undo・Redo の列（欄の字の履歴）。続けて打った字・Backspace・Delete は 1 段、確定した変換・Tab・貼り付け・知らされなかった変更はそれぞれ 1 段。Undo は戻した変更が置いていた字を選び直し、Redo は置いた字の後に caret を置く |
+| `obsidian/plain-edit.ts`（既存の変更） | `input/history-chord.ts` の `classifyPmHistoryChord`（`obsidian/history-keys.ts`、K10） | 欄の keydown が Cmd/Ctrl+Z・Cmd/Ctrl+Shift+Z・Ctrl+Y を受けて `preventDefault` し、Edit メニューの Undo・Redo（`beforeinput` の historyUndo・historyRedo）も受けて、欄の列だけで動かす。ブラウザの Undo の列（文書全体）には渡さない。欄を作り直したとき（R13）は列も作り直す。Tab は前後で段を積み、`execCommand` は使わない（R14 を閉じる） |
+| `obsidian/input-wiring.ts`・`obsidian/plain-edit.ts`（reveal への足し） | `caret-reveal.ts` の `caret` option（Nyoze の `caretGeometry` の差し替え口） | 欄が開いていて、ノートの caret が欄の塊の中にあるときは、reveal に欄の箱を caret として渡す（塊の node は組版から外してあって箱がなく、読むと 0 の箱になり、reveal が毎回その余白の分だけ動かしていた）。欄に箱がないときは caret なし（その 1 歩は見送る） |
+
+### 1.5.0 A3d 既定化の前の小さな差（2026-11-20）
+
+| 写し先 | 元 | Local changes |
+| --- | --- | --- |
+| `obsidian/part-clicks.ts`（新規）の Mod+クリックでリンクを開く | 旧 `sot-pointer.ts` 121〜153 行（本文の link の字・埋め込みの `a` を `metaKey`/`ctrlKey` のクリックで開く）と `sot-wysiwyg-view.ts` の `openHref`（外の URL は `openExternalUrl`、ほかは `openLinkText`） | 押し方は `Keymap.isModEvent`（Obsidian の公開 API。Mac の Ctrl は Mod でない）。`newLeaf` は `isModEvent` の答えをそのまま渡す（旧は `false`）。部品の中の `a` は埋め込みだけでなく callout・表・定義リストも。`%XX` の復号は `input/link-target.ts`（新規、純関数） |
+| `obsidian/part-clicks.ts` の callout の折りたたみ（ラウンド 2 で、自分で開閉する形をやめた） | 旧 `sot-pointer.ts` 90〜103 行（修飾なしで題・矢印を押すと `is-collapsed` を付け外し） | 新執筆モードは題・矢印のクリックに触らない（`preventDefault`・`stopPropagation` をしない）。Obsidian の MarkdownRenderer の後処理が自分で開閉し、中身の表示も切り替えるため（D-A3d-42）。開閉は callout の class・中身の style の変化を `MutationObserver` で見て、caret・範囲・欄の位置を読み直す |
+| `input/task-toggle.ts`（新規）・`obsidian/source-owner.ts` の `runTaskToggle`・`obsidian/pointer-lending.ts` | 旧 `sot-wysiwyg-view.ts` の `toggleTaskForLineElement`（箱を押すと `[ ]`↔`[x]` を 1 字書き換え、選択を保つ） | 表示の決まり（`line-decoration.ts` の task の正規表現）と同じ正規表現で 1 字を探す。書き込みは A2 の素の置換（`planRawEdit`）、履歴は 1 手（`isolateHistory`）、門（変換中・保持文字・閲覧表示・stale・段落プレーン編集の欄）はほかの書き込みと同じ |
+| `obsidian/pointer-selection.ts` の `caretSnapTarget`・`obsidian/pointer-lending.ts` の `snapClick` | 旧 `sot-pointer.ts` 183〜206 行（`normalizeOffsetToVisible`: caret を置けない所のクリックを近い見える位置へ） | 隠れた行（水平線・コードの柵）とフロントマターのクリックだけ。向きは水平線・開きの柵が後ろ、閉じの柵が前（逆の向きに置き場がなければ逆）。折りたたんだ節の隙間は飛ばす |
+| `obsidian/display-visuals.ts`・`typewriter.ts` の余白、`obsidian/pointer-lending.ts` の余白のクリック | 旧 `sot-scroll-past-end.ts`（`computeSoTScrollPastEndExtent`、いつも 1 画面分）と `sot-pointer.ts` の `shouldSnapSoTTailSpacerPointerToDocumentEnd`（最後の行より後ろのクリックは文書の終わり） | 新執筆モードの余白は Typewriter がオンのときだけだったのを、いつもにした（旧と同じ）。クリックは文書軸の移動（Ctrl/Cmd+End）と同じ道（Shift で範囲） |
+| `shared/ui/settings-panel/settings-panel.ts` の `mode`（`"sot" \| "pm" \| "reading"`） | 旧執筆モードだけが読む設定（`sotSelectionMode`・IME 表示の補正）の節 | その 2 つの節は `"sot"` のときだけ作る。保存する値と validate は変えない |
+| `obsidian/display-visuals.ts`・`input-wiring.ts` の `noteLive`、`obsidian/cm-follower.ts` の `onFocusChanged` | 旧 `sot-wysiwyg-view.ts` の `updateCaretPosition`・`updateSelectionOverlay`（focus に関係なく caret・帯・範囲を描く） | 元のノート（対の CodeMirror）に focus があるとき（`EditorView.hasFocus`）に、擬似キャレット・帯・範囲を描く。入力面のもの（native の caret を隠す印・置き直し・変換の見せ方・保持文字・`focus-safety`）は出さない。focus の変化では同期しない（`prepareFocus` が数える） |
+| `obsidian/pm-mode-view.ts` の `getState`・`setState`・`restoreFromState`・`openNote`、`obsidian/pm-workspace.ts` の遅れているタブ、旧 `sot-wysiwyg-view.ts` の `onOpen`、`sot/sot-workspace-controller.ts` | 旧 `reading-view.ts` の `setState` を待って決める形（ページビューアの再起動の復元）、Obsidian 1.7.2 の `isDeferred`・`loadIfDeferred` | 新モードは `getState` が `{ filePath }`、`setState` で path を覚え、layout が整うまで待って（`onLayoutReady` の呼び出しに渡して返す: 待つと Obsidian 自身の復元が待たれる）開く。旧モードは今までの「次の task で閉じる」を、保存した path のノートがあればその file で開く道へ。遅れているタブはそのノートのものなら読み込んで使う（2 つ目のタブを開かない） |
+| `source/list-tree.ts`（A3a の `input/source-list-outline.ts` からの移し）・`source/line-model.ts`（新規）・`source/line-decoration.ts`・`pm/document-state.ts` | A3a のリストの木（`parseItem`・`read`・`buildTree`・`depthIn`）。CommonMark と Obsidian の「親の項目の字の位置まで下げた項目が子」 | 木の芯を表示からも使えるようにした（A3a の動きは変えない）。表示の段は行ごとの頭の空白でなく文書全体の 1 回の走査で数える（`lineListDepth`）。`sameLine` が段も比べる。A1c の期待の表示は新しい文書の段を取る（`source-command-block.ts` の `withDisplayDepths`） |
+| `input/source-list-outline.ts` の `nestedIndent`・`nestingWay` | A3a の「親の下に子がなければ空白（箇条書きは親の字の位置、番号付きは 4 以上）」 | 入れ子がなければタブ 1 つ、ほかの入れ子に合わせる（タブか空白）、混ざればその項目より前で一番近い入れ子（なければ後ろ）。引用の中と、タブが親の字の位置に届かないときは空白 |
+| `sot/sot-line-model.ts` の `obsidianTables`・`isTableSeparatorLineObsidian`・`followsParagraph` | 旧執筆モードの表の読み（区切りの行だけで表にする） | 新執筆モードだけが option を付ける。Obsidian 1.15.1 の閲覧表示・Live Preview を設計担当が見た結果（A〜S の 19 の形）の決まり（D-A3d-33）: 段落の行のすぐ後、頭と区切りで行の最初の字が `|` かどうかが違うものは表にしない。区切りのダッシュは各桁 1 つ以上、1 列も表。列の数は比べない。旧は変えない |
+| `input/display-rereads.ts`（新規）・`input/display-signature.ts` の `sameBesidesListDepth` ・`sot/sot-line-model.ts` の `followsParagraphLine` | M2 の表示の確かめ（`sameDisplay`: 期待の表示と、書いた後の表示を、文書全体で比べる）。レビュー 1 回目の P1（A3D-REVIEW-1） | 書いた行より後ろの、字が変わらない塊について、表の読み（決まり (1): 直前の行が段落の行かで表と普通の行が入れ替わる）と、リストの行の段（`listDepth`・`listBullet`）の差を、期待と比べる前に取り下げる（D-A3d-34・D-A3d-35）。書いた行・その前の行・字・種類・記号・書式の差は今までどおり比べる。打つ・貼り付け・Backspace・Delete・Enter・A1c の command が使う |
+| `input/table-accept.ts`（新規）・`obsidian/edit-guard.ts` の `isPlanWithTableLineBreak`・`obsidian/source-owner.ts` の `tableBackspaces` | 番号の振り直しの受け入れ（A3a ラウンド 2 の R13、`input/renumber-accept.ts`）の形。Obsidian 1.15.1 の Live Preview が表の部品のために持つ transactionFilter の働き（設計担当が `app.js` から読んだ働きだけ。コードは写さない） | 表の頭の前に改行を 1 つ足す形（表ごとに 1 つまで、前の行は空でない、計画の変更が頭かその 1 字前で終わる）、空行を残す Backspace、表を選ぶ Backspace の 3 つだけ（D-A3d-41）。表を選ぶ Backspace の後は、選択を押す前の caret に戻す（`placeCaret` と同じ選択だけの書き込み、D-A3d-46）。計画は変えない |
+| `obsidian/input-wiring.ts` の `surfaceFocused` | 旧 `sot-wysiwyg-view.ts` の `updateCaretPosition`（focus に関係なく caret を描く） | window が focus を失っても active element は残るので、入力面が active element であることに window の focus を足して「入力面が focus を持つ」とする（popout で擬似キャレットが出なかった、D-A3d-43） |
+| `obsidian/pointer-lending.ts` の `placeAtMenuPress`・`obsidian/context-menu.ts` の `placeCaret` | 旧 `sot-pointer.ts` の右クリック（OS の動き: 選択の外を押すと選択がそこへ動く）と、clipboard の段の決め「右クリックは caret も選択も動かさない」（`tategaki-new-mode-clipboard-brief.md`） | メニューの command（A1d: 見出し・リスト）が押した行に効くよう、右ボタン（と Mac の Ctrl+クリック: `button` 0 と `ctrlKey` の `contextmenu`）の押した所が範囲の外なら、左クリック 1 回と同じ道（`putEnds`・`snapClick`・`tailClick`）で caret を置く。押下の既定の動きは止めたまま（入力面の focus を取らない、Mac で語を選ばない）なので、位置は影の中も読む hit test（`positionAtPoint`）で読む（D-A3d-48） |

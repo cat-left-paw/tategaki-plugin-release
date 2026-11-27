@@ -1,6 +1,7 @@
 // Copied from src/wysiwyg/sot-wysiwyg-view.ts (V:3579-3951) @ d65c4c7 (2026-10-17).
 // Local changes: Replace this/absolute end arguments with SourceLine and SoTLineModelState.
 // Local changes: Remove the always-false source-mode branch.
+// Local changes (1.5.0 A3d F4): a list line's depth is the model's (`lineListDepth`: the count of the items it belongs to, `list-tree.ts`); the blanks it has itself (`computeIndentDepth`) are the depth only where the model has none.
 // Local changes (M1-7): The footnote-definition branch (V:3881-3882) no longer hides the label or marks a box: a definition line (`[^1]: note`, `[注]: text`) shows every
 // character and carries only `dataset.definitionLabel` (the range of its `[label]:`, which the display dims). `definitionLine` is the pure judgement of it (V's own two regexes).
 import type { SoTLineModelState } from "../../sot/sot-line-model";
@@ -250,6 +251,8 @@ export function computeLineDecoration(
 		return Math.max(0, Math.floor(columns / 4));
 	};
 
+	/** A3d F4: the model's depth of the list line (the count of the items it belongs to), else what its own blanks say. */
+	const listDepth = (index: number | null, leading: string): number => (index !== null ? model.lineListDepth?.[index] : undefined) ?? computeIndentDepth(leading);
 	const applyListDepth = (depth: number) => {
 		dataset.listDepth = String(depth);
 		styleVars["--tategaki-sot-list-depth"] = String(depth);
@@ -336,7 +339,7 @@ export function computeLineDecoration(
 			const checked = (task[3] ?? " ").toLowerCase() === "x";
 			dataset.taskChecked = checked ? "1" : "0";
 			dataset.listMarker = "";
-			applyListDepth(computeIndentDepth(task[1] ?? ""));
+			applyListDepth(listDepth(lineIndex, task[1] ?? ""));
 		} else {
 			const bullet = lineText.match(/^([ \t]*)([-+*])[ \t]+/);
 			if (bullet && bullet[0] && bullet[2]) {
@@ -345,7 +348,7 @@ export function computeLineDecoration(
 				classes.push("tategaki-md-list");
 				dataset.mdKind = "list";
 				dataset.listMarker = "";
-				const depth = computeIndentDepth(bullet[1] ?? "");
+				const depth = listDepth(lineIndex, bullet[1] ?? "");
 				applyListDepth(depth);
 				dataset.listBullet = String(depth % 2);
 			} else {
@@ -362,7 +365,7 @@ export function computeLineDecoration(
 					classes.push("tategaki-md-list");
 					dataset.mdKind = "olist";
 					dataset.listMarker = `${ordered[2]}${ordered[3]}`;
-					applyListDepth(computeIndentDepth(ordered[1] ?? ""));
+					applyListDepth(listDepth(lineIndex, ordered[1] ?? ""));
 				}
 			}
 		}

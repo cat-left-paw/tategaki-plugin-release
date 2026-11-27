@@ -1,5 +1,5 @@
 export function resolveSelectionModeSettingUiState(
-	_mode: "sot",
+	_mode: "sot" | "pm" | "reading",
 	typewriterMode?: boolean,
 ): {
 	disabled: boolean;

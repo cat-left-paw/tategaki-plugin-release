@@ -1,77 +1,40 @@
-// New for the clipboard stage's C-d (D-T-1 to D-T-4; 2026-11-08). Not in Nyoze. The icons, labels and tooltips are those of the buttons of the current writing mode's toolbar
-// (`src/wysiwyg/shared/command-toolbar.ts`: `createWritingModeButton`, `createSettingsButton`, `createOutlineButton`), which is not used (it lays out every command, and the ones the new mode does
-// not have would stand there disabled) and is not changed. The look is the same classes' (`contenteditable-toolbar`, `contenteditable-toolbar-button`: `styles.css`); the layout of the frame
-// that holds it and the display is `tategaki-pm-frame` / `tategaki-pm-toolbar` / `tategaki-pm-body` there. No style is written from here: every look is a class.
-import { setIcon } from "obsidian";
-import { t } from "../../../shared/i18n";
-import type { SurfaceRecord } from "./input-surface";
-
-/** What the three buttons do. The view gives them (it owns the settings, the modal and the app). */
-export interface PmModeToolbarActions {
-	/** `common.writingMode` now (`vertical-rl` for the vertical writing). */
-	writingMode(): string;
-	toggleWritingMode(): void;
-	openSettings(): void;
-	openOutline(): void;
-}
+// 1.5.0 A1a (D-A1-1). The new writing mode's toolbar is the shared `CommandToolbar` (`src/wysiwyg/shared/command-toolbar.ts`, the current writing mode's: the same buttons, icons, labels, order and separators) made with the new
+// mode's adapter (`command-adapter.ts`), which has only the commands the new mode has: the shared toolbar makes a button only for those. Before A1a (the clipboard stage's C-d, D-T-1 to D-T-4) this file made three buttons of
+// its own. What stays of that: the look is the same classes (`contenteditable-toolbar`: `styles.css`; the frame is `tategaki-pm-frame` / `tategaki-pm-toolbar` / `tategaki-pm-body`), nothing is written as a style, and a press does not take
+// the focus from the input surface (`mousedown` is cancelled), so a composition goes on under the button and the caret stays; the button's action runs on `click`.
+import { CommandToolbar } from "../../shared/command-toolbar";
+import type { CommandUiAdapter } from "../../shared/command-adapter";
+import type { WritingMode } from "../../../types/settings";
 
 export interface PmModeToolbar {
-	/** The writing mode (the button's icon and label) may have changed. */
+	/** The state of the buttons (the writing direction, can-undo, the reasons) may have changed: read it again. */
 	update(): void;
 	destroy(): void;
 }
 
 /**
- * The toolbar of the new mode's view: three buttons, a writing mode switch, the display settings and the outline (D-T-1), with the separators of the current mode's toolbar between them.
- * `container` is an element the view made for it, outside the display's shadow root and above the display. A press does not take the focus from the input surface (`mousedown` is
- * cancelled), so a composition goes on under the button and the caret stays; the button's action runs on `click`.
+ * `container` is an element the view made for the toolbar, outside the display's shadow root and above the display.
+ * A1e (E2): `writingMode` is the direction the note is shown in now. The toolbar takes the rule button's icon (`separator-vertical` for vertical writing) from the adapter's `getWritingMode`, but makes the
+ * writing direction button of its own where there is one, so an adapter without the button (the header has it, `createPmModeCommandAdapter`'s `viewActions: false`) must not have it while the toolbar is made.
+ * It is given after, to the adapter this toolbar owns: it is read at each `update`, as the old writing mode's adapter is.
  */
-export function createPmModeToolbar(container: HTMLElement, actions: PmModeToolbarActions, record: SurfaceRecord = () => {}): PmModeToolbar {
-	const doc = container.ownerDocument;
-	container.classList.add("contenteditable-toolbar", "tategaki-toolbar-desktop", "tategaki-pm-toolbar");
-	const vertical = (): boolean => actions.writingMode() === "vertical-rl";
-	/** The writing mode button's icon names the current direction; hovering it shows the direction a press switches to (as the current mode's does). */
-	const icons = { writingMode: (hover: boolean): string => vertical() === hover ? "arrow-left-right" : "arrow-down-up" };
-	let hovering = false;
-	const make = (command: string, icon: string, label: string, run: () => void): HTMLButtonElement => {
-		const button = doc.createElement("button");
-		button.type = "button";
-		button.className = "clickable-icon contenteditable-toolbar-button";
-		button.dataset.command = command;
-		button.setAttribute("aria-label", label);
-		setIcon(button, icon);
-		button.addEventListener("click", event => {
-			event.preventDefault();
-			record("toolbar-button", { command });
-			run();
-		});
-		return button;
-	};
-	const separator = (): HTMLElement => { const element = doc.createElement("div"); element.className = "contenteditable-toolbar-separator"; return element; };
-	const writing = make("writingMode", icons.writingMode(false), t(vertical() ? "toolbar.writingMode.toHorizontal" : "toolbar.writingMode.toVertical"), () => actions.toggleWritingMode());
-	const settings = make("settings", "settings", t("common.displaySettings"), () => actions.openSettings());
-	const outline = make("outline", "list-tree", t("toolbar.outline"), () => actions.openOutline());
+export function createPmModeToolbar(container: HTMLElement, adapter: CommandUiAdapter, writingMode?: () => WritingMode): PmModeToolbar {
+	container.classList.add("tategaki-pm-toolbar");
+	const toolbar = new CommandToolbar(container, adapter);
+	if (writingMode && !adapter.getWritingMode) { adapter.getWritingMode = writingMode; toolbar.update(); }
 	const onMouseDown = (event: MouseEvent): void => { event.preventDefault(); };
-	const onEnter = (): void => { hovering = true; paintWriting(); };
-	const onLeave = (): void => { hovering = false; paintWriting(); };
-	let painted = icons.writingMode(false);
-	function paintWriting(): void {
-		writing.setAttribute("aria-label", t(vertical() ? "toolbar.writingMode.toHorizontal" : "toolbar.writingMode.toVertical"));
-		const icon = icons.writingMode(hovering);
-		if (icon !== painted) { setIcon(writing, icon); painted = icon; }
-	}
+	// A press on a DISABLED button sends no `mousedown` (Chromium sends `pointerdown` and the `mouseover`s only), and its default moves the focus off the input surface, which ends a composition.
+	// Cancelling the `pointerdown` keeps the focus where it is for such a press too (checked in Chromium 147); the label of the disabled button (the reason) still shows on hover.
+	const onPointerDown = (event: PointerEvent): void => { event.preventDefault(); };
 	container.addEventListener("mousedown", onMouseDown);
-	writing.addEventListener("mouseenter", onEnter);
-	writing.addEventListener("mouseleave", onLeave);
-	container.append(writing, separator(), settings, separator(), outline);
+	container.addEventListener("pointerdown", onPointerDown);
 	return {
-		update(): void { paintWriting(); },
+		update: () => toolbar.update(),
 		destroy(): void {
 			container.removeEventListener("mousedown", onMouseDown);
-			writing.removeEventListener("mouseenter", onEnter);
-			writing.removeEventListener("mouseleave", onLeave);
-			container.replaceChildren();
-			container.classList.remove("contenteditable-toolbar", "tategaki-toolbar-desktop", "tategaki-pm-toolbar");
+			container.removeEventListener("pointerdown", onPointerDown);
+			toolbar.destroy();
+			container.classList.remove("tategaki-pm-toolbar");
 		},
 	};
 }

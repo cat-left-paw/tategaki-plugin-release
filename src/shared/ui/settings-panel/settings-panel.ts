@@ -21,6 +21,8 @@ import {
 } from "../../../types/settings";
 import { App, Modal, Platform, Setting, setIcon } from "obsidian";
 import TategakiV2Plugin from "../../../core/plugin";
+import { HEADING_FONT_SCALE_MIN, HEADING_FONT_SCALE_MAX, HEADING_FONT_SCALE_STEP, normalizeHeadingFontScale } from "../../../core/heading-font-scale";
+import { OBSIDIAN_BODY_FONT, OBSIDIAN_HEADING_FONT } from "../../../core/theme-apply";
 import { debugWarn, debugError } from "../../logger";
 import { showConfirmModal } from "../confirm-modal";
 import {
@@ -41,6 +43,9 @@ import {
 import { resolveAutoTcyDigitRange } from "../../aozora-tcy";
 import { setElementHidden } from "../../element-visibility";
 
+/** The controls of a section that can have the focus (A0b round 2: the focus goes back to the same one when the panel is built again). */
+const PANEL_FOCUSABLE = "select, input, button, textarea";
+
 const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	テーマ名を入力: "Enter theme name",
 	テーマ名: "Theme name",
@@ -49,23 +54,21 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	"CE補助(IME)中は反映されません":
 		"Not applied while CE assist (IME) is enabled.",
 	基本設定: "Basic",
-	書字方向: "Writing mode",
+	書字方向: "Writing direction",
 	縦書きまたは横書きを選択: "Choose vertical or horizontal writing.",
 	縦書き: "Vertical",
 	横書き: "Horizontal",
 	使用する: "Use",
 	使用しない: "Do not use",
-	SoT全文プレーン表示: "SoT full plain-text view",
 	全文プレーン表示: "Full plain-text view",
-	"全文プレーン表示（SoT）": "SoT full plain-text view",
-	"執筆・参照モードの選択方法":
-		"Selection behavior in Writing/Reading mode",
-	"Markdown装飾・ルビの表示を行わず、記号をそのまま表示します（ソーステキスト編集は無効）":
-		"Show raw Markdown symbols without rich formatting/ruby (source text edit is disabled).",
+	"旧執筆モードの選択方法":
+		"Selection behavior in the legacy writing mode",
+	"Markdown装飾・ルビの表示を行わず、記号をそのまま表示します（段落プレーン編集は無効）":
+		"Show raw Markdown symbols without rich formatting/ruby (paragraph plain editing is disabled).",
 	有効: "Enabled",
 	無効: "Disabled",
-	ページ枠の表示: "Show page frame",
-	"ページ枠を表示するか、全画面表示にするかを選択":
+	用紙枠の表示: "Show page frame",
+	"用紙枠を表示するか、全画面表示にするかを選択":
 		"Choose page frame view or full-screen view.",
 	表示中: "Visible",
 	非表示: "Hidden",
@@ -94,7 +97,7 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 		"When off, ruby tags are not rendered and Aozora notation is shown as-is.",
 	ルビサイズ: "Ruby size",
 	"ルビ（ふりがな）の大きさを調整": "Adjust ruby (furigana) size.",
-	ルビ位置: "Ruby offset",
+	ルビ位置オフセット: "Ruby offset",
 	"左＝文字に近づける / 右＝文字から遠ざける（縦は加減算、横は逆符号で加減算）":
 		"Left = closer to text / Right = farther from text.",
 	縦中横: "TCY",
@@ -109,7 +112,7 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	最大桁数: "Maximum digits",
 	"自動TCYにする対象列の最大桁数を選択": "Choose the maximum digit count for Auto TCY targets.",
 	色設定: "Colors",
-	文字色: "Text color",
+	本文色: "Text color",
 	ページ色: "Page color",
 	背景色: "Background color",
 	見出し設定: "Heading",
@@ -127,7 +130,7 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	見出し区切り線: "Heading divider lines",
 	"区切り線を表示する見出しレベルを選択":
 		"Choose which heading levels show divider lines.",
-	見出しの位置: "Heading position",
+	見出し位置: "Heading alignment",
 	見出しテキストの配置位置: "Position of heading text.",
 	上: "Top",
 	下: "Bottom",
@@ -136,23 +139,23 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	ドラッグ選択優先: "Prefer drag selection",
 	"クリック位置の反映を優先するか、ドラッグ選択の自然さを優先するかを選びます。":
 		"Choose whether to prioritize click placement or natural drag selection.",
-	フロントマター設定: "Frontmatter",
-	"見出しを章扉に設定すると、フロントマターは独立ページとして扱われます":
-		"When headings are set to title pages, frontmatter is treated as a separate page.",
-	書籍モード表示方式: "Book-mode display style",
-	"フロントマターを本文先頭に流すか、独立ページにするかを選びます":
-		"Choose whether frontmatter flows into the document body or appears on a separate page.",
+	"タイトル・著者表示": "Titles and credits",
+	"見出しを章扉に設定すると、フロントマターは簡易表紙として扱われます":
+		"When headings are set to chapter title pages, the title and credits are treated as a title page.",
+	ページビューア表示方式: "Page viewer display style",
+	"フロントマターを本文先頭に流すか、簡易表紙にするかを選びます":
+		"Choose whether the title and credits flow into the document body or appear on a title page.",
 	本文先頭: "Inline at document start",
-	独立ページ: "Separate page",
-	"独立ページのレイアウト": "Separate-page layout",
-	"独立ページの配置方式を選びます":
-		"Choose how the separate page is arranged.",
+	簡易表紙: "Title page",
+	"簡易表紙のレイアウト": "Title page layout",
+	"簡易表紙の配置方式を選びます":
+		"Choose how the title page is arranged.",
 	通常: "Normal",
 	中央配置: "Centered",
-	"独立ページの文字方向": "Separate-page writing mode",
+	"簡易表紙の文字方向": "Title page writing direction",
 	"中央配置の書字方向を指定します":
 		"Choose the writing direction used for the centered layout.",
-	本文に合わせる: "Match body writing mode",
+	本文に合わせる: "Match body writing direction",
 	余白設定: "Margins",
 	上余白: "Top padding",
 	"ページ上部の余白を調整（0〜200px）": "Adjust top padding (0-200px).",
@@ -160,7 +163,7 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	"ページ下部の余白を調整（0〜200px）": "Adjust bottom padding (0-200px).",
 	キャレット設定: "Caret",
 	キャレットの色: "Caret color",
-	"文字色 / ハイライト色 / カスタム色 から選択できます":
+	"本文色 / ハイライト色 / カスタム色 から選択できます":
 		"Choose text color / highlight color / custom color.",
 	ハイライト色: "Highlight color",
 	カスタム色: "Custom color",
@@ -174,29 +177,26 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	"縦書き: 右方向補正": "Vertical: horizontal offset",
 	"縦書きIMEの表示位置を、既定値から右方向(+) / 左方向(-)に調整します（相対値・em単位、0=既定）":
 		"Adjust vertical IME position relative to the default, right (+) / left (-) in em (0 = default).",
-	フロントマター情報を表示: "Show frontmatter info",
+	"タイトル・著者を表示": "Show titles and credits",
 	"YAML自体ではなく、title/authorなどの内容を本文先頭に表示します":
 		"Show title/author info at the top instead of raw YAML.",
-	フロントマターを表紙ページにする: "Show frontmatter as cover page",
-	"フロントマター（title/authorなど）を本文と分離し、0ページの表紙として独立させます":
-		"Display frontmatter (title/author etc.) on a separate cover page (page 0).",
-	書籍モード: "Book mode",
+	ページビューア: "Page viewer",
 	ヘッダーの内容: "Header content",
-	書籍モードのヘッダーに表示する内容を選びます:
-		"Choose what to show in book-mode header.",
+	ページビューアのヘッダーに表示する内容を選びます:
+		"Choose what to show in page viewer header.",
 	表示しない: "None",
 	タイトル: "Title",
 	ページ番号: "Page number",
-	ヘッダーの配置: "Header alignment",
+	ヘッダーの位置: "Header alignment",
 	"ヘッダーの表示位置（左/中央/右）を選びます":
 		"Choose header alignment (left/center/right).",
 	左: "Left",
 	中央: "Center",
 	右: "Right",
 	フッターの内容: "Footer content",
-	書籍モードのフッターに表示する内容を選びます:
-		"Choose what to show in book-mode footer.",
-	フッターの配置: "Footer alignment",
+	ページビューアのフッターに表示する内容を選びます:
+		"Choose what to show in page viewer footer.",
+	フッターの位置: "Footer alignment",
 	"フッターの表示位置（左/中央/右）を選びます":
 		"Choose footer alignment (left/center/right).",
 	ページ番号の形式: "Page number format",
@@ -204,25 +204,25 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 		"Choose current page only or current/total pages.",
 	現在ページ: "Current page",
 	"現在ページ/総ページ数": "Current/total pages",
-	ページ遷移効果: "Page transition",
+	ページ遷移アニメーション: "Page transition",
 	ページ移動時の視覚効果を選びます:
 		"Choose transition effect when changing pages.",
 	なし: "None",
 	フェード: "Fade",
 	スライド: "Slide",
 	ぼかし: "Blur",
-	"書籍モード本文エリアの上余白を調整（0〜200px）":
-		"Adjust top padding of book-mode content area (0-200px).",
-	"書籍モード本文エリアの下余白を調整（0〜200px）":
-		"Adjust bottom padding of book-mode content area (0-200px).",
+	"ページビューア本文エリアの上余白を調整（0〜200px）":
+		"Adjust top padding of page viewer content area (0-200px).",
+	"ページビューア本文エリアの下余白を調整（0〜200px）":
+		"Adjust bottom padding of page viewer content area (0-200px).",
 	"見出しのページ扱い": "Heading pagination",
 	"見出し前での改ページまたは章扉ページの挿入方式を選びます":
-		"Choose whether to insert a page break or a title page before headings.",
+		"Choose whether to insert a page break or a chapter title page before headings.",
 	改ページ: "Page break",
-	章扉: "Title page",
+	章扉: "Chapter title page",
 	対象見出しレベル: "Target heading level",
 	"改ページまたは章扉の対象となる見出しレベルを指定します":
-		"Choose which heading level and above receives page breaks or title pages.",
+		"Choose which heading level and above receives page breaks or chapter title pages.",
 	見出し前改ページ: "Page break before headings",
 	"指定レベル以上の見出しの前で改ページします（0=無効）":
 		"Insert a page break before headings at or above this level (0=off).",
@@ -395,7 +395,8 @@ type KnownPlatform =
 	| "unknown";
 
 // 1.4.0: 互換モード（"compat"）を廃止した。設定パネルは執筆・参照モードと同じ表示だけ。
-type SettingsPanelMode = "sot";
+// 1.5.0 A3d R1 (D-A3d-16): which view the panel was opened from. "sot" is the legacy writing mode (the default); "pm" is the new writing mode; "reading" is the page viewer. The legacy writing mode reads the selection mode and the IME offsets; the other two do not, so only "sot" gets those two sections.
+export type SettingsPanelMode = "sot" | "pm" | "reading";
 type SettingsPanelContext = {
 	mode: SettingsPanelMode;
 	isCeImeMode?: boolean;
@@ -983,8 +984,49 @@ export class SettingsPanelModal extends Modal {
 		};
 	}
 
+	/** A0b round 2: the sections the user opened or closed in this modal (by section key). */
+	private readonly sectionOpen = new Map<string, boolean>();
+
+	/**
+	 * A0b round 2: what to keep when the panel is built again: the scroll of the settings, and the control that has the focus (the section it is in, and its place among that section's controls).
+	 * null when there is nothing built yet (the first time).
+	 */
+	private captureView(): { scrollTop: number; focus: { key: string; index: number } | null } | null {
+		const scroll = this.contentEl.querySelector<HTMLElement>(".tategaki-settings-scroll-container");
+		if (!scroll) return null;
+		let focus: { key: string; index: number } | null = null;
+		const active = this.contentEl.ownerDocument.activeElement;
+		const section = active && scroll.contains(active) ? active.closest(".tategaki-settings-section") : null;
+		const key = section?.getAttribute("data-section-key");
+		if (section && key) {
+			const index = Array.from(section.querySelectorAll(PANEL_FOCUSABLE)).indexOf(active as Element);
+			if (index >= 0) focus = { key, index };
+		}
+		return { scrollTop: scroll.scrollTop, focus };
+	}
+
+	/** A0b round 2: the scroll and the focus back, after the panel was built again (the same control, unless it is disabled now). */
+	private restoreView(kept: { scrollTop: number; focus: { key: string; index: number } | null } | null, scroll: HTMLElement): void {
+		if (!kept) return;
+		scroll.scrollTop = kept.scrollTop;
+		if (kept.focus) {
+			const { key, index } = kept.focus;
+			const section = Array.from(scroll.querySelectorAll<HTMLElement>(".tategaki-settings-section")).find((s) => s.getAttribute("data-section-key") === key);
+			const control = section ? Array.from(section.querySelectorAll<HTMLElement>(PANEL_FOCUSABLE))[index] : undefined;
+			if (control && !(control as HTMLButtonElement).disabled) control.focus({ preventScroll: true });
+		}
+		// (set again after the layout, if the first set was cut short because the content was not laid out yet)
+		if (Math.abs(scroll.scrollTop - kept.scrollTop) > 1) {
+			scroll.ownerDocument.defaultView?.requestAnimationFrame(() => {
+				if (scroll.isConnected) scroll.scrollTop = kept.scrollTop;
+			});
+		}
+	}
+
 	onOpen(): void {
 		const { contentEl } = this;
+		// A0b round 2: the panel is built again after a theme is applied and so on; what the user opened (the sections, the scroll, the focus) is kept for the same modal
+		const kept = this.captureView();
 		contentEl.empty();
 		contentEl.addClass("tategaki-settings-modal");
 
@@ -1001,6 +1043,7 @@ export class SettingsPanelModal extends Modal {
 
 		this.createSettingsUI(scrollContainer);
 		localizeSettingsPanelDom(contentEl);
+		this.restoreView(kept, scrollContainer);
 
 		// プラグイン設定への導線
 		const pluginSettingsFooter = contentEl.createDiv(
@@ -1029,8 +1072,11 @@ export class SettingsPanelModal extends Modal {
 		initiallyOpen: boolean,
 		builder: (content: HTMLElement) => void,
 	): HTMLElement {
-		const initialOpen = initiallyOpen;
+		// A0b round 2: a section the user opened or closed in this modal keeps that when the panel is built again (the key is the icon and the title, which do not change)
+		const sectionKey = `${icon}:${title}`;
+		const initialOpen = this.sectionOpen.get(sectionKey) ?? initiallyOpen;
 		const section = container.createDiv("tategaki-settings-section");
+		section.setAttribute("data-section-key", sectionKey);
 
 		// ヘッダー（クリックで開閉）
 		const header = section.createDiv("tategaki-settings-section-header");
@@ -1060,6 +1106,7 @@ export class SettingsPanelModal extends Modal {
 		let isOpen = initialOpen;
 		header.addEventListener("click", () => {
 			isOpen = !isOpen;
+			this.sectionOpen.set(sectionKey, isOpen);
 			setIcon(chevron, isOpen ? "chevron-down" : "chevron-right");
 			header.setAttribute("aria-expanded", isOpen ? "true" : "false");
 			content.toggleClass("is-open", isOpen);
@@ -1131,7 +1178,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"全文プレーン表示",
-					"Markdown装飾・ルビの表示を行わず、記号をそのまま表示します（ソーステキスト編集は無効）",
+					"Markdown装飾・ルビの表示を行わず、記号をそのまま表示します（段落プレーン編集は無効）",
 					(itemEl) => {
 						const button = itemEl.createEl("button", {
 							cls: "tategaki-toggle-button",
@@ -1163,8 +1210,8 @@ export class SettingsPanelModal extends Modal {
 				// ページ枠の表示
 				this.createSettingItem(
 					content,
-					"ページ枠の表示",
-					"ページ枠を表示するか、全画面表示にするかを選択",
+					"用紙枠の表示",
+					"用紙枠を表示するか、全画面表示にするかを選択",
 					(itemEl) => {
 						const button = itemEl.createEl("button", {
 							cls: "tategaki-toggle-button",
@@ -1172,7 +1219,8 @@ export class SettingsPanelModal extends Modal {
 
 						const isFrameVisible = () => {
 							const rawScale = Number(
-								this.tempSettings.common.pageScale ?? 1,
+								this.tempSettings.common.pageScale ??
+									DEFAULT_V2_SETTINGS.common.pageScale,
 							);
 							return rawScale <= 1;
 						};
@@ -1237,6 +1285,17 @@ export class SettingsPanelModal extends Modal {
 						select.createEl("option", {
 							text: "明朝体",
 							value: serifStack,
+						});
+						// A0b: Obsidian's own body font, as a CSS reference (it follows Obsidian's font); the label tells what it is now
+						const obsidianFontName =
+							this.plugin.describeObsidianBodyFont();
+						select.createEl("option", {
+							text: obsidianFontName
+								? t("settings.font.obsidianBody", {
+										font: obsidianFontName,
+									})
+								: t("settings.font.obsidianBody.plain"),
+							value: OBSIDIAN_BODY_FONT,
 						});
 
 						const customOptionGroup = select.createEl("optgroup");
@@ -1507,7 +1566,9 @@ export class SettingsPanelModal extends Modal {
 						updateCustomOptions();
 						const currentFont =
 							this.tempSettings.common.fontFamily?.trim() ?? "";
-						if (
+						if (currentFont === OBSIDIAN_BODY_FONT) {
+							select.value = OBSIDIAN_BODY_FONT;
+						} else if (
 							currentFont === sansSerifStack ||
 							currentFont.includes("sans-serif") ||
 							!currentFont
@@ -1526,6 +1587,7 @@ export class SettingsPanelModal extends Modal {
 							select.value = sansSerifStack;
 						}
 					},
+					{ stacked: true },
 				);
 
 				// フォントサイズ
@@ -1722,7 +1784,7 @@ export class SettingsPanelModal extends Modal {
 				// ルビ位置
 				this.createSettingItem(
 					content,
-					"ルビ位置",
+					"ルビ位置オフセット",
 					"左＝文字に近づける / 右＝文字から遠ざける（縦は加減算、横は逆符号で加減算）",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
@@ -1944,7 +2006,7 @@ export class SettingsPanelModal extends Modal {
 				// 文字色
 				this.createColorSettingItem(
 					content,
-					"文字色",
+					"本文色",
 					this.tempSettings.common.textColor,
 					DEFAULT_V2_SETTINGS.common.textColor,
 					(color) => {
@@ -2014,6 +2076,11 @@ export class SettingsPanelModal extends Modal {
 							text: "明朝体",
 							value: serifStack,
 						});
+						// A0b: each level's own heading font in Obsidian (`--h1-font` to `--h6-font`), as CSS references
+						select.createEl("option", {
+							text: t("settings.font.obsidianHeading"),
+							value: OBSIDIAN_HEADING_FONT,
+						});
 
 						const customOptionGroup = select.createEl("optgroup");
 						customOptionGroup.label = sp("カスタム");
@@ -2046,6 +2113,8 @@ export class SettingsPanelModal extends Modal {
 							"";
 						if (!currentHeadingFont) {
 							select.value = "";
+						} else if (currentHeadingFont === OBSIDIAN_HEADING_FONT) {
+							select.value = OBSIDIAN_HEADING_FONT;
 						} else if (
 							currentHeadingFont === sansSerifStack ||
 							currentHeadingFont.includes("sans-serif")
@@ -2079,6 +2148,34 @@ export class SettingsPanelModal extends Modal {
 								select.value;
 							this.applySettings();
 						});
+					},
+					{ stacked: true },
+				);
+
+				this.createSettingItem(
+					content,
+					t("settings.headingFontScale"),
+					t("settings.headingFontScale.desc"),
+					(itemEl) => {
+						const wrapper = itemEl.createDiv("tategaki-slider-control");
+						const slider = wrapper.createEl("input", {
+							cls: "tategaki-slider-input",
+							attr: { "aria-label": t("settings.headingFontScale") },
+						});
+						slider.type = "range";
+						slider.min = String(HEADING_FONT_SCALE_MIN);
+						slider.max = String(HEADING_FONT_SCALE_MAX);
+						slider.step = String(HEADING_FONT_SCALE_STEP);
+						slider.value = String(normalizeHeadingFontScale(this.tempSettings.common.headingFontScale));
+						const valueSpan = wrapper.createSpan({ cls: "tategaki-slider-value", text: `${slider.value}%` });
+
+						slider.addEventListener("input", () => {
+							const value = normalizeHeadingFontScale(slider.valueAsNumber);
+							this.tempSettings.common.headingFontScale = value;
+							valueSpan.textContent = `${value}%`;
+							this.applySettings({ debounce: true });
+						});
+						slider.addEventListener("change", () => this.applySettings());
 					},
 				);
 
@@ -2224,7 +2321,7 @@ export class SettingsPanelModal extends Modal {
 				// 見出しの位置
 				this.createSettingItem(
 					content,
-					"見出しの位置",
+					"見出し位置",
 					"見出しテキストの配置位置",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
@@ -2352,8 +2449,8 @@ export class SettingsPanelModal extends Modal {
 			},
 		);
 
-		// ─── 選択モード設定 ───
-		this.createCollapsibleSection(
+		// ─── 選択モード設定 ───（旧執筆モードから開いたときだけ。新執筆モード・ページビューアは読まない、A3d R1）
+		if (this.panelContext.mode === "sot") this.createCollapsibleSection(
 			container,
 			"pointer",
 			"選択モード",
@@ -2361,7 +2458,7 @@ export class SettingsPanelModal extends Modal {
 			(content) => {
 				this.createSettingItem(
 					content,
-					"執筆・参照モードの選択方法",
+					"旧執筆モードの選択方法",
 					"クリック位置の反映を優先するか、ドラッグ選択の自然さを優先するかを選びます。",
 					(itemEl, context) => {
 						const select = itemEl.createEl("select");
@@ -2908,13 +3005,13 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"キャレットの色",
-					"文字色 / ハイライト色 / カスタム色 から選択できます",
+					"本文色 / ハイライト色 / カスタム色 から選択できます",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
 
 						select.createEl("option", {
-							text: "文字色",
+							text: "本文色",
 							value: "text",
 						});
 						select.createEl("option", {
@@ -3001,8 +3098,8 @@ export class SettingsPanelModal extends Modal {
 				},
 		);
 
-			// ─── IME表示の補正 ───
-			this.createCollapsibleSection(
+			// ─── IME表示の補正 ───（旧執筆モードから開いたときだけ、A3d R1）
+			if (this.panelContext.mode === "sot") this.createCollapsibleSection(
 				container,
 				"keyboard",
 				"IME表示の補正",
@@ -3112,13 +3209,13 @@ export class SettingsPanelModal extends Modal {
 		this.createCollapsibleSection(
 			container,
 			"file-text",
-			"フロントマター設定",
+			"タイトル・著者表示",
 			false,
 			(content) => {
 				// フロントマター表示設定
 				this.createSettingItem(
 					content,
-					"フロントマター情報を表示",
+					"タイトル・著者を表示",
 					"YAML自体ではなく、title/authorなどの内容を本文先頭に表示します",
 					(itemEl) => {
 						const button = itemEl.createEl("button", {
@@ -3179,11 +3276,11 @@ export class SettingsPanelModal extends Modal {
 					},
 				);
 
-				// フロントマター表示方式
-				this.createSettingItem(
+				// フロントマター表示方式（1.5.0 A5 D-A5-14: 簡易表紙の行を含め、ページビューアから開いたときだけ）
+				if (this.panelContext.mode === "reading") this.createSettingItem(
 					content,
-					"書籍モード表示方式",
-					"フロントマターを本文先頭に流すか、独立ページにするかを選びます",
+					"ページビューア表示方式",
+					"フロントマターを本文先頭に流すか、簡易表紙にするかを選びます",
 					(itemEl, context) => {
 						const isFrontmatterVisible = () =>
 							!(this.tempSettings.preview.hideFrontmatter ?? true);
@@ -3191,7 +3288,7 @@ export class SettingsPanelModal extends Modal {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
 						select.createEl("option", { text: sp("本文先頭"), value: "inline" });
-						select.createEl("option", { text: sp("独立ページ"), value: "separate-page" });
+						select.createEl("option", { text: sp("簡易表紙"), value: "separate-page" });
 
 						select.value = this.tempSettings.preview.bookFrontmatterDisplayMode ?? "inline";
 						select.disabled = !isFrontmatterVisible();
@@ -3230,7 +3327,7 @@ export class SettingsPanelModal extends Modal {
 									: "none";
 								modeNoticeEl.textContent = forceSeparate
 									? sp(
-											"見出しを章扉に設定すると、フロントマターは独立ページとして扱われます",
+											"見出しを章扉に設定すると、フロントマターは簡易表紙として扱われます",
 										)
 									: "";
 						};
@@ -3278,8 +3375,8 @@ export class SettingsPanelModal extends Modal {
 
 						this.createSettingItem(
 							subContainer,
-							"独立ページのレイアウト",
-							"独立ページの配置方式を選びます",
+							"簡易表紙のレイアウト",
+							"簡易表紙の配置方式を選びます",
 							(sub) => {
 								const layoutSelect = sub.createEl("select");
 								layoutSelect.className = "tategaki-settings-select is-medium";
@@ -3302,7 +3399,7 @@ export class SettingsPanelModal extends Modal {
 						subContainer.appendChild(wmContainer);
 						this.createSettingItem(
 							wmContainer,
-							"独立ページの文字方向",
+							"簡易表紙の文字方向",
 							"中央配置の書字方向を指定します",
 							(sub) => {
 								const wmSelect = sub.createEl("select");
@@ -3328,18 +3425,18 @@ export class SettingsPanelModal extends Modal {
 			},
 		);
 
-		// ─── 書籍モード ───
-		this.createCollapsibleSection(
+		// ─── ページビューア ───（1.5.0 A5 D-A5-14: ページビューアから開いたときだけ。執筆モード・旧執筆モードは読まない）
+		if (this.panelContext.mode === "reading") this.createCollapsibleSection(
 			container,
 			"book-open",
-			"書籍モード",
+			"ページビューア",
 			false,
 			(content) => {
 				// ヘッダーの内容
 				this.createSettingItem(
 					content,
 					"ヘッダーの内容",
-					"書籍モードのヘッダーに表示する内容を選びます",
+					"ページビューアのヘッダーに表示する内容を選びます",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3371,7 +3468,7 @@ export class SettingsPanelModal extends Modal {
 				// ヘッダーの配置
 				this.createSettingItem(
 					content,
-					"ヘッダーの配置",
+					"ヘッダーの位置",
 					"ヘッダーの表示位置（左/中央/右）を選びます",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
@@ -3405,7 +3502,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"フッターの内容",
-					"書籍モードのフッターに表示する内容を選びます",
+					"ページビューアのフッターに表示する内容を選びます",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3438,7 +3535,7 @@ export class SettingsPanelModal extends Modal {
 				// フッターの配置
 				this.createSettingItem(
 					content,
-					"フッターの配置",
+					"フッターの位置",
 					"フッターの表示位置（左/中央/右）を選びます",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
@@ -3501,7 +3598,7 @@ export class SettingsPanelModal extends Modal {
 				// ページ遷移効果
 				this.createSettingItem(
 					content,
-					"ページ遷移効果",
+					"ページ遷移アニメーション",
 					"ページ移動時の視覚効果を選びます",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
@@ -3540,7 +3637,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"上余白",
-					"書籍モード本文エリアの上余白を調整（0〜200px）",
+					"ページビューア本文エリアの上余白を調整（0〜200px）",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
 							"tategaki-slider-control",
@@ -3579,7 +3676,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"下余白",
-					"書籍モード本文エリアの下余白を調整（0〜200px）",
+					"ページビューア本文エリアの下余白を調整（0〜200px）",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
 							"tategaki-slider-control",
@@ -3704,6 +3801,13 @@ export class SettingsPanelModal extends Modal {
 			false,
 			(content) => {
 				this.createThemeSelector(content);
+				// 1.5.0 A5 (D-A5-14): 設定画面のテーマの節にあった使い方の説明は、ここへ移した
+				this.createSettingItem(
+					content,
+					t("settings.theme.usage.name"),
+					t("settings.theme.usage.desc"),
+					() => {},
+				);
 			},
 		);
 	}
@@ -3730,11 +3834,15 @@ export class SettingsPanelModal extends Modal {
 				settingItem: HTMLElement;
 			},
 		) => void | Promise<void>,
-		options?: { disabled?: boolean; disabledReason?: string },
+		options?: { disabled?: boolean; disabledReason?: string; stacked?: boolean },
 	): void {
 		const settingItem = container.createDiv(
 			"setting-item tategaki-settings-item",
 		);
+		// A0b round 2: a row with a wide control (the font selects) has the description above and the control below, in the full width (the description is not squeezed to a character or two)
+		if (options?.stacked === true) {
+			settingItem.addClass("is-stacked");
+		}
 
 		const disabled = options?.disabled === true;
 		if (disabled) {
@@ -3880,6 +3988,22 @@ export class SettingsPanelModal extends Modal {
 		applyButton.textContent = sp("再適用");
 		applyButton.className = "tategaki-theme-selector-button";
 
+		// A0b: 「書体を適用」。スイッチが OFF のままでも、今選んでいるテーマの書体だけを 1 回適用する（アプリテーマには保存された書体がない）
+		const typographyButton = selectContainer.createEl("button");
+		typographyButton.textContent = t("settings.theme.applyTypography");
+		typographyButton.className = "tategaki-theme-selector-button";
+		const refreshTypographyButton = () => {
+			const isObsidianBase = select.value === "obsidian-base";
+			const colorsOnly = themes.find(theme => theme.id === select.value)?.colorsOnly === true;
+			typographyButton.disabled = isObsidianBase || colorsOnly;
+			const label = t(isObsidianBase
+				? "settings.theme.applyTypography.obsidianBase"
+				: colorsOnly ? "settings.theme.applyTypography.colorsOnly" : "settings.theme.applyTypography.desc");
+			typographyButton.setAttr("aria-label", label);
+			typographyButton.setAttr("title", label);
+		};
+		refreshTypographyButton();
+
 		// テーマ削除ボタン
 		const deleteButton = selectContainer.createEl("button");
 		deleteButton.textContent = t("common.delete");
@@ -3906,11 +4030,24 @@ export class SettingsPanelModal extends Modal {
 			void applyTheme(select.value);
 		});
 
+		typographyButton.addEventListener("click", () => {
+			void (async () => {
+				// 設定パネルの変更（色など）を先に反映してから、書体だけを適用する
+				await this.plugin.updateSettings(this.tempSettings);
+				await this.plugin.applyThemeTypography();
+				this.tempSettings = JSON.parse(
+					JSON.stringify(this.plugin.settings),
+				) as TategakiV2Settings;
+				this.onOpen();
+			})();
+		});
+
 		select.addEventListener("change", () => {
 			const selectedThemeId = select.value;
 
 			// 削除ボタンの有効/無効を切り替え
 			deleteButton.disabled = isPresetTheme(selectedThemeId);
+			refreshTypographyButton();
 
 			// テーマを適用
 			void applyTheme(selectedThemeId);
@@ -3946,6 +4083,29 @@ export class SettingsPanelModal extends Modal {
 				}
 			})();
 		});
+
+		// A0b: テーマを切り替えたときに書体も切り替えるか（OFF: 色だけ。保存されるテーマは今までどおり色と書体の両方）
+		this.createSettingItem(
+			themeContainer,
+			t("settings.theme.typography.name"),
+			t("settings.theme.typography.desc"),
+			(itemEl) => {
+				const button = itemEl.createEl("button", {
+					cls: "tategaki-toggle-button",
+				});
+				const refresh = (enabled: boolean) => {
+					this.updateToggleButton(button, enabled, "ON", "OFF");
+				};
+				refresh(this.tempSettings.themeAppliesTypography === true);
+				button.addEventListener("click", () => {
+					const next = this.tempSettings.themeAppliesTypography !== true;
+					this.tempSettings.themeAppliesTypography = next;
+					refresh(next);
+					// すぐ反映する（この後のテーマの切り替えが、新しい値を読むように）
+					this.applySettings();
+				});
+			},
+		);
 
 		// テーマ保存ボタン
 		const saveButton = themeContainer.createEl("button");
@@ -4055,6 +4215,8 @@ export class SettingsPanelModal extends Modal {
 			window.clearTimeout(this.applySettingsTimer);
 			this.applySettingsTimer = null;
 		}
+		// (a panel that is opened anew starts as it always did)
+		this.sectionOpen.clear();
 		const { contentEl } = this;
 		contentEl.empty();
 		this.panelContext.onClose?.();

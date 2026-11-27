@@ -18,6 +18,8 @@ export interface RubyInputModalOptions {
 	customEmphasisChars?: string[];
 	onCustomEmphasisCharsChange?: (chars: string[]) => void | Promise<void>;
 	contentFontFamily?: string;
+	/** 1.5.0 A1d: the reading the dialog opens with (the new writing mode's, for a ruby that is there already); the old writing mode does not pass it, and the dialog opens as it did. */
+	initialRuby?: string;
 }
 
 const MAX_CUSTOM_EMPHASIS_COUNT = 20;
@@ -92,7 +94,8 @@ export class RubyInputModal extends Modal {
 		this.rubyInput = new TextComponent(rubyContainer);
 		this.rubyInput.inputEl.addClass("tategaki-ruby-input-control");
 		this.rubyInput.inputEl.placeholder = t("modal.rubyInput.rubyPlaceholder");
-		this.manualRubyBackup = "";
+		this.manualRubyBackup = this.options.initialRuby ?? "";
+		this.rubyInput.setValue(this.manualRubyBackup);
 		this.rubyInput.inputEl.addEventListener("input", () => {
 			if (this.rubyInput?.inputEl.disabled) return;
 			this.manualRubyBackup = this.rubyInput?.getValue() ?? "";

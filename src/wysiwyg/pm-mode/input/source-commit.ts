@@ -8,7 +8,8 @@ import { resolveEditTarget, type EditContext } from "./edit-target";
 import { contentEnd, contentStart, edgeMarks, HIDDEN_LINE_KINDS, outsideAtEdges, textPositionAt } from "./model-position";
 import { applySourceChanges, lineStartAt, type SourceChange } from "./source-change";
 import { seamJunctions } from "./notation-inventory";
-import { planDeletion } from "./source-deletion";
+import { planDeletionChecked } from "./source-deletion";
+import { codeLineCaret, planRawEdit, withRawReplace } from "./source-raw";
 import { aloneKeys, emptyPairAt, inDefinitionLabel, mixedNotation, planVerbatim, showsAsItself } from "./source-paste";
 
 /**
@@ -73,6 +74,12 @@ export function planCommit(ctx: EditContext, text: string, marks?: readonly Mark
 		const written = planVerbatim(ctx, text, "input.type", "empty-pair", { pair });
 		return written.kind === "edit" ? written : plan;
 	}
+	// 1.5.0 A2 (D-A2-1, D-A2-7): over a range the earlier way refuses (`structure`) the text replaces the range's source as it is (one change); in a code line, at the caret, it goes in as it is (a code line
+	// has no hidden mark; the structure it makes, a fence closed by typing three backticks, is accepted)
+	const raw = withRawReplace(ctx, plan, text, "input.type", "commit");
+	if (raw !== plan) return raw;
+	const code = codeLineCaret(ctx);
+	if (code !== null) return planRawEdit(ctx, code, code, text, "input.type", "commit-code");
 	// D-C-8 (narrowed, 2026-11-08; round 3): only at a caret (never over a range: the range is the checked commit's, and a notation typed over it is refused), only a text that is itself a notation
 	// (alone on a line it does not show as it is), and only where nothing outside it changes how it shows and it shows as it does alone.
 	if (mixedNotation(text) && !/[\r\n]/.test(text) && !showsAsItself(ctx.options, text) && !overRange(ctx)) {
@@ -154,7 +161,7 @@ export function planCommitChecked(ctx: EditContext, text: string, marks?: readon
 		// makes meet, when they meet at one place: the text goes exactly there, between the two formats,
 		// as a range's Enter breaks there (`**ab**x**cd**\n**$x$**`, `bxcd\n` replaced by あ, which the
 		// math's format does not hold: `**a**あ**$x$**`).
-		const kept = planDeletion(ctx, "Backspace", true);
+		const kept = planDeletionChecked(ctx, "Backspace", true);
 		const junctions = kept.kind === "edit" ? seamJunctions(state.source, kept.changes, lineTable(state)) : [];
 		if (kept.kind === "edit" && junctions.length === 1) {
 			const at = junctions[0], typed = planCommit({ ...contextAfter(kept), selection: { anchor: at, head: at } }, text, marks);
@@ -163,7 +170,7 @@ export function planCommitChecked(ctx: EditContext, text: string, marks?: readon
 				if (keepsComposedMarks(state, composed.changes, composed.checked.after)) return composed;
 			}
 		}
-		const removed = planDeletion(ctx, "Backspace");
+		const removed = planDeletionChecked(ctx, "Backspace");
 		if (removed.kind !== "edit") return removed.kind === "blocked" ? removed : blocked("structure");
 		const typed = planCommit(contextAfter(removed), text, marks);
 		return typed.kind === "edit" ? composeEdits(state, removed, typed) : typed;

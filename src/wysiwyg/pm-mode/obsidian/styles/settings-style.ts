@@ -1,7 +1,9 @@
 // Copied from src/wysiwyg/sot-wysiwyg-view.ts (V:1469-1588, 1650-1706) @ 3603e14 (2026-10-17).
 // Local changes: Return style values/classes; accept effective common settings explicitly; omit caret/focus/toolbar work.
 // Local changes: Native ruby uses unitless size/gap; add page-frame/physical-padding variables and resolve theme color aliases.
+import { headingFontScaleToRatio } from "../../../../core/heading-font-scale";
 import { DEFAULT_V2_SETTINGS, type CommonSettings, type TategakiV2Settings } from "../../../../types/settings";
+import { HEADING_FONT_OBSIDIAN_CLASS, usesObsidianHeadingFont } from "../../../../core/theme-apply";
 
 export interface PmModeStyle {
 	variables: Record<string, string>;
@@ -13,7 +15,7 @@ export function computePmModeStyle(settings: TategakiV2Settings, effectiveCommon
 	const common = effectiveCommon;
 	const verticalGap = common.rubyVerticalGap ?? DEFAULT_V2_SETTINGS.common.rubyVerticalGap;
 	const horizontalGap = common.rubyHorizontalGap ?? DEFAULT_V2_SETTINGS.common.rubyHorizontalGap;
-	const rawScale = Number(common.pageScale ?? 1);
+	const rawScale = Number(common.pageScale ?? DEFAULT_V2_SETTINGS.common.pageScale);
 	const fill = rawScale > 1;
 	const scale = fill ? 1 : Math.max(0.7, Math.min(1, rawScale));
 	const rubySize = Math.max(0.2, Math.min(1, common.rubySize ?? 0.5));
@@ -33,6 +35,7 @@ export function computePmModeStyle(settings: TategakiV2Settings, effectiveCommon
 		"--tategaki-pm-ruby-gap": String(common.writingMode === "horizontal-tb" ? horizontalGap : verticalGap),
 		"--tategaki-heading-font-family": common.headingFontFamily || common.fontFamily,
 		"--tategaki-heading-text-color": common.headingTextColor || common.textColor,
+		"--tategaki-heading-scale": String(headingFontScaleToRatio(common.headingFontScale)),
 		"--tategaki-heading-margin-after": `${common.headingMarginAfter ?? 0.45}em`,
 		"--tategaki-heading-align": common.headingAlign ?? "start",
 		"--tategaki-pm-padding-top": `${settings.wysiwyg.sotPaddingTop ?? 32}px`,
@@ -48,5 +51,7 @@ export function computePmModeStyle(settings: TategakiV2Settings, effectiveCommon
 	const dividers = common.headingDividerLevels ?? DEFAULT_V2_SETTINGS.common.headingDividerLevels;
 	const classes = ["tategaki-pm-root", "text-justify-enabled"];
 	for (const level of ["h1", "h2", "h3", "h4", "h5", "h6"] as const) if (dividers[level]) classes.push(`tategaki-heading-divider-${level}`);
+	// A0b: "as Obsidian's heading font": each heading level takes its own variable (the stylesheet's rules for this class)
+	if (usesObsidianHeadingFont(common)) classes.push(HEADING_FONT_OBSIDIAN_CLASS);
 	return { variables, classes, writingMode: common.writingMode, frameVerticalPadding: fill ? 0 : 62 };
 }

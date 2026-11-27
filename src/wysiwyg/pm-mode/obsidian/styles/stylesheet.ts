@@ -32,6 +32,8 @@ export const pmModeStylesheet = copiedLineCss + String.raw`
 	overflow: auto;
 	overflow-anchor: none;
 	writing-mode: var(--tategaki-writing-mode);
+	/* 1.5.0 A5 (D-A5-17): room at the start (the right end) of a vertical document while the outline list lies over it (session.ts, syncHeadRoom); 0 otherwise. Outside the root: no block changes. */
+	padding-right: var(--tategaki-pm-head-room, 0px);
 }
 .tategaki-pm-root {
 	position: relative;
@@ -254,6 +256,62 @@ export const pmModeStylesheet = copiedLineCss + String.raw`
 	/* input-surface.ts placement: in vertical writing the surface is placed by right (written inline); left stays auto. */
 	left: auto;
 }
+/* 1.5.0 A3c (§5): the paragraph plain editing. The block it is open on is taken out of the layout (its nodes carry the class; a node decoration, pm/decorations.ts) and a room, a widget the field's owner sizes (the size is
+   written with Obsidian's setCssStyles: obsidian/plain-edit.ts), stands in its place in the flow, so the text after it is pushed by what the field takes and goes with it when the view scrolls. The field is a child of the
+   scrolling element, outside the display's root (which is aria-hidden: a focused element in it would show the whole text to assistive technology), placed over the room in the scrolling element's content coordinates (vertical
+   writing: by right, the attribute below; horizontal: by left). It has the lines' own typography (the root's: copied-lines.ts), no border and no padding, and a background that no text shows through. */
+.tategaki-pm-root .tategaki-pm-plain-hidden {
+	display: none !important;
+}
+.tategaki-pm-root .tategaki-pm-plain-room {
+	display: block;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	pointer-events: none;
+	inline-size: auto;
+	block-size: 0;
+}
+:host .tategaki-pm-plain-edit {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: auto;
+	z-index: 21;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	box-sizing: border-box;
+	resize: none;
+	overflow: hidden;
+	overflow-anchor: none;
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow-wrap: anywhere;
+	text-align: start;
+	user-select: text;
+	-webkit-user-select: text;
+	font-family: var(--tategaki-font-family, var(--font-text));
+	font-size: var(--tategaki-font-size, 18px);
+	font-weight: 400;
+	font-style: normal;
+	line-height: var(--tategaki-line-height, 1.8);
+	letter-spacing: var(--tategaki-letter-spacing);
+	writing-mode: var(--tategaki-writing-mode, vertical-rl);
+	text-orientation: mixed;
+	color: var(--tategaki-text-color, var(--text-normal));
+	caret-color: currentColor;
+	background-color: color-mix(in srgb, var(--tategaki-background-color, var(--background-primary)) 85%, var(--background-primary-alt, #888) 15%);
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-vertical] {
+	left: auto;
+}
+/* while the field's block size is measured (obsidian/plain-edit.ts): the least size, so that the content overflows by its own size */
+:host .tategaki-pm-plain-edit.tategaki-pm-plain-measuring {
+	block-size: 1px !important;
+}
 /* R2-3 (input-surface.ts applyRowRules): the room's row rules, put on the surface for the composition (the attribute data-tategaki-pm-row holds which: trim, justify, wrap; matched with *= because the scope check of m1-2-unit.ts forbids the tilde, and no word is part of another) and taken off after it. Each beats what the typography copied inline (text-spacing-trim,
    text-wrap), as the inline write over it did, so each is !important; taking the class off shows the copied value again. */
 :host .tategaki-pm-input-surface[data-tategaki-pm-row*="trim"] {
@@ -341,5 +399,125 @@ export const pmModeStylesheet = copiedLineCss + String.raw`
 :host .tategaki-pm-scroll[data-tategaki-pm-focus*="block"] .tategaki-pm-root tg-line.tategaki-pm-focus-line {
 	background: color-mix(in srgb, var(--tategaki-pm-block-color, #1e90ff) calc(var(--tategaki-pm-block-opacity, 0.16) * 100%), transparent);
 	border-radius: 12px;
+}
+
+/* 1.5.0 A5 (D-A5-28): the callout's colours, the table's frame and cell rules and the callout's vertical layout are not here. A part (callout, table, math) is drawn in the host's light DOM and shown through a slot, so this
+   stylesheet (the shadow tree's) does not reach it: those rules are in styles.css (carrying tategaki-pm-part), and Obsidian's own rules for .callout[data-callout=...] and the title row reach the part as they are. */
+/* 1.5.0 A5 (D-A5-2, D-A5-30): the table's rule colour is one variable (the text colour at about 40%: the theme's --background-modifier-border is the 28% mix, which is hard to see where the page and the text are near). It is defined
+   here and inherited by the table's part through the slot; the part's own rules (no frame of the widget's box, the cells' 1px rule) are in styles.css, which is what reaches it. The rows of the line display (the caret is in the table)
+   are in the shadow tree and take the same colour here. */
+.tategaki-pm-root {
+	--tategaki-table-border: color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 40%, transparent);
+}
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-table,
+.tategaki-pm-root .tategaki-md-table-cell {
+	border-color: var(--tategaki-table-border);
+}
+/* 1.5.0 A5 (D-A5-36): a table drawn as a part (the line with tategaki-md-table-widget, the frame of the slot) has no frame of its own either. The 1px line, the rounded corners and the background that the copied rule for
+   .tategaki-md-table gives were the V editor's table row (a line of the source shown as a table); the part is a table of Obsidian's, with its cell rules only, and that line was a second frame around it (and, with
+   its width and its padding, 2.3px more than the display in the horizontal layout). The padding stays (the columns and the caret's places do not move). The rows shown while the caret is in the table (no
+   tategaki-md-table-widget) are as they were. The rule is one class more than the copied one (the copied rules are checked against styles.css by m1-2-css-provenance.json and are not edited). */
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-table.tategaki-md-table-widget {
+	background: none;
+	border: 0;
+	border-radius: 0;
+}
+/* The same row in the horizontal layout: the copied rule for .tategaki-pm-line gives it width: 100% in a content box, so its padding (and, before, its border) lay it out wider than the line's own width, into the root's
+   padding (0.4em at each side: 14.4px at the 18px font, against the root's 16px) and, with a larger font, past it, which made the scroll element wider than its view (a scroll bar along the lines). A border box keeps
+   the row in its width; its padding, and so where the table starts, stay. (The vertical layout's width is fit-content: nothing to keep.) */
+.tategaki-pm-root[data-writing-mode="horizontal-tb"] .tategaki-pm-line.tategaki-md-table.tategaki-md-table-widget {
+	box-sizing: border-box;
+}
+/* 1.5.0 A5 (D-A5-3): the number of a footnote reference. It was drawn as a small grey sideways digit over the id's invisible characters: in the vertical layout, hardly to be seen. Now, in the vertical layout, the digits are laid
+   out horizontally (upright; the number's own writing mode: text-combine-upright does not apply to a box that is out of the flow) at the side of the line where a superscript goes (the right), in the link colour, and the reference
+   keeps one em of room along the line (a number is up to the digits' width; the id "1" is narrower). A reference with no definition has no number, and shows its id (dimmed) instead. The id's characters are not changed
+   (the caret and the measures go through them). */
+.tategaki-pm-root .tategaki-md-footnote-ref::after {
+	color: var(--link-color, var(--text-accent, var(--text-normal)));
+	text-decoration-color: color-mix(in srgb, var(--link-color, var(--text-accent, var(--text-normal))) 60%, transparent);
+}
+.tategaki-pm-root:not([data-writing-mode="horizontal-tb"]) .tategaki-md-footnote-ref[data-footnote-number] {
+	min-inline-size: 1em;
+}
+.tategaki-pm-root:not([data-writing-mode="horizontal-tb"]) .tategaki-md-footnote-ref::after {
+	left: auto;
+	right: 0;
+	writing-mode: horizontal-tb;
+	text-orientation: mixed;
+	line-height: 1;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.tategaki-pm-root .tategaki-md-footnote-ref:not([data-footnote-number]) {
+	color: var(--text-muted);
+}
+/* D-A6-4: Same selectors as copiedLineCss, which precedes this stylesheet. */
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-heading-1 {
+	font-size: calc(1.6em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-heading-2 {
+	font-size: calc(1.45em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-heading-3 {
+	font-size: calc(1.3em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-heading-4 {
+	font-size: calc(1.2em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-heading-5 {
+	font-size: calc(1.1em * var(--tategaki-heading-scale, 1));
+}
+.tategaki-pm-root .tategaki-pm-line.tategaki-md-heading-6 {
+	font-size: calc(1.05em * var(--tategaki-heading-scale, 1));
+}
+
+/* 1.5.0 A5 (D-A5-8): the field of a heading block has the heading's face (plain-edit.ts marks it with data-tategaki-pm-heading="1".."6" and copies the root's class for the heading font of Obsidian's): the font, the weight, the colour and the
+   size of the display's heading line (copied-lines: h1 1.6em ... h6 1.05em of the text size). The space below, the position and the divider of a heading are not copied (the field is where the characters are fixed). */
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading] {
+	font-weight: 700;
+	font-family: var(--tategaki-heading-font-family, var(--tategaki-font-family, var(--font-text)));
+	color: var(--tategaki-heading-text-color, var(--tategaki-text-color, var(--text-normal)));
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading="1"] {
+	font-size: calc(var(--tategaki-font-size, 18px) * 1.6 * var(--tategaki-heading-scale, 1));
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading="2"] {
+	font-size: calc(var(--tategaki-font-size, 18px) * 1.45 * var(--tategaki-heading-scale, 1));
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading="3"] {
+	font-size: calc(var(--tategaki-font-size, 18px) * 1.3 * var(--tategaki-heading-scale, 1));
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading="4"] {
+	font-size: calc(var(--tategaki-font-size, 18px) * 1.2 * var(--tategaki-heading-scale, 1));
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading="5"] {
+	font-size: calc(var(--tategaki-font-size, 18px) * 1.1 * var(--tategaki-heading-scale, 1));
+}
+:host .tategaki-pm-plain-edit[data-tategaki-pm-heading="6"] {
+	font-size: calc(var(--tategaki-font-size, 18px) * 1.05 * var(--tategaki-heading-scale, 1));
+}
+:host .tategaki-pm-plain-edit.tategaki-heading-font-obsidian[data-tategaki-pm-heading="1"] {
+	font-family: var(--h1-font, var(--tategaki-font-family, var(--font-text)));
+}
+:host .tategaki-pm-plain-edit.tategaki-heading-font-obsidian[data-tategaki-pm-heading="2"] {
+	font-family: var(--h2-font, var(--tategaki-font-family, var(--font-text)));
+}
+:host .tategaki-pm-plain-edit.tategaki-heading-font-obsidian[data-tategaki-pm-heading="3"] {
+	font-family: var(--h3-font, var(--tategaki-font-family, var(--font-text)));
+}
+:host .tategaki-pm-plain-edit.tategaki-heading-font-obsidian[data-tategaki-pm-heading="4"] {
+	font-family: var(--h4-font, var(--tategaki-font-family, var(--font-text)));
+}
+:host .tategaki-pm-plain-edit.tategaki-heading-font-obsidian[data-tategaki-pm-heading="5"] {
+	font-family: var(--h5-font, var(--tategaki-font-family, var(--font-text)));
+}
+:host .tategaki-pm-plain-edit.tategaki-heading-font-obsidian[data-tategaki-pm-heading="6"] {
+	font-family: var(--h6-font, var(--tategaki-font-family, var(--font-text)));
+}
+/* 1.5.0 A5 (D-A5-4, D-A5-35): while the paragraph plain editing's field is open it is drawn in a thin line (a shadow, which takes no room: a border or padding would change the size that layout() measures and the room's). The line is the
+   display's own quiet colour (the page's colour with 28% of the text's: it follows the theme and the display settings; defined on the host, so it reaches a field that is outside the root) and the corners are Obsidian's small radius (4px in 1.15.1; a theme's own is followed). */
+:host .tategaki-pm-plain-edit {
+	box-shadow: 0 0 0 1px var(--tategaki-surface-border);
+	border-radius: var(--radius-s, 4px);
 }
 `;

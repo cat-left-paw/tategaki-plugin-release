@@ -3,7 +3,7 @@ import type { PmModeDisplay } from "../pm/view";
 import type { PMNode } from "../pm/prosemirror";
 import { HIDDEN_LINE_KINDS } from "../input/model-position";
 import { shownSpan } from "../input/edit-plan";
-import { lineNotations } from "../input/notation-inventory";
+import { silentNotationsIn } from "../input/source-raw";
 
 /**
  * M2 has no block/all-selection presenter. TextSelection.between moves a block boundary to text,
@@ -24,8 +24,13 @@ import { lineNotations } from "../input/notation-inventory";
  * An embed's literal ! alone is not a painted alias. An all-selection still spans the editable source (after preserved frontmatter).
  * J22: a block chosen whole (B15) is written after it; that is shown only when the line after it is a shown text
  * line (the display caret is put at its start). At the end of the document, or before another atom, it is not.
+ *
+ * 1.5.0 A2 (D-A2-3): M3's range display paints those (`range-overlay.ts`: the parts, the rules and fences, inline math, folded lines), so for the typed text, the paste, the cut and the keys the gate no longer
+ * refuses them, nor a range whose end is not at a character (the note's start or end at a part), nor a notation that shows nothing (the owner tells after it was written that it went, D-A2-6). The frontmatter
+ * stays refused (D15: the whole-note selection is the body only). `operation` "command" is the toolbar's and menu's own commands (A1): they keep the closed gate (D-A2-10), as the commands plan their own
+ * writing from the display.
  */
-export function canDisplayEditTarget(ctx: EditContext, operation: "commit" | "delete" | "enter" = "commit"): boolean {
+export function canDisplayEditTarget(ctx: EditContext, operation: "commit" | "delete" | "enter" | "command" = "commit"): boolean {
 	const target = resolveEditTarget(ctx), doc = ctx.state.doc;
 	const shownLine = (node: PMNode | null | undefined): boolean => node?.type.name === "line" && !HIDDEN_LINE_KINDS.has(String(node.attrs.kind));
 	const textEndpoint = (pos: number): boolean => {
@@ -37,40 +42,28 @@ export function canDisplayEditTarget(ctx: EditContext, operation: "commit" | "de
 		}
 		return false;
 	};
-	/** Nothing between the two positions that the range display cannot paint. */
+	/** Nothing between the two positions that the range display cannot paint (A2: the commands only; for the others, the frontmatter alone: it is not painted, and the body's own selection never has it). */
 	const paintable = (from: number, to: number): boolean => {
 		let ok = true;
 		doc.nodesBetween(from, to, node => {
 			const name = node.type.name;
-			if (name === "widget" || name === "frontmatter" || name === "collapsedGap" || name === "inlineMath" || (name === "line" && !shownLine(node))) ok = false;
+			if (name === "frontmatter" || (operation === "command" && (name === "widget" || name === "collapsedGap" || name === "inlineMath" || (name === "line" && !shownLine(node))))) ok = false;
 			return ok;
 		});
 		return ok;
 	};
 	/** A notation with no shown character, wholly inside the source range [from, to]. */
-	const silentNotation = (from: number, to: number): boolean => {
-		const map = ctx.state.sourceMap, source = ctx.state.source;
-		for (let index = map.blockIndexAtSource(from); index <= map.blockIndexAtSource(Math.min(to, source.length)); index++) {
-			const block = map.blockAtSource(map.srcFrom[index]);
-			if (block.type !== "line") continue;
-			// A reference link's label is taken as defined: with no text it shows nothing either way.
-			for (const element of lineNotations(source.slice(block.from, block.to), block.from, () => true)) {
-				if (element.from < from || element.to > to) continue;
-				// An embed can leave only its literal ! marker in M1; that does not paint its empty alias (J26).
-				const textStart = element.kind === "embed" ? element.from + 1 : element.from;
-				if (!block.runs.some(run => run.to > run.from && run.from < element.to && run.to > textStart)) return true;
-			}
-		}
-		return false;
-	};
+	const silentNotation = (from: number, to: number): boolean => silentNotationsIn(ctx.state, from, to) > 0;
 	// Empty hr/fence lines are valid text selections; their B15 after-line insertion is specified.
 	if (target.kind === "caret") return doc.resolve(target.pos).parent.inlineContent;
 	if (target.kind === "range") {
 		// J27: source endpoints may include a neighboring silent notation. Only the shown span is edited.
 		const span = shownSpan(ctx.state, target.from, target.to);
+		if (operation !== "command") return paintable(target.from, target.to);
 		return [target.from, target.to].every(textEndpoint) && paintable(target.from, target.to) && !silentNotation(span.from, span.to);
 	}
 	if (target.kind === "all") {
+		if (operation !== "command") return paintable(target.from, doc.content.size);
 		const first = target.from ? 1 : 0;
 		return [doc.maybeChild(first), doc.lastChild].every(node => node?.type.name === "line" && !HIDDEN_LINE_KINDS.has(String(node.attrs.kind))) && paintable(target.from, doc.content.size) && !silentNotation(target.srcFrom, ctx.state.source.length);
 	}

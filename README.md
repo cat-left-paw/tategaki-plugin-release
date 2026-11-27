@@ -7,75 +7,59 @@ Desktop only. Mobile is not supported.
 
 Status:
 - Available from Obsidian Community Plugins.
-- 1.4.0 retired the compatibility mode (TipTap) and the plugin's own update check, and added the experimental new writing mode.
+- 1.5.0 makes the **writing mode** the default (it was the "new writing mode (experimental)" in 1.4.x). The earlier writing and reading mode is now the **legacy writing mode** (turn it on with "Use the legacy writing mode" in the settings).
+- 1.4.0 retired the compatibility mode (TipTap) and the plugin's own update check.
 
 ## What it can do
 
-- Writing & Reference mode
-  - Edits Obsidian Markdown directly (no conversion / no sync step)
-  - Vertical / horizontal writing layout
-  - Paragraph-level source text editing
-  - Keyboard navigation tuned for vertical writing, including `Home` / `End` / `PageUp` / `PageDown`
-  - Typewriter scroll
-    - Keeps the caret near a configurable follow position while typing
-    - Supports configurable follow position and follow band width
-    - Works together with scroll past end so the caret stays comfortable near the document end
-  - Visual focus options for Writing & Reference mode
-    - Highlight the active editing block
-    - Highlight the current line
-    - Dim non-focused paragraphs / blocks
-    - Can be used together with Typewriter scroll or independently
-  - Ruby (furigana) support (Aozora Bunko style), e.g. `｜漢字《かんじ》`
-  - TCY support
-    - Explicit TCY: `｟A｠` / `｟12｠` for 1-4 characters
-    - Automatic TCY with configurable minimum / maximum alphanumeric digit length
+- Writing mode (default)
+  - Types and edits in the vertical layout itself (typing, composition (IME), selection, copy, cut and paste). It works together with the Obsidian editor of the same note and writes to the open note through it (no conversion / no sync step)
+  - Toolbar and context menu: formatting, headings, lists, blockquote, code block, link, ruby, TCY, horizontal rule, clear formatting
+  - Paragraph plain editing: edit the block at the caret as Markdown characters (also inside tables, callouts and math blocks)
+  - Outline (its own list), heading folding, outliner-style list editing (move items with `Ctrl` / `Cmd` + arrow keys, `Tab` / `Shift+Tab`, renumbering)
+  - `Cmd` / `Ctrl` + click opens links, a click on a task checkbox toggles it, callouts fold
+  - Vertical / horizontal writing layout, keyboard navigation tuned for vertical writing (`Home` / `End` / `PageUp` / `PageDown`)
+  - Typewriter scroll and visual focus options (highlight the editing block, highlight the current line, dim the other blocks)
+  - Ruby (furigana) support (Aozora Bunko style), e.g. `｜漢字《かんじ》`; TCY support (explicit `｟12｠` and automatic TCY)
   - Images (standard Markdown images and Obsidian embeds)
-  - Outline navigation and heading folding
-  - Selection mode options for Writing & Reference mode (`fast-click` / `native-drag`)
-    - New installs now default to `fast-click`
-    - While Typewriter scroll is active, selection behavior is treated effectively as `fast-click`
-  - Outliner-style list editing: move items, change nesting with `Tab` / `Shift+Tab`, and keep ordered lists renumbered
-  - Improved `Enter` / `Shift+Enter` behavior in list items and blockquotes
-    - `Enter` continues or exits naturally, and `Shift+Enter` can be used for in-item line breaks and continuing blank lines
-  - Horizontal rules can be deleted directly in Writing & Reference mode with `Delete` / `Backspace`
-  - Toolbar controls for Typewriter features
-    - Toggle `Typewriter scroll`, editing-block highlight, current-line highlight, and non-focus dimming from one menu
-- Book mode
+  - Reopens on the same note after a restart; the toolbar can hide itself while you type
+- Page viewer
   - Measured pagination for reading
-  - Frontmatter can be shown on a separate cover page
-  - Page breaks or title pages can be inserted before headings
+  - Titles and credits can be shown on a separate title page
+  - Page breaks or chapter title pages can be inserted before headings
   - Ruby display support
-  - Outline navigation and page transition effects
-- New writing mode (Experimental, off by default)
-  - Basic typing, composition (IME), selection, copy and paste work; this is experimental and some things are not possible yet (see below)
+  - Its own outline and page transition animations
+- Legacy writing mode (off by default; planned to go away)
+  - The earlier writing and reading mode. Selection mode options (`fast-click` / `native-drag`), IME offsets and the reference view (the view follows the paired note) exist only here
 - Theme and display settings
   - Fonts, spacing, heading layout, IME offsets, and related display options
-  - Typewriter settings are temporarily disabled while source mode / plain text view / paragraph plain edit is active, then restored when returning to normal Writing & Reference mode
+  - Typewriter settings are temporarily disabled while the plain text view / paragraph plain editing is active, then restored when returning to the regular view
 
-## New writing mode (Experimental)
+## Writing mode
 
-The new writing mode is a new kind of vertical writing mode that works together with the Obsidian editor of the same note. Basic typing, composition (IME), selection, copy and paste work, but it is experimental and some things are not possible yet. It is off by default (turn on `New writing mode (Experimental)` in the plugin settings); the default mode stays Writing & Reference mode.
+The writing mode is a vertical writing mode that works together with the Obsidian editor of the same note (it was the "new writing mode (experimental)" in 1.4.x, and is the default from 1.5.0).
 
-- It is paired with the Markdown editor of the same note (opened in another tab if it is not open yet), and **writes to the open note through that editor**. If the paired editor is closed or switched to another note, the new writing mode closes too.
+- It is paired with the Markdown editor of the same note (opened in another tab if it is not open yet; that tab gets a badge), and **writes to the open note through that editor**. If the paired editor is closed or switched to another note, the writing mode closes too.
 - **Back up important manuscripts before using it** (copy the file, use Obsidian's version history).
+- If the writing mode is not enough, turn on "Use the legacy writing mode" in the plugin settings: the earlier writing and reading mode (the legacy writing mode) is then offered in the mode dialog. It is planned to go away. If you used it in 1.4.x, 1.5.0 opens the writing mode and tells you once.
 
-### What the new writing mode cannot do yet
+### What the writing mode cannot do yet, and how it differs
 
-**Commands**
-1. The toolbar has only three buttons: switch vertical / horizontal, display settings, outline. There are no commands for formatting, headings, lists, ruby or TCY yet, and the context menu has only Copy, Cut and Paste. Apply formatting in the paired Obsidian editor or in Writing & Reference mode.
-2. Re-conversion (converting a confirmed text again with the IME) is not available.
-3. Paste is text only (no formatting). Dropping files or images is not accepted.
+**Not available yet**
+1. Re-conversion (converting a confirmed text again with the IME) is not available.
+2. Paste is text only (no formatting). Dropping files or images is not accepted.
+3. Text that was confirmed by the IME but could not be written stays in the input field. Press Backspace to remove it, or select it inside the field and copy it to use it. A composition that does not end can be discarded with the "Discard composition" button of the notice that says an operation was stopped because of it (the command "Writing mode: discard a stuck composition" is there too, in the command palette only while a composition is going on).
 
 **Places where text cannot be written** (nothing is written and a notice is shown; the note is unchanged)
-4. When you cut, delete, paste or type over a range that contains a horizontal rule, a code block or an inline math expression (a horizontal rule line can be removed with Backspace / Delete from the end of a neighbouring line); when you type over only a part of a ruby; when you enter text that contains notation characters inside a TCY or in the middle of a ruby base; when you commit or paste text that contains notation (`**bold**`, `｜漢字《かんじ》`, `[[memo]]`, ...) over a selected range.
-5. Text that was confirmed by the IME but could not be written stays in the input field. Press Backspace to remove it, or select it inside the field and copy it to use it (there is no dedicated command yet).
+4. When you type over only a part of a ruby; when you enter text that contains notation characters inside a TCY or in the middle of a ruby base; when you confirm or paste text that contains notation over a selected range; and where a part (a table, a math block, code) joins the text in a few ways (right after the frontmatter, the first line of code, inside a folded section, a range that starts at a fence line or at the end of a part, ruby to ruby). Fix those in the paired Obsidian editor or with paragraph plain editing.
 
 **Caret and selection**
-6. Clicking where a caret cannot be placed (a horizontal rule, a code block line, before the frontmatter) leaves the caret where it was.
-7. If the paired note is in Live Preview, the caret cannot be placed where Live Preview hides notation (right after an unclosed emphasis mark, inside the label of a footnote definition) and movement skips those places; a range that ends there may not be closed by the Down key or Esc (the Up key closes it). With the paired note in Source mode, the caret can go anywhere.
+5. Clicking a horizontal rule, a code fence line or the frontmatter moves the caret to a nearby line. Clicking inside a table, callout, math, embed or image leaves the caret where it was (a double click opens paragraph plain editing).
+6. If the paired note is in Live Preview, the caret cannot be placed where Live Preview hides notation (right after an unclosed emphasis mark, inside the label of a footnote definition) and movement skips those places; a range that ends there may not be closed by the Down key or Esc (the Up key closes it). With the paired note in source mode the caret can be placed anywhere.
+7. There is one selection behavior. The "selection mode" setting (and the IME offsets) apply only to the legacy writing mode.
 
 **Composition (IME)**
-8. On Mac, after cancelling a composition (clearing it all with Esc or Backspace) and typing again, the IME candidate window may appear away from the previous position (same as Writing & Reference mode).
+8. On Mac, after cancelling a composition (clearing it all with Esc or Backspace) and typing again, the IME candidate window may appear away from the previous position (same as the legacy writing mode).
 9. Composing inside a TCY or in the middle of a ruby base is drawn over the text (it does not push the following text aside). Composing between the digits of an automatic TCY shows the digits split in two while composing.
 10. A composition that fills the line exactly may look about one character tighter; at the moment of confirmation, following text may move by about half a character for punctuation compression (display only).
 11. If you switch between vertical and horizontal while composing and then cancel with Esc, the caret may remain outside the screen.
@@ -87,8 +71,31 @@ The new writing mode is a new kind of vertical writing mode that works together 
 15. Moving to a new window while composing makes clicks in the new window ineffective until the composition ends.
 16. Moving a long document to a new window may freeze for a few seconds and leave the new window black for a while; "Open in new window" from the start is faster.
 
-**Display**
+**Display and tables**
 17. The fix that prevents a short column when a closing bracket at the end of a paragraph lands at the end of a column is only in ordinary paragraphs. Headings, lists and quotes may still get a short column.
+18. A table right after a callout, a setext or indented heading, or a paragraph may be read differently from Obsidian (shown as ordinary lines). No text is lost.
+19. In Live Preview, Backspace at the start of the empty line right below a table does nothing in the writing mode (Obsidian would select the table), and Delete on the empty line above a table moves the caret to the end of the line above (the text is the same).
+20. Changing the width of a heading or list marker may change the parent of the items after it.
+21. When Obsidian restarts, a tab opened before the layout is ready that does not receive its state may close (this does not happen in ordinary use).
+22. After opening and closing paragraph plain editing on a callout by double-clicking it, the arrow may show "open" while the content is hidden (clicking the title twice brings it back).
+23. In a vertical callout, a table or code longer than the column scrolls inside the callout. A math block stays a horizontal box.
+24. Table text does not follow the writing mode's font size (it keeps Obsidian's table size). In horizontal writing at 18px, the table row that holds the caret sticks out about 4px to the right.
+25. Footnote references: a long id (such as `[^note]`) keeps a wide gap. In horizontal writing, a number with more digits than its id is stacked one digit per line.
+
+**Outline, toolbar and windows**
+26. The outline list opens over the text (translucent), so in vertical writing a heading in the first column, and in horizontal writing the right end of a long line, may be under the list. The same goes for short documents and PageUp while the list is open.
+27. In vertical writing with the list open and Typewriter on, the caret may come under the list (also while composing).
+28. The opening-text preview of the outline appears on pointer hover, so it does not appear with touch only.
+29. An auto-hidden toolbar does not come back while the pointer rests where the toolbar is after typing, until the pointer moves a little.
+30. On Windows, pressing a header button (file switcher, go to the page viewer) while composing Japanese text may only confirm the composition the first time; the second press works.
+31. In a writing mode placed in another window, Esc with the focus on a header button brings the paired note's tab to the front.
+
+**Editing**
+32. Undoing the deletion of a range that included a folded section brings the text back but not the fold.
+33. Enter on an empty list item gives the same answer as Shift+Tab on the item with text. So Enter is refused (the text does not change) when a line of text is right under the empty item with `---` under it, and on the first of two empty items in a row.
+
+**Differences from the legacy writing mode (intended)**
+- Selection mode and IME offsets: legacy only. Moving list items with `Ctrl` / `Cmd` + arrow keys and the heading fold commands: writing mode only. The reference view (following the paired note): legacy only.
 
 ## Installation
 
@@ -121,10 +128,16 @@ If you are updating from older versions, Obsidian may treat this as a different 
 - **Platform**: Desktop only (Windows / macOS / Linux). Mobile is not supported.
 - **Telemetry**: No telemetry or analytics of any kind.
 - **Network access**: The plugin makes no network calls of its own. External pages (release / support links) are opened only when the user clicks a link, through Obsidian. The plugin does not check for updates (updates come from Obsidian's Community Plugins).
-- **Vault file listing**: The plugin enumerates Markdown files to support file switching, paired Writing & Reference views, and new-note workflows.
-- **Vault read/write**: The plugin reads and writes vault files only for editor/reader operation and new-note creation. The experimental new writing mode writes to the open note through that note's own Obsidian editor.
-- **Clipboard access**: Clipboard read/write is used for explicit copy, cut, and paste operations inside the editor or context menu (including the three-item context menu of the new writing mode).
+- **Vault file listing**: The plugin enumerates Markdown files to support file switching, paired legacy-writing-mode views, and new-note workflows.
+- **Vault read/write**: The plugin reads and writes vault files only for editor/reader operation and new-note creation. The writing mode writes to the open note through that note's own Obsidian editor.
+- **Clipboard access**: Clipboard read/write is used for explicit copy, cut, and paste operations inside the editor or context menu (including the context menu of the writing mode).
 - **Local storage**: The plugin creates no backup files. (The compatibility mode retired in 1.4.0 used to write sync backups to `<vault config folder>/tategaki-sync-backups/`; the plugin never deletes them by itself, and a setting that appears only when they exist moves them to the trash when the user presses it.)
+
+## Support
+
+- [Report a bug](https://docs.google.com/forms/d/e/1FAIpQLSdcUf-N771k0xvojAsWbVelVUveU_lIXSTAhb7cKHGDMv7QGg/viewform?usp=header)
+- [Send feedback](https://docs.google.com/forms/d/e/1FAIpQLSfmVcB7KM1SEAPHKeFDigY8UcxDVylzQ4HfYkzZt2B4qdn5VA/viewform?usp=header)
+- [Support development (Buy Me a Coffee)](https://buymeacoffee.com/hidarite)
 
 ## Documentation
 

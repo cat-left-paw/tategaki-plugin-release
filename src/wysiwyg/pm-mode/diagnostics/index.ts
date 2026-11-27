@@ -63,12 +63,12 @@ export function registerPmModeDiagnostics(plugin: DiagnosticsPlugin): void {
 	registerInputRecordingCommand(plugin);
 	plugin.addCommand({
 		id: "pm-mode-m15-bench",
-		name: "（開発用）新執筆モードの計測（M1-5）",
+		name: "（開発用）執筆モードの計測（M1-5）",
 		callback: () => { void runBench(plugin); },
 	});
 	plugin.addCommand({
 		id: "pm-mode-m15-manual-watch",
-		name: "（開発用）新執筆モードの見張り（手動の操作、M1-5）の開始・終了",
+		name: "（開発用）執筆モードの見張り（手動の操作、M1-5）の開始・終了",
 		callback: () => { void toggleManualWatch(plugin); },
 	});
 	plugin.register(() => {
@@ -112,12 +112,12 @@ async function toggleManualWatch(plugin: DiagnosticsPlugin): Promise<void> {
 	const before = context();
 	const watch = new AfterWatch({ win, rssMb, accessibilityEnabled }, { durationMs: MANUAL_WATCH_MS, intervalMs: 2000, trackFrames: true, trackKeys: true, trackResize: true });
 	manual = watch;
-	new Notice("新執筆モードの見張りを始めた（最長5分）。操作して、終わったらもう一度このcommandを実行してください。", 8000);
+	new Notice("執筆モードの見張りを始めた（最長5分）。操作して、終わったらもう一度このcommandを実行してください。", 8000);
 	let result: AfterWatchResult;
 	try {
 		result = await watch.run();
 	} catch (error) {
-		new Notice(`新執筆モードの見張りが失敗した: ${String(error)}`, 0);
+		new Notice(`執筆モードの見張りが失敗した: ${String(error)}`, 0);
 		return;
 	} finally {
 		if (manual === watch) manual = null;
@@ -133,7 +133,7 @@ async function toggleManualWatch(plugin: DiagnosticsPlugin): Promise<void> {
 		const path = await writer(buildResultFileName(started, sample ?? "pm-spike-samples/outside-samples.md", "-m15-manual"), () => JSON.stringify(file, null, 2) + "\n");
 		new Notice(manualWatchSummaryLines(result, before.viewStates, path).join("\n"), 0);
 	} catch (error) {
-		new Notice(`新執筆モードの見張りの結果を書けなかった: ${String(error)}`, 0);
+		new Notice(`執筆モードの見張りの結果を書けなかった: ${String(error)}`, 0);
 	}
 }
 

@@ -32,6 +32,8 @@ export function createFocusSafety(options: {
 	treeRoot: ShadowRoot;
 	surface: InputSurface;
 	isLent(): boolean;
+	/** 1.5.0 A3c: the focus of the paragraph plain editing's field is its own: it stays. */
+	ignore?(element: Element): boolean;
 	record?: SurfaceRecord;
 }) {
 	const { container, treeRoot, surface } = options;
@@ -43,7 +45,7 @@ export function createFocusSafety(options: {
 		if (judged.has(event)) return;
 		judged.add(event);
 		const origin = asElement(eventOrigin(event));
-		if (!origin || origin === surface.element) return;
+		if (!origin || origin === surface.element || options.ignore?.(origin)) return;
 		const decision = judgeViewFocus({ lent: options.isLent(), enabled: true, surfaceComposing: surface.isComposing() });
 		if (decision === "allow") return;
 		const target = origin.tagName.toLowerCase();

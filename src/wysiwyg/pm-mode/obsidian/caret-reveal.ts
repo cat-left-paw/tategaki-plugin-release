@@ -80,8 +80,10 @@ export function judgeExternalRevealRun(input: { viewDestroyed: boolean; eligible
 	if (!input.visible) return "not-shown";
 	return "run";
 }
-/** Nyoze / PM: no movement inside the viewport, even within the margin. An outside caret takes 5 viewport px. */
-export function revealDelta(start: number, end: number, viewStart: number, viewEnd: number, margin = 5): number {
+/** The margin (viewport px) that a caret outside the viewport is brought in with; the step's lower bound against the outline's list (D-A5-37) keeps it too. */
+export const REVEAL_MARGIN = 5;
+/** Nyoze / PM: no movement inside the viewport, even within the margin. An outside caret takes `REVEAL_MARGIN` viewport px. */
+export function revealDelta(start: number, end: number, viewStart: number, viewEnd: number, margin = REVEAL_MARGIN): number {
 	if (start < viewStart) return -(viewStart - start + margin);
 	if (end > viewEnd) return end - start > viewEnd - viewStart ? start + margin - viewStart : end - viewEnd + margin;
 	return 0;
@@ -97,6 +99,8 @@ export function createCaretReveal(options: {
 	follow?(caret: DisplayCaret, context: { box: DOMRect; writingMode: string }): TypewriterPlan | null;
 	/** Keep the committed caret edge after any reveal scroll (J28), before ResizeObserver can undo that position. */
 	onCaretPosition?(line: HTMLElement, startOffset: number, scale: number): void;
+	/** 1.5.0 A5 (D-A5-9): the box of what lies over the right side of the display (the outline's list, over the text and translucent); the caret is shown to the left of it, not under it. null where nothing lies there. */
+	obscuredRight?(): DOMRect | null;
 	/** Reads for the surface's placement after a reveal and returns the write (R2-5: the placement's reads are in the frame's read stage); null when it does not place now. */
 	prepareRevealed(): (() => void) | null;
 	record?: SurfaceRecord;
@@ -135,14 +139,28 @@ export function createCaretReveal(options: {
 		if (!caret) { counts.skipped++; record("caret-reveal-skipped", { reason: "rect-unavailable" }); return null; }
 		const origin = readContentOrigin(scrollHost), box = scrollHost.getBoundingClientRect(), scale = origin.scale;
 		const left = box.left + scrollHost.clientLeft * scale, top = box.top + scrollHost.clientTop * scale;
-		let dx = revealDelta(caret.rect.left, caret.rect.right, left, left + scrollHost.clientWidth * scale) / scale;
-		let dy = revealDelta(caret.rect.top, caret.rect.bottom, top, top + scrollHost.clientHeight * scale) / scale;
 		const lineRect = caret.block?.getBoundingClientRect();
 		const writingMode = win.getComputedStyle(scrollHost).writingMode, vertical = writingMode.startsWith("vertical");
+		// (D-A5-9, D-A5-17: where a list lies over the right side of a vertical document, that part of the view is not where the caret is shown: the document has room at its start for it. D-A5-19: a horizontal document is not
+		// shifted for it: each line's right end cannot be moved out from under the list, and a part that overflows sideways would swing the display at every key)
+		const viewRight = left + scrollHost.clientWidth * scale, covered = vertical ? options.obscuredRight?.() ?? null : null;
+		const viewShownRight = covered ? Math.max(left, Math.min(viewRight, covered.left)) : viewRight;
+		let dx = revealDelta(caret.rect.left, caret.rect.right, left, viewShownRight) / scale;
+		let dy = revealDelta(caret.rect.top, caret.rect.bottom, top, top + scrollHost.clientHeight * scale) / scale;
 		// Typewriter's follow replaces the main axis' rule (V's `scrollDelta`, viewport px: the page scale is divided out as the reveal's own delta is).
 		// (D-C-25: the step for a selection that only said `select` is not one of Typewriter's: no follow)
 		const followed = external && kind === "select" ? null : options.follow?.(caret, { box, writingMode }) ?? null;
-		if (followed) { if (followed.axis === "x") dx = followed.delta / scale; else dy = followed.delta / scale; }
+		// 1.5.0 A5 (D-A5-37, F-5): where the outline's list lies over the right side of a vertical document, Typewriter's follow (the target of the band is the middle of the whole view, shifted by the offset ratio
+		// toward the start, so its edge on that side is under a list that is 40% of a narrow view) must not leave the caret under the list. The follow's delta is kept (the caret stays in the band while it
+		// is to the left of the list: Typewriter's own movement is not changed), but not below what takes the caret to the left of the list: the text goes toward the left by at least the part of the caret that is past the
+		// list's left edge, with the reveal's margin. A caret wider than what the list leaves is the reveal's own rule (it shows its start). Not where no list covers.
+		const ruleDx = dx;
+		if (followed) {
+			if (followed.axis === "x") {
+				dx = followed.delta / scale;
+				if (covered) dx = Math.max(dx, caret.rect.right - caret.rect.left > viewShownRight - left ? ruleDx : (caret.rect.right - viewShownRight + REVEAL_MARGIN) / scale);
+			} else dy = followed.delta / scale;
+		}
 		const beforeX = scrollHost.scrollLeft, beforeY = scrollHost.scrollTop;
 		// (the surface's placement reads here too: R2-5; it returns its write)
 		const placement = options.prepareRevealed();

@@ -3,14 +3,15 @@
  * Tategaki のビューのスクロールバー（縦書きでは下端の横スクロールバー）を隠す件の対処。
  *
  * - "translucent": ステータスバーが Tategaki のビューに重なっている間は半透明にする。
- *   pointer がステータスバーの中で、その下にある Tategaki のスクロールバーの帯に来たときだけ
- *   ステータスバーを素通し（pointer-events: none）にして、さらに薄くする。
- *   その間は下のスクロールバー（ノブの drag・帯の click）を Chromium がそのまま扱う。
+ *   pointer がステータスバーの中で、その下にある Tategaki のスクロールバーの帯、または書籍モードの
+ *   scrubber の帯に来たときだけ、ステータスバーを素通し（pointer-events: none）にして、さらに薄くする。
+ *   その間は下のスクロールバー（ノブの drag・帯の click）や scrubber（`:hover` で見える・つまみの drag）を
+ *   Chromium がそのまま扱う。
  * - "hide": main window の active leaf が Tategaki のビューの間、ステータスバーを隠す。
  * - "off": 何もしない（Obsidian のまま）。
  *
  * 各ビューの DOM には手を入れない。Tategaki のビューは leaf の `data-type` が `tategaki-` で始まることで見分け、
- * スクロールする要素は pointer の位置の要素から祖先へたどって見つける（開いた shadow root の中も見る）。
+ * スクロールする要素・scrubber の帯は pointer の位置の要素から祖先へたどって見つける（開いた shadow root の中も見る）。
  * ステータスバーは main window にだけあり（popout と mobile にはない）、ここも main window の document だけを見る。
  */
 
@@ -19,6 +20,12 @@ import type { StatusBarOverlapMode } from "../../types/settings";
 export const STATUS_BAR_TRANSLUCENT_CLASS = "tategaki-status-bar-translucent";
 export const STATUS_BAR_PASS_THROUGH_CLASS = "tategaki-status-bar-pass-through";
 export const STATUS_BAR_HIDDEN_BODY_CLASS = "tategaki-status-bar-hidden";
+
+/**
+ * 書籍モードの scrubber の帯（`src/preview/book/book-scrubber.ts` の `SCRUBBER_ZONE_CLASS`）の class。
+ * 共有の部品が書籍モードに依らないよう、import せず文字で持つ。同じ文字であることは試験（book-units.ts）が見る。
+ */
+export const BOOK_SCRUBBER_ZONE_CLASS = "tategaki-book-scrubber-zone";
 
 const STATUS_BAR_SELECTOR = ".app-container > .status-bar";
 const TATEGAKI_LEAF_SELECTOR = '.workspace-leaf-content[data-type^="tategaki-"]';
@@ -157,7 +164,11 @@ export class StatusBarOverlapController {
 		this.setOverlapping(overlapping);
 	}
 
-	/** pointer の位置 (x, y) で、ステータスバーの下に Tategaki のスクロールバーの帯があるか。 */
+	/**
+	 * pointer の位置 (x, y) で、ステータスバーの下に Tategaki のスクロールバーの帯、または書籍モードの scrubber の帯があるか。
+	 * 位置の下の要素（ステータスバーを除いた一番上）から祖先へたどる。scrubber の帯が `display: none`（位置の復元中）なら、
+	 * その位置の要素にならないので、数えない。
+	 */
 	isOverTategakiScrollbar(x: number, y: number): boolean {
 		const statusBar = this.statusBar;
 		const win = this.doc.defaultView;
@@ -171,6 +182,7 @@ export class StatusBarOverlapController {
 				el && el !== leaf.parentElement;
 				el = parentAcrossShadow(el)
 			) {
+				if (el.classList.contains(BOOK_SCRUBBER_ZONE_CLASS)) return true;
 				if (this.inScrollbarBand(win, el, x, y)) return true;
 			}
 			return false;

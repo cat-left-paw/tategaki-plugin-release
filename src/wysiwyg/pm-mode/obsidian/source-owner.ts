@@ -1,15 +1,23 @@
+import { isolateHistory, redoDepth, undoDepth } from "@codemirror/commands";
 import { Transaction, type Text } from "@codemirror/state";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { CommitReceipt, EditOwner, InsertionSnapshot } from "../input/edit-owner";
 import { auditTransaction, type AuditedPlan } from "../input/edit-audit";
 import type { EditContext } from "../input/edit-target";
-import type { PlannedEdit } from "../input/edit-plan";
+import type { Plan, PlannedEdit } from "../input/edit-plan";
 import { planCommit } from "../input/source-commit";
 import { planDeletion } from "../input/source-deletion";
 import { copySource } from "../input/source-copy";
 import { planPaste } from "../input/source-paste";
 import { planEnter } from "../input/source-enter";
-import { sortChanges } from "../input/source-change";
+import { planInlineFormat, readInlineFormat, type InlineFormat, type InlineFormatReading } from "../input/source-command-inline";
+import { planBlockCommand, readBlockCommands, type BlockCommand, type BlockReadings } from "../input/source-command-block";
+import { planListOutline, type OutlineOp } from "../input/source-list-outline";
+import { linkTarget, NO_NOTATION_READINGS, planLink, planRuby, planTcy, readNotationCommands, rubyTarget, type NotationReadings } from "../input/source-command-notation";
+import { planClearFormatting } from "../input/source-command-clear";
+import { sortChanges, type SourceChange } from "../input/source-change";
+import { deletedDisplay, planRawEdit, type DeletedDisplay } from "../input/source-raw";
+import { planTaskToggle } from "../input/task-toggle";
 import { judgeInsertion } from "../input/surface-state";
 import type { CheckedEdit } from "../input/edit-check";
 import type { SourcePoint } from "../source/source-map";
@@ -17,6 +25,8 @@ import { PmModeEditGuard, pmModeInput, pmModeSelectionHint, readSelectionHints, 
 import { canDisplayEditTarget } from "./display-selection";
 import { resolveCommitTargetRestriction, type CommitTargetRestriction } from "./commit-target-restriction";
 import { PmModeHistory } from "./history-command";
+import { differsOnlyInNumbers, placesThroughNumbers } from "../input/renumber-accept";
+import { heldBackspace, placesThroughLineBreaks, tableLineBreakPlaces, tablesNear } from "../input/table-accept";
 import { classifyPmHistoryChord } from "./history-keys";
 
 /**
@@ -53,8 +63,15 @@ export interface SourceOwnerBinding {
 	readonly rangeDisplay: "custom-highlight" | "rect-layer";
 	/** `operation`: a refused key (Backspace, Delete, Enter) or a refused cut or paste (D-C-19) has no text kept on the input surface; a refused commit (none) has. */
 	notice(reason: Exclude<CommitReceipt, "committed"> | "mismatch", operation?: "key" | "clipboard"): void;
+	/** 1.5.0 A2 (D-A2-6): a write took away what the display did not show as text (a folded section's lines, notations that show nothing): told once, after it was written. */
+	deleted?(info: DeletedDisplay): void;
 }
-type WriteOperation = "commit" | "delete" | "enter" | "paste";
+type WriteOperation = "commit" | "delete" | "enter" | "paste" | "command";
+const NO_BLOCK_READING = { unavailable: null, active: false } as const;
+export const NO_BLOCK_READINGS: BlockReadings = { commands: { heading: NO_BLOCK_READING, bulletList: NO_BLOCK_READING, taskList: NO_BLOCK_READING, orderedList: NO_BLOCK_READING, blockquote: NO_BLOCK_READING, codeBlock: NO_BLOCK_READING, horizontalRule: NO_BLOCK_READING }, headingLevel: 0 };
+/** 1.5.0 A1b: what a command of the toolbar or the menu leaves for its caller: written, nothing to do (no selection), or why it was not written. */
+/** (`invalid-tcy`: the selection cannot be a tate-chu-yoko: the view says it in the old writing mode's words.) */
+export type CommandReceipt = "committed" | "noop" | "busy" | "invalid-tcy" | Exclude<CommitReceipt, "committed">;
 type SavedContext = EditContext & { readonly ranges: number; readonly readingView: boolean };
 interface PendingWrite { readonly operation: WriteOperation; readonly plan: PlannedEdit; readonly audit: AuditedPlan; readonly context: EditContext; readonly expected: Text; count: number; changes: number; transactions: number }
 
@@ -71,6 +88,15 @@ export class PmModeSourceOwner implements EditOwner {
 	private keyStroke = "";
 	/** Selection-only filters may change selection or provenance; CM remains the authority (J6 / K7). */
 	selectionDifferences = 0;
+	/** 1.5.0 A3d round 2 (D-A3d-41): the Backspaces that Obsidian's table filter answered with a move of the caret or a selection of the table (the write is taken as made: the editor's document and selection are the state). */
+	tableBackspaces = 0;
+	/** 1.5.0 A3d round 3 (D-A3d-46): of those, the Backspaces that Obsidian answered by selecting a table, whose selection was put back at the caret that was before the Backspace (the display cannot show a table as selected, and the next character would replace it). */
+	tableSelectionsRestored = 0;
+	/**
+	 * 1.5.0 A3c: called when one of this owner's selection moves (`select`, `selectAll`, `placeCaret`) is over: the follower saw its transaction while the guard's dispatch was still going on, where a write of the
+	 * paragraph plain editing (made because the caret left its block) would have been nested in it; it is made now (no timer: the move has returned).
+	 */
+	afterGuard: (() => void) | undefined;
 	constructor(readonly cm: EditorView, readonly guard: PmModeEditGuard, private readonly context: () => EditContext, private readonly binding: SourceOwnerBinding, private readonly historyBlocked: () => boolean = () => false) {
 		this.generation = ++binding.lifetime.generation;
 		this.path = binding.getPath(); this.pair = binding.getPair();
@@ -187,6 +213,164 @@ export class PmModeSourceOwner implements EditOwner {
 		const receipt = this.applyPlan(snapshot, context, plan, "paste");
 		return receipt === "committed" || receipt === "stopped" ? receipt : this.refuseClipboard(receipt);
 	}
+	/**
+	 * 1.5.0 A1b (D-A1-2 to D-A1-5): an inline format command of the toolbar or the menu, planned from CodeMirror's selection now (`planInlineFormat`: the display it gives is checked against the one expected,
+	 * as the paste's is) and written in one transaction (`input.format`, the operation `command`): one Undo takes it back, and the same shown characters stay selected. The caller (the command adapter)
+	 * has asked that the input surface is ready. `noop`: nothing selected. An environment's refusal (`stale`, `reading-view`, `out-of-scope`, a stopped view) is told here, once for each command, in the key's
+	 * sentence; a refusal of the plan (`structure`, `inside-inline`, ...) is returned for the caller to tell in the command's own words.
+	 */
+	runInlineFormat(format: InlineFormat): CommandReceipt {
+		this.releaseKeyNotice();
+		// A composition, or text held on the input surface: the owner sees it itself (the adapter asks too, but another entry may not: the text the surface holds would be taken for a stale snapshot).
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access === "stopped" ? access : this.refuseClipboard(access);
+		const snapshot = this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context === "stopped" ? context : this.refuseClipboard(context);
+		if (context.selection.anchor === context.selection.head) return "noop";
+		if (!canDisplayEditTarget(context, "command")) return "structure";
+		const plan = planInlineFormat(context, format);
+		if (plan.kind === "noop") return "noop";
+		if (plan.kind === "blocked") return plan.reason;
+		const receipt = this.applyPlan(snapshot, context, plan, "command");
+		return receipt === "committed" || receipt === "stopped" ? receipt : this.refuseClipboard(receipt);
+	}
+	/**
+	 * 1.5.0 A1c (D-A1c-1): a block command of the toolbar or the menu (a heading, a list, a quote, a code block, a rule), in the order `runInlineFormat` has: a composition or held text, the note that cannot be written,
+	 * the preflight, the plan (the display it gives is checked against the one expected), then one transaction (`input.block`, the operation `command`): one Undo takes it back. A caret is enough (a block command
+	 * goes on the lines the selection touches); the gate `canDisplayEditTarget` is not asked, as the plan refuses the lines it cannot go on itself. `noop`: nothing to change.
+	 */
+	runBlockCommand(command: BlockCommand): CommandReceipt {
+		this.releaseKeyNotice();
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access === "stopped" ? access : this.refuseClipboard(access);
+		const snapshot = this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context === "stopped" ? context : this.refuseClipboard(context);
+		const plan = planBlockCommand(context, command);
+		if (plan.kind === "noop") return "noop";
+		if (plan.kind === "blocked") return plan.reason;
+		const receipt = this.applyPlan(snapshot, context, plan, "command");
+		return receipt === "committed" || receipt === "stopped" ? receipt : this.refuseClipboard(receipt);
+	}
+	/**
+	 * 1.5.0 A3a (D-A3-1, D-A3-2): the list outline operation of a key or a command (Tab, Shift+Tab, the move of an item), in the order `runBlockCommand` has but with nothing said: a composition or held text, a note that
+	 * cannot be written, the preflight, the plan, then one transaction (`input.block`, the operation `command`: one Undo takes it back). Anything but `committed` is a case where nothing was done (the key then does what it
+	 * did before, or nothing); `probe` plans only and says whether it would write.
+	 */
+	runListOutline(op: OutlineOp, probe = false): CommandReceipt {
+		this.releaseKeyNotice();
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access;
+		const snapshot = this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context;
+		const plan = planListOutline(context, op);
+		if (plan.kind === "noop") return "noop";
+		if (plan.kind === "blocked") return plan.reason;
+		if (probe) return "committed";
+		return this.applyPlan(snapshot, context, plan, "command");
+	}
+	/** 1.5.0 A3c (§4.1): whether the note can be written to now (the paragraph plain editing is not opened where it could not be written back): the path, the stop, the reading view, the paired editor. */
+	canWritePlainEdit(): boolean {
+		return !this.destroyed && this.accessFailure() === null && this.binding.canWrite?.() !== false && this.binding.isCurrent?.() !== false;
+	}
+	/**
+	 * 1.5.0 A3c (D-A3c-3): the write of the paragraph plain editing: the block's source range `[from, to)` replaced by the field's text in ONE change (the plain replacement of A2, `planRawEdit`: nothing is read of the display
+	 * and the structure it makes is accepted), the caret after it at `caret` (an offset of the note after the write), one transaction that is its own step of the history (`isolateHistory`: the operation `command`). It goes the
+	 * same way as every other write of the view: the read-only guard, the check that the note is the one the display shows, Obsidian's own numbering accepted where it is only the digits of numbered markers (A3a R13), the
+	 * check after the write. In the order `runBlockCommand` has: a composition or text held on the input surface, the note that cannot be written, the preflight. An environment's refusal is told here, once, in the key's sentence;
+	 * nothing is written for it (the caller keeps the field's text and tells what it does not know).
+	 */
+	runPlainEdit(change: SourceChange, caret: number): CommandReceipt {
+		this.releaseKeyNotice();
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access === "stopped" ? access : this.refuseClipboard(access);
+		const snapshot = this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context === "stopped" ? context : this.refuseClipboard(context);
+		const planned = planRawEdit(context, change.from, change.to, change.insert, "input", "plain-edit");
+		const receipt = this.applyPlan(snapshot, context, { ...planned, selection: { anchor: caret, head: caret } }, "command");
+		return receipt === "committed" || receipt === "stopped" ? receipt : this.refuseClipboard(receipt);
+	}
+	/**
+	 * 1.5.0 A3d (D-A3d-6, D-A3d-7, D-A3d-8): a press on the box of the task line `[lineFrom, lineTo)`: the one character between the brackets replaced by the other, in ONE transaction that is its own step of the history
+	 * (`isolateHistory`: the operation `command`; one Undo takes it back), CodeMirror's selection as it is. The checks of every write, in the order the commands have: a composition or text held on the surface (`busy`),
+	 * a note that cannot be written (the reading view: `reading-view`; a path the new mode does not write; a stopped view), the preflight (`stale`). The refusals of the environment are told here, once, in the key's
+	 * sentence; `busy` and a line that is no task line (`noop`) are returned for the caller. The paragraph plain editing's field is the caller's gate (the owner does not know it).
+	 */
+	runTaskToggle(lineFrom: number, lineTo: number): CommandReceipt {
+		this.releaseKeyNotice();
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access === "stopped" ? access : this.refuseClipboard(access);
+		const snapshot = this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context === "stopped" ? context : this.refuseClipboard(context);
+		const planned = planTaskToggle(context, lineFrom, lineTo);
+		if (!planned) return "noop";
+		const receipt = this.applyPlan(snapshot, context, planned, "command");
+		return receipt === "committed" || receipt === "stopped" ? receipt : this.refuseClipboard(receipt);
+	}
+	/** 1.5.0 A3a (D-A3-5): the caret to a place of the note (a heading's start, when a fold hides the line it was in): one selection transaction, no hints (the follower shows it). */
+	placeCaret(offset: number): boolean {
+		try { return this.placeCaretNow(offset); } finally { this.afterGuard?.(); }
+	}
+	private placeCaretNow(offset: number): boolean {
+		this.releaseKeyNotice();
+		if (this.destroyed || this.historyBlocked() || !this.guard.isInstalled(this.cm.state) || this.binding.lifetime.stopped || this.binding.isCurrent?.() === false) return false;
+		const docRef = this.cm.state.doc, selection = { anchor: offset, head: offset }, current = this.cm.state.selection.main;
+		if (offset < 0 || offset > docRef.length || (current.anchor === offset && current.head === offset)) return false;
+		try {
+			this.guard.run({ docRef, length: docRef.length, changes: [], selection }, true, () => this.cm.dispatch({ selection, scrollIntoView: false, annotations: [Transaction.userEvent.of("select"), pmModeInput.of("selection")] }));
+		} catch { if (this.cm.state.doc !== docRef) this.stop(); return false; }
+		if (this.cm.state.doc !== docRef) { this.stop(); return false; }
+		return !this.guard.rejected;
+	}
+	/**
+	 * 1.5.0 A1d (D-A1d-1, D-A1d-2): the ruby, link, tate-chu-yoko and format clearing commands in the order `runInlineFormat` has: a composition or held text, the note that cannot be written, the preflight, the plan,
+	 * then one transaction (`input.format`, the operation `command`). `held` is the snapshot a dialog took when it opened (the ruby's and the link's): what is written is what the dialog was asked for, so a note
+	 * or a selection that is not what it was then (it was written in another pane, the selection moved, the view was made again) is not written (`stale`, said once). `noop`: nothing to do.
+	 */
+	private runPlanned(plan: (context: EditContext) => Plan, held: InsertionSnapshot | null = null): CommandReceipt {
+		this.releaseKeyNotice();
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access === "stopped" ? access : this.refuseClipboard(access);
+		const snapshot = held ?? this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context === "stopped" ? context : this.refuseClipboard(context);
+		const now = this.cm.state.selection.main;
+		if (held && (context.selection.anchor !== now.anchor || context.selection.head !== now.head)) return this.refuseClipboard("stale");
+		const planned = plan(context);
+		if (planned.kind === "noop") return planned.reason === "invalid-tcy" ? "invalid-tcy" : "noop";
+		if (planned.kind === "blocked") return planned.reason;
+		const receipt = this.applyPlan(snapshot, context, planned, "command");
+		return receipt === "committed" || receipt === "stopped" ? receipt : this.refuseClipboard(receipt);
+	}
+	runTcyCommand(): CommandReceipt { return this.runPlanned(planTcy); }
+	runClearFormatting(): CommandReceipt { return this.runPlanned(planClearFormatting); }
+	runRuby(held: InsertionSnapshot, reading: string, dot: boolean): CommandReceipt { return this.runPlanned(context => planRuby(context, reading, dot), held); }
+	runLink(held: InsertionSnapshot, url: string, text: string | null): CommandReceipt { return this.runPlanned(context => planLink(context, url, text), held); }
+	/** The dialog of a command that needs one (the ruby's, the link's): the snapshot it will write from, and what it shows. A composition, held text and a selection the command cannot take refuse it (`busy`, the environment's, `structure`). */
+	private prepareDialog<T>(target: (context: EditContext) => T | null): { readonly snapshot: InsertionSnapshot; readonly target: T } | CommandReceipt {
+		this.releaseKeyNotice();
+		if (this.historyBlocked()) return "busy";
+		const access = this.accessFailure(); if (access) return access === "stopped" ? access : this.refuseClipboard(access);
+		const snapshot = this.snapshotInsertion(), context = this.preflight(snapshot, "");
+		if (typeof context === "string") return context === "stopped" ? context : this.refuseClipboard(context);
+		const shown = target(context);
+		return shown === null ? "structure" : { snapshot, target: shown };
+	}
+	prepareRuby(): { readonly snapshot: InsertionSnapshot; readonly target: { readonly text: string; readonly reading: string } } | CommandReceipt { return this.prepareDialog(rubyTarget); }
+	prepareLink(): { readonly snapshot: InsertionSnapshot; readonly target: { readonly text: string } } | CommandReceipt { return this.prepareDialog(linkTarget); }
+	/** 1.5.0 A1d (D-A1d-3, D-A1d-9): what the ruby, link, tate-chu-yoko and clearing commands can do for the selection now, read from the display model (the selection's line), nothing written. */
+	readNotationCommands(): NotationReadings {
+		if (this.destroyed || this.binding.isCurrent?.() === false) return NO_NOTATION_READINGS;
+		return readNotationCommands(this.context());
+	}
+	/** 1.5.0 A1c (D-A1c-2, D-A1c-3): whether each block command can be used on the selection's lines and whether the caret's line has it, read from the display model (the lines the selection touches), nothing written. */
+	readBlockCommands(): BlockReadings {
+		if (this.destroyed || this.binding.isCurrent?.() === false) return NO_BLOCK_READINGS;
+		return readBlockCommands(this.context());
+	}
+	/** 1.5.0 A1b (D-A1-8): whether `format` can be put on the selection and whether it has it: read from the display model's own marks (the selection's line only, never the text), nothing written. */
+	readInlineFormat(format: InlineFormat): InlineFormatReading {
+		if (this.destroyed || this.binding.isCurrent?.() === false) return { unavailable: null, active: false };
+		return readInlineFormat(this.context(), format);
+	}
 	/** Same ordered preflight for a composition snapshot and a key's fresh snapshot. */
 	private preflight(snapshot: InsertionSnapshot, text: string): SavedContext | Exclude<CommitReceipt, "committed"> {
 		const access = this.accessFailure(); if (access) return access;
@@ -221,28 +405,55 @@ export class PmModeSourceOwner implements EditOwner {
 	}
 	/** One audited dispatch for all planned edits, including an empty change set (selection only). */
 	private applyPlan(snapshot: InsertionSnapshot, context: EditContext, plan: PlannedEdit, operation: WriteOperation): CommitReceipt {
+		// (R7: where the dispatch is over, a move of the caret that the plain editing's field saw meanwhile is dealt with: nothing stays until the next `select`)
+		try { return this.applyPlanNow(snapshot, context, plan, operation); } finally { this.afterGuard?.(); }
+	}
+	private applyPlanNow(snapshot: InsertionSnapshot, context: EditContext, plan: PlannedEdit, operation: WriteOperation): CommitReceipt {
 		const changes = sortChanges(plan.changes, this.cm.state.doc.length), changeSet = this.cm.state.changes(changes);
 		const expected = changeSet.apply(this.cm.state.doc), changesExpected = changeSet.empty ? 0 : 1;
-		const audit: AuditedPlan = { docRef: snapshot.docRef, length: this.cm.state.doc.length, changes, selection: plan.selection };
+		const audit: AuditedPlan = { docRef: snapshot.docRef, length: this.cm.state.doc.length, changes, selection: plan.selection, userEvent: plan.userEvent, tables: tablesNear(context.state, changes) };
 		const pending: PendingWrite = { operation, plan, audit, expected, context, count: 0, changes: 0, transactions: 0 };
 		this.pending = pending;
 		try {
 			this.guard.run(audit, changeSet.empty, () => this.cm.dispatch({ changes, selection: plan.selection,
-				annotations: [Transaction.userEvent.of(plan.userEvent), pmModeInput.of(operation), ...(plan.hint ? [pmModeSelectionHint.of({ anchor: plan.hint, head: plan.hint })] : [])], scrollIntoView: false }));
+				annotations: [Transaction.userEvent.of(plan.userEvent), pmModeInput.of(operation), ...(plan.hints ? [pmModeSelectionHint.of(plan.hints)] : plan.hint ? [pmModeSelectionHint.of({ anchor: plan.hint, head: plan.hint })] : []), ...(operation === "command" ? [isolateHistory.of("full")] : [])], scrollIntoView: false }));
 		} catch {
 			return this.cm.state.doc === snapshot.docRef ? "dispatch-rejected" : this.stop();
 		} finally { this.pending = null; }
+		// D-A3d-41 (forms 2 and 3): Obsidian's table filter put another transaction in place of a Backspace (our mark is not on it: nothing of ours was seen), and the note is as it was: the editor's caret or the table it selected is
+		// the result. The write is taken as made; the display follows the editor.
+		if (changesExpected === 1 && pending.count === 0 && pending.transactions <= 1 && this.cm.state.selection.ranges.length === 1) {
+			const held = heldBackspace({ userEvent: plan.userEvent, changes, length: audit.length }, audit.tables ?? [], (snapshot.docRef as Text).toString(), this.cm.state.doc.toString(), this.cm.state.selection.main);
+			if (held) {
+				this.tableBackspaces++; this.snapshots.delete(snapshot); this.failure = null; this.releaseKeyNotice();
+				// D-A3d-46: a table Obsidian selected is not shown selected (the display's range layer cannot paint a table), and the next character would replace it: the selection goes back to the caret that was before the Backspace, by a
+				// selection transaction of the owner's own (the guard's run of the write is over: this is not inside it). The Backspace then does nothing, and says nothing.
+				if (held === "table-selected" && this.placeCaretNow(context.selection.head)) this.tableSelectionsRestored++;
+				return "committed";
+			}
+		}
 		if (this.cm.state.doc === snapshot.docRef && changesExpected) return "dispatch-rejected";
-		const selection = this.cm.state.selection;
-		const selectionOrProvenanceDiffers = selection.ranges.length !== 1 || selection.main.anchor !== plan.selection.anchor || selection.main.head !== plan.selection.head || pending.count !== 1 || pending.transactions !== 1 || pending.changes !== changesExpected;
+		const selection = this.cm.state.selection, actualDoc = this.cm.state.doc;
+		// R13: Obsidian's own numbering may have been added to the write (the guard accepted it): the document is the plan's but for the digits of numbered markers, and the selection is the plan's carried through them
+		const renumbered = changesExpected === 1 && !actualDoc.eq(expected) && differsOnlyInNumbers(expected.toString(), actualDoc.toString());
+		// D-A3d-41 (form 1): the line break that Obsidian's table filter puts in front of a table's header row (the guard accepted it): the document is the plan's with it put in, the selection the plan's carried through it
+		const breaks = changesExpected === 1 && !actualDoc.eq(expected) && !renumbered ? tableLineBreakPlaces(expected.toString(), actualDoc.toString(), changes, audit.length, audit.tables ?? []) : null;
+		const placeOf = (position: number): readonly [number, number] => renumbered ? placesThroughNumbers(expected.toString(), actualDoc.toString(), position) : breaks ? placesThroughLineBreaks(breaks, position) : [position, position];
+		const [anchorFrom, anchorTo] = placeOf(plan.selection.anchor), [headFrom, headTo] = placeOf(plan.selection.head);
+		const selectionOrProvenanceDiffers = selection.ranges.length !== 1 || selection.main.anchor < anchorFrom || selection.main.anchor > anchorTo || selection.main.head < headFrom || selection.main.head > headTo || pending.count !== 1 || pending.transactions !== 1 || pending.changes !== changesExpected;
 		if (!changesExpected) {
 			// K7: a selection-only plan has the same nonfatal differences as pointer selection (J6).
 			if (this.cm.state.doc !== snapshot.docRef) return this.stop();
 			if (selectionOrProvenanceDiffers) this.selectionDifferences++;
 			if (this.guard.rejected) return "dispatch-rejected";
-		} else if (!this.cm.state.doc.eq(expected) || selectionOrProvenanceDiffers) return this.stop();
+		} else if ((!actualDoc.eq(expected) && !renumbered && !breaks) || selectionOrProvenanceDiffers) return this.stop();
 		this.snapshots.delete(snapshot);
 		this.failure = null; this.releaseKeyNotice();
+		// D-A2-6: after the write, once: what it took away that was not shown (the same for a write of the earlier way and a plain replacement; the toolbar's and the menu's commands remove nothing)
+		if (operation !== "command" && this.binding.deleted) {
+			const info = deletedDisplay(context.state, plan.changes);
+			if (info.foldedLines > 0 || info.silentNotations > 0) this.binding.deleted(info);
+		}
 		return "committed";
 	}
 	/** Follower calls synchronously. Reuse only the checked update of this exact transaction. */
@@ -265,6 +476,9 @@ export class PmModeSourceOwner implements EditOwner {
 	 * origin is the `pmModeInput` annotation; the history's grouping of selections (`select` family) is the same.
 	 */
 	select(anchor: number, head: number, hints: { readonly anchor: SourcePoint; readonly head: SourcePoint }): boolean {
+		try { return this.selectNow(anchor, head, hints); } finally { this.afterGuard?.(); }
+	}
+	private selectNow(anchor: number, head: number, hints: { readonly anchor: SourcePoint; readonly head: SourcePoint }): boolean {
 		this.releaseKeyNotice();
 		if (this.destroyed || !this.guard.isInstalled(this.cm.state) || this.binding.lifetime.stopped || this.binding.isCurrent?.() === false) return false;
 		void this.identity;
@@ -284,6 +498,9 @@ export class PmModeSourceOwner implements EditOwner {
 	}
 	/** D-M3-6 (amended): CM's exact all selection has no hints; M2 retains frontmatter on edits. */
 	selectAll(): boolean {
+		try { return this.selectAllNow(); } finally { this.afterGuard?.(); }
+	}
+	private selectAllNow(): boolean {
 		this.releaseKeyNotice();
 		if (this.destroyed || this.historyBlocked() || !this.guard.isInstalled(this.cm.state) || this.binding.lifetime.stopped || this.binding.isCurrent?.() === false) return false;
 		void this.identity;
@@ -336,6 +553,24 @@ export class PmModeSourceOwner implements EditOwner {
 		if (result === "mismatch") this.stop();
 		else this.releaseKeyNotice();
 		return "handled";
+	}
+	/** A1a: whether CodeMirror has something to undo or redo (the toolbar and the menu ask; one read of its history depth, never of the text). */
+	canUndo(): boolean { return undoDepth(this.cm.state) > 0; }
+	canRedo(): boolean { return redoDepth(this.cm.state) > 0; }
+	/**
+	 * A1a: Undo or Redo from the toolbar: the same path as the key (`runHistory`: CodeMirror's own command through `PmModeHistory`, K3), with the same refusals and the same notice. Unlike the key there is no
+	 * event to ask whether it is composing: the caller (the command adapter) has asked for the surface to be ready. "applied": one transaction was made; "empty": nothing to undo or redo; "refused": not done.
+	 */
+	runHistoryCommand(direction: "undo" | "redo"): "applied" | "empty" | "refused" {
+		if (this.historyBlocked()) return "refused";
+		const access = this.accessFailure(); if (access) { this.refuseKey(access); return "refused"; }
+		void this.identity;
+		if (this.destroyed || !this.guard.isInstalled(this.cm.state) || !this.history.isInstalled(this.cm) || this.binding.isCurrent?.() === false || this.context().state.source !== this.cm.state.doc.toString()) { this.refuseKey("stale"); return "refused"; }
+		if (this.binding.canWrite?.() === false) { this.refuseKey("reading-view"); return "refused"; }
+		const result = this.history.run(this.cm, direction);
+		if (result === "mismatch") { this.stop(); return "refused"; }
+		this.releaseKeyNotice();
+		return result === "applied" ? "applied" : "empty";
 	}
 	destroy(): void { this.destroyed = true; this.reconnect(); }
 }

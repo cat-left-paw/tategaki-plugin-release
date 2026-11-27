@@ -5,9 +5,9 @@ import { debugWarn } from "../shared/logger";
 /**
  * 互換モード（TipTap）は 1.4.0 で廃止した。1.3.5 以前で互換モードの leaf を開いたまま終了すると、workspace に
  * この 2 つの view type の leaf が残る。登録がないと Obsidian は「plugin が無効」の空の view を出すので、
- * 軽い受け口の view を 2 つの type で登録し、執筆・参照モードで開き直して自分を置き換える。
+ * 軽い受け口の view を 2 つの type で登録し、執筆モード（使えない環境では旧執筆モード）で開き直して自分を置き換える。
  *
- * 1.6.0 で（執筆・参照モードの削除と一緒に）この受け口も消す。
+ * 1.6.0 で（旧執筆モードの削除と一緒に）この受け口も消す。
  *
  * 1.3.5 の互換モードの view は状態を保存しなかった（getState() は {}）ので、workspace から戻った leaf は file を知らない。
  * 開く file は、state に file の path があればそれ（将来の版のため）、なければ最後にアクティブだった file。
@@ -97,7 +97,8 @@ export class LegacyCompatRedirectView extends ItemView {
 			const file = this.resolveFile();
 			this.plugin.noteCompatModeRetired();
 			if (file) {
-				await this.plugin.modeManager.openSoTWysiwygViewInLeaf(file, this.leaf);
+				// 1.5.0 A4: 執筆モードで開く（執筆モードを使えない環境では、旧執筆モードに落ちる）
+				await this.plugin.modeManager.openPmModeViewInLeaf(file, this.leaf);
 			} else {
 				this.leaf.detach();
 			}

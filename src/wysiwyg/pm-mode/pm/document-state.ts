@@ -2,7 +2,8 @@ import { Fragment, type PMNode } from "./prosemirror";
 import { pmModeSchema as schema } from "./schema";
 import { buildBlockNode, type NodeInterner } from "./doc-builder";
 import { NodeIndex } from "./node-index";
-import { recomputeLineBlockKinds, type SoTLineModelState } from "../../sot/sot-line-model";
+import type { SoTLineModelState } from "../../sot/sot-line-model";
+import { recomputeLineModel } from "../source/line-model";
 import type { LineRange } from "../../sot/line-ranges";
 import { normalizeLinkLabel } from "../source/inline-links";
 import { buildLinePresentation, type LinePresentation } from "../source/line-segments";
@@ -59,6 +60,8 @@ const relative = (value: number | null, index: number) => value === null ? null 
  */
 function sameLine(oldLines: readonly string[], a: SoTLineModelState, i: number, newLines: readonly string[], b: SoTLineModelState, j: number): boolean {
 	if (oldLines[i] !== newLines[j]) return false;
+	// (1.5.0 A3d F4: a list line's depth depends on the lines above it: a line whose depth changed is rebuilt, whatever its text)
+	if ((a.lineListDepth?.[i] ?? 0) !== (b.lineListDepth?.[j] ?? 0)) return false;
 	if (a.lineBlockKinds[i] !== b.lineBlockKinds[j] || a.lineCodeFenceInfo[i] !== b.lineCodeFenceInfo[j] || a.lineCodeLang[i] !== b.lineCodeLang[j]
 		|| a.lineCodeBlockPart[i] !== b.lineCodeBlockPart[j] || a.lineCalloutType[i] !== b.lineCalloutType[j]
 		|| a.lineCalloutIsTitle[i] !== b.lineCalloutIsTitle[j] || a.lineTableIsHeader[i] !== b.lineTableIsHeader[j]) return false;
@@ -145,7 +148,7 @@ export class PmModeDocumentState {
 	 */
 	private static buildWith(source: string, options: SourceModelOptions, previous: PmModeDocumentState | null): PmModeDocumentState {
 		const lines = source.split("\n"), lineRanges = rangesFromLines(lines);
-		const lineModel = recomputeLineBlockKinds({ lines, collapsedHeadingLines: new Set(options.collapsedHeadingLines), normalizeLinkLabel });
+		const lineModel = recomputeLineModel({ lines, collapsedHeadingLines: options.collapsedHeadingLines, normalizeLinkLabel });
 		const region = new RegionBuilder(source, lines, lineRanges, lineModel, options);
 		const index = new NodeIndex();
 		if (previous) for (const block of previous.blocks) index.addDeep(block.node);
@@ -188,7 +191,7 @@ export class PmModeDocumentState {
 		if (source === this.source && sameCollapsed && sameSettings(options, this.options)) return unchanged();
 		if (!sameSettings(options, this.options)) return this.full(source, options, "settings");
 		const lines = source.split("\n"), lineRanges = rangesFromLines(lines);
-		const lineModel = recomputeLineBlockKinds({ lines, collapsedHeadingLines: new Set(options.collapsedHeadingLines), normalizeLinkLabel });
+		const lineModel = recomputeLineModel({ lines, collapsedHeadingLines: options.collapsedHeadingLines, normalizeLinkLabel });
 		if (!sameGlobalContext(this.lineModel, lineModel)) return this.full(source, options, "global-context");
 		const n0 = this.lines.length, n1 = lines.length;
 		let prefix = 0;

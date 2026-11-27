@@ -1,5 +1,6 @@
 import type { SourceSelection } from "./edit-target";
 import { canonicalChanges, type SourceChange } from "./source-change";
+import type { TableSpan } from "./table-accept";
 
 /** What the new mode is about to dispatch (M2 design §5.5). */
 export interface AuditedPlan {
@@ -8,6 +9,10 @@ export interface AuditedPlan {
 	readonly length: number;
 	readonly changes: readonly SourceChange[];
 	readonly selection: SourceSelection;
+	/** The plan's user event (`delete.backward` for a Backspace, ...). */
+	readonly userEvent?: string;
+	/** A3d round 2 (D-A3d-41): the tables of the note that the changes reach, as the new mode's model reads them (what Obsidian's Live Preview filter for tables may act on). */
+	readonly tables?: readonly TableSpan[];
 }
 /** A transaction as the Obsidian layer reads it, in the start document's coordinates. */
 export interface TransactionShape {

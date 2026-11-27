@@ -69,7 +69,7 @@ export function checkTargets(run: BenchRun): TargetCheck[] {
 	return checks;
 }
 
-const MODE_LABEL: Record<BenchRun["mode"], string> = { pm: "新執筆モード", sot: "現行の執筆・参照モード", none: "縦書きビューなし（CMだけ）" };
+const MODE_LABEL: Record<BenchRun["mode"], string> = { pm: "執筆モード", sot: "旧執筆モード", none: "縦書きビューなし（CMだけ）" };
 
 /** A few lines for the Notice; the file has everything. */
 export function summaryLines(file: BenchResultFile, path: string): string[] {

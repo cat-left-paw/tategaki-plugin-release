@@ -45,6 +45,10 @@ export function getSoTInitialFile(leaf: WorkspaceLeaf): TFile | undefined {
 	return (leaf as ManagedSoTLeaf)[INITIAL_FILE_PROP] as TFile | undefined;
 }
 
+export function setSoTInitialFile(leaf: WorkspaceLeaf, file: TFile): void {
+	(leaf as ManagedSoTLeaf)[INITIAL_FILE_PROP] = file;
+}
+
 export function clearSoTInitialFile(leaf: WorkspaceLeaf): void {
 	delete (leaf as ManagedSoTLeaf)[INITIAL_FILE_PROP];
 }

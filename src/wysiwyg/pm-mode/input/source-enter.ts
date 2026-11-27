@@ -2,13 +2,16 @@ import { resolveSoTBlockquoteContinuationEdit, resolveSoTListContinuationEdit, t
 import type { PmModeDocumentState } from "../pm/document-state";
 import { pmModeSchema as schema } from "../pm/schema";
 import { applyCandidate, firstExact, keepsComposedMarks, keepsHiddenMarks, keepsNotationOf, lineTable, preservesText } from "./edit-check";
+import { displayAfterRereads } from "./display-rereads";
 import { blocked, boundaryOnly, caretContext, composeEdits, contextAfter, editAtSource, emptyLine, insertionPlaces, joinsFormats, newTransform, editAt, type Plan, type PlannedEdit } from "./edit-plan";
 import { resolveEditTarget, type EditContext } from "./edit-target";
 import { contentStart, insideFormat, outsideAtEdges, textPositionAt } from "./model-position";
 import { seamJunctions } from "./notation-inventory";
 import { renumberOrderedList } from "./ordered-list";
 import { applySourceChanges, type SourceChange } from "./source-change";
-import { planDeletion } from "./source-deletion";
+import { planDeletionChecked } from "./source-deletion";
+import { planEmptyLineEnter } from "./source-list-outline";
+import { codeLineCaret, planRawEdit, withRawReplace } from "./source-raw";
 
 /** Line kinds shown as a list item or a blockquote. */
 const LIST_KINDS: ReadonlySet<string> = new Set(["list", "olist", "task", "blockquote"]);
@@ -88,6 +91,19 @@ function breaksAt(middle: string, final: string, at: number): boolean {
  * Shift+Enter only continues lists and blockquotes, as in the current mode.
  */
 export function planEnter(ctx: EditContext, shift: boolean, typedBreak = true): Plan {
+	// 1.5.0 A3a (D-A3-3): the Enter of an empty item or an empty quote line goes a level out or takes the marker or the quote off, with a line put between where R15 asks for one (`source-list-outline.ts`)
+	if (!shift) { const empty = planEmptyLineEnter(ctx); if (empty) return empty; }
+	const plan = planEnterChecked(ctx, shift, typedBreak);
+	// 1.5.0 A2 (D-A2-8, D-A2-7): where the earlier way refuses a range with `structure`, the range's source is replaced by one line break (the caret after it); a code line, at the caret, takes a line break as it is.
+	// (Shift+Enter has its own rule above.)
+	if (shift || plan.kind !== "blocked" || plan.reason !== "structure") return plan;
+	const raw = withRawReplace(ctx, plan, "\n", "input", "enter");
+	if (raw !== plan) return raw;
+	const code = codeLineCaret(ctx);
+	return code !== null ? planRawEdit(ctx, code, code, "\n", "input", "enter-code") : plan;
+}
+
+function planEnterChecked(ctx: EditContext, shift: boolean, typedBreak = true): Plan {
 	const { state, options } = ctx, map = state.sourceMap;
 	const target = resolveEditTarget(ctx);
 	if (target.kind === "blocked") return blocked(target.reason);
@@ -124,26 +140,26 @@ export function planEnter(ctx: EditContext, shift: boolean, typedBreak = true): 
 	}
 	// A range: removed as a checked deletion first, then the break at its caret (never across the
 	// hidden source of the range; M2-1 review B2).
-	if (target.kind === "range" && boundaryOnly(state, target.from, target.to)) return planEnter(caretContext(ctx, target.from), shift, typedBreak);
+	if (target.kind === "range" && boundaryOnly(state, target.from, target.to)) return planEnterChecked(caretContext(ctx, target.from), shift, typedBreak);
 	if (target.kind === "range") {
 		// First removed keeping the hidden runs it makes meet (`a**b**c\na**b**c`, the range `c\na`, gives
 		// `a**b****b**c`): when they meet at one place and the break goes exactly there, the two formats
 		// stay apart (`a**b**\n**b**c`). Else the runs go as far as they pair (M2-1 review 3 B-3; review 4
 		// B-5: the break of a list continuation that renumbers is one change up to the last number, so
 		// the final text is what tells where it went).
-		let removed = planDeletion(ctx, "Backspace", true);
+		let removed = planDeletionChecked(ctx, "Backspace", true);
 		const junctions = removed.kind === "edit" ? seamJunctions(state.source, removed.changes, lineTable(state)) : [];
 		if (removed.kind === "edit" && junctions.length === 1) {
 			// CodeMirror's caret at the junction: the break is tried there first (inside the hidden run).
-			const broken = planEnter({ ...contextAfter(removed), selection: { anchor: junctions[0], head: junctions[0] } }, shift, false);
+			const broken = planEnterChecked({ ...contextAfter(removed), selection: { anchor: junctions[0], head: junctions[0] } }, shift, false);
 			if (broken.kind === "edit" && breaksAt(removed.checked.source, broken.checked.source, junctions[0])) return checkedComposed(state, removed, broken);
 		}
 		// Without a seam, the first step stands when it passes the check it skipped.
-		if (removed.kind !== "edit" || junctions.length || !keepsHiddenMarks(state, removed.changes, removed.checked.after)) removed = planDeletion(ctx, "Backspace");
+		if (removed.kind !== "edit" || junctions.length || !keepsHiddenMarks(state, removed.changes, removed.checked.after)) removed = planDeletionChecked(ctx, "Backspace");
 		if (removed.kind !== "edit") return removed.kind === "blocked" ? removed : blocked("structure");
 		// A break written as typed (D27) only when the range was inside one format: when it joined two
 		// (`` `a`x`b` `` → `` `ab` ``), the marks of the break would show where none were.
-		const broken = planEnter(contextAfter(removed), shift, !joinsFormats(state, target.from, target.to));
+		const broken = planEnterChecked(contextAfter(removed), shift, !joinsFormats(state, target.from, target.to));
 		return broken.kind === "edit" ? checkedComposed(state, removed, broken) : broken;
 	}
 	const position = textPositionAt(state, target.pos);
@@ -184,14 +200,14 @@ export function planEnter(ctx: EditContext, shift: boolean, typedBreak = true): 
 		const after = applySourceChanges(state.source, [change]);
 		if (!keeps(change, after)) continue;
 		const checked = applyCandidate(state, options, { changes: [change], note }, after);
-		if (preservesText(state.doc, checked.after.doc) && keepsHiddenMarks(state, [change], checked.after)) return editAtSource(checked, caret, "input");
+		if (preservesText(state.doc, displayAfterRereads(state, checked.after, [change])) && keepsHiddenMarks(state, [change], checked.after)) return editAtSource(checked, caret, "input");
 		if (at === offset && edit.from === edit.to && inFormat) typed = { checked: applyCandidate(state, options, { changes: [change], note: `${note}-break-in-format` }, after), caret };
 	}
 	// D27: strictly inside a format, the continuation is written as in the current mode (its marks show
 	// on both lines). It only inserts (and renumbers): no visible character may be lost. Not inside a
 	// link, an image or a footnote: the notation check refuses that (its URL or target would show as
 	// text and the link would be gone; M2-1 review S-6).
-	if (typed && typedBreak && preservesText(state.doc, typed.checked.after.doc, true) && keepsHiddenMarks(state, typed.checked.changes, typed.checked.after)) return editAtSource(typed.checked, typed.caret, "input");
+	if (typed && typedBreak && preservesText(state.doc, displayAfterRereads(state, typed.checked.after, typed.checked.changes), true) && keepsHiddenMarks(state, typed.checked.changes, typed.checked.after)) return editAtSource(typed.checked, typed.caret, "input");
 	// A line shown as a list item or blockquote that cannot be continued is not broken otherwise. One
 	// shown as a plain line (an indented line after an item, which the current mode continues) breaks
 	// as a plain line.
@@ -221,5 +237,5 @@ export function planEnter(ctx: EditContext, shift: boolean, typedBreak = true): 
 	const change = { from: offset, to: offset, insert: "\n" }, after = applySourceChanges(state.source, [change]);
 	if (!keeps(change, after)) return blocked("structure");
 	const raw = applyCandidate(state, options, { changes: [change], note: "break-in-format" }, after);
-	return preservesText(state.doc, raw.after.doc, true) && keepsHiddenMarks(state, [change], raw.after) ? editAtSource(raw, offset + 1, "input") : blocked("structure");
+	return preservesText(state.doc, displayAfterRereads(state, raw.after, [change]), true) && keepsHiddenMarks(state, [change], raw.after) ? editAtSource(raw, offset + 1, "input") : blocked("structure");
 }

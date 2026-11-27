@@ -1,7 +1,6 @@
 import {
 	ItemView,
 	Notice,
-	Platform,
 	setIcon,
 	TFile,
 	TFolder,
@@ -11,15 +10,27 @@ import {
 } from "obsidian";
 import type TategakiV2Plugin from "../core/plugin";
 import { setSanitizedHtml } from "../shared/html-fragment";
+import { resolveAutoTcyDigitRange } from "../shared/aozora-tcy";
 import {
 	resolveEffectiveBookFrontmatterDisplayMode,
 	resolveEffectiveBookHeadingPagination,
 	type CommonSettings,
 	type TategakiV2Settings,
 } from "../types/settings";
-import { PagedReadingMode } from "../wysiwyg/reading-mode/paged-reading-mode";
+import { BookPager, type BookOutlineItem } from "./book/book-pager";
+import { ANCHOR_SAVE_QUIET_MS, parseBookAnchor, sameAnchorPlace, serializeBookAnchor } from "./book/anchor-relocate";
+import type { BookAutoTcyOptions } from "./book/auto-tcy";
+import type { BookAnchor } from "./book/book-position";
+import { RenderScheduler, renderKeyFor } from "./book/render-schedule";
+import { createBookWheelController } from "./book/wheel-navigation";
 import { SettingsPanelModal } from "../shared/ui/settings-panel/settings-panel";
 import { t } from "../shared/i18n";
+import { getFrontmatterTitle as readFrontmatterTitle, getNoteDisplayTitle } from "../shared/note-title";
+import { createViewHeaderActions, type ViewHeaderActionDefinition, type ViewHeaderActions } from "../wysiwyg/shared/view-header-actions";
+import { createPmModeTabTitle, type PmModeTabTitle } from "../wysiwyg/pm-mode/obsidian/tab-title";
+import { createReadingActionRow, type ReadingActionRow } from "./reading-actions-row";
+import { normalizeReturnMode, type ReadingReturnMode } from "./reading-return";
+import { hasPageFrame, PAGE_FRAME_CLASS } from "./page-frame";
 import { FileSwitchModal } from "../shared/ui/file-switch-modal";
 import { NewNoteModal } from "../shared/ui/new-note-modal";
 import {
@@ -36,45 +47,73 @@ import { debugError } from "../shared/logger";
 export const TATEGAKI_READING_VIEW_TYPE = "tategaki-reading-view";
 const RECENT_FILE_LIMIT = 20;
 
-// 1.4.0: 互換モード（"edit"）を廃止したので、戻り先は執筆・参照モードだけ。保存済みの "edit"・"preview" は "sot" として読む。
-type ReadingReturnMode = "sot";
-
 type ReadingViewState = {
 	filePath?: string;
 	returnViewMode?: ReadingReturnMode;
+	/** where the reader was (the tab restore: Obsidian saves the view's state and gives it back when the tab returns). Never written to data.json. */
+	bookAnchor?: unknown;
 };
 
-type OutlineItem = {
-	level: number;
-	text: string;
-	pageIndex: number;
-};
+/** A book that is being built while the one on screen stays (the swap). */
+interface PendingBook {
+	pager: BookPager | null;
+	key: string;
+	path: string;
+	/** the place of the book on screen that this one was opened at (and will be moved to again if the reader moved meanwhile) */
+	anchor: BookAnchor | null;
+}
 
 export class TategakiReadingView extends ItemView {
 	private plugin: TategakiV2Plugin;
 	private rootEl: HTMLElement | null = null;
 	private hostEl: HTMLElement | null = null;
-	private toolbarLeftEl: HTMLElement | null = null;
-	private toolbarRightEl: HTMLElement | null = null;
-	private modeBadgeEl: HTMLElement | null = null;
-	private writingModeButton: HTMLButtonElement | null = null;
-	private writingModeButtonHovered = false;
-	private readingModeButton: HTMLButtonElement | null = null;
-	private outlineButton: HTMLButtonElement | null = null;
-	private rubyToggleButton: HTMLButtonElement | null = null;
-	private searchButton: HTMLButtonElement | null = null;
-	private pinButton: HTMLButtonElement | null = null;
+	/** B3 (D-B3-2): the five operations in Obsidian's view header, and (while the header is not shown) in a row above the book */
+	private headerActions: ViewHeaderActions | null = null;
+	private actionRow: ReadingActionRow | null = null;
+	/** B3 (D-B3-3): the tab and the header show the note's title */
+	private tabTitle: PmModeTabTitle | null = null;
 	private outlinePanelEl: HTMLElement | null = null;
-	private outlineItems: OutlineItem[] = [];
+	private outlineItems: BookOutlineItem[] = [];
 	private recentFilePaths: string[] = [];
 	private recentFilePathsInitialized = false;
-	private pager: PagedReadingMode | null = null;
+	private pager: BookPager | null = null;
+	/** where the reader was when the book was torn down for a re-render (the new pager opens there) */
+	private pendingAnchor: BookAnchor | null = null;
+	/** the file the current pager shows */
+	private pagerPath: string | null = null;
 	private filePath: string | null = null;
-	private returnViewMode: ReadingReturnMode = "sot";
+	/** the mode the viewer was opened from (null: none; "back" decides when it is pressed, `reading-return.ts`) */
+	private returnViewMode: ReadingReturnMode | null = null;
 	private pendingState: ReadingViewState | null = null;
 	private isReady = false;
 	private renderToken = 0;
-	private renderTimer: number | null = null;
+	private readonly renderScheduler = new RenderScheduler(
+		{
+			now: () => window.performance.now(),
+			set: (callback, delayMs) => window.setTimeout(callback, delayMs),
+			clear: (id) => window.clearTimeout(id),
+		},
+		() => {
+			void this.render();
+		},
+	);
+	/** what the shown book was built from (`renderKeyFor`): the same key means the same book */
+	private renderKey: string | null = null;
+	/** the book being built behind the shown one; it replaces it when its place is ready */
+	private pending: PendingBook | null = null;
+	/** the place the saved state of the tab holds (used once, by the first book of the tab, if the file is the same) */
+	private stateAnchor: BookAnchor | null = null;
+	private stateAnchorPath: string | null = null;
+	private saveLayoutTimer: number | null = null;
+	/** the place as last seen (JSON) and as last handed to Obsidian's layout save */
+	private observedAnchor = "";
+	private lastSavedAnchor = "";
+	/** quiet time after the last change of the place before the layout is saved (a field so that a test can shorten it) */
+	private saveQuietMs = ANCHOR_SAVE_QUIET_MS;
+	/** one wheel controller for the life of the view: a gesture that is going on when a new book takes over from the old one goes on (its latch with it) */
+	private readonly wheel = createBookWheelController();
+	/** the first book was made while this view was not the active one (it did not take the focus): it takes it when the view becomes the active one */
+	private focusWhenActive = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: TategakiV2Plugin) {
 		super(leaf);
@@ -85,20 +124,51 @@ export class TategakiReadingView extends ItemView {
 		return TATEGAKI_READING_VIEW_TYPE;
 	}
 
+	getIcon(): string {
+		return "book-open";
+	}
+
+	/** B3 (D-B3-3): the note's title (the frontmatter `title`, else the file's name), as the writing modes' tabs show it. */
 	getDisplayText(): string {
-		const file = this.getDisplayFile();
-		const title = this.getFrontmatterTitle(file);
-		if (title) {
-			return t("view.reading.displayWithTitle", { title });
-		}
-		return t("view.reading.display");
+		return getNoteDisplayTitle(this.app.metadataCache, this.getDisplayFile(), t("view.reading.display"));
+	}
+
+	/** The note the view is for (the tab's title follows it). */
+	get currentFile(): TFile | null {
+		return this.getDisplayFile();
 	}
 
 	getState(): Record<string, unknown> {
 		return {
 			filePath: this.filePath ?? undefined,
-			returnViewMode: this.returnViewMode,
+			returnViewMode: this.returnViewMode ?? undefined,
+			// the reader's place, for the tab restore (a closed tab and a reopened note start at the top: that is a new view with no state)
+			bookAnchor: serializeBookAnchor(this.currentAnchor()) ?? undefined,
 		};
+	}
+
+	/** The place of the book on screen; before the first book is built, the one the saved state held. */
+	private currentAnchor(): BookAnchor | null {
+		if (this.pager && this.pagerPath !== null && this.pagerPath === this.filePath) return this.pager.getAnchor();
+		if (this.stateAnchor && this.stateAnchorPath === this.filePath) return this.stateAnchor;
+		return null;
+	}
+
+	/**
+	 * The reader's place may have changed: once it has been quiet for `saveQuietMs` (10 s) after the last change, ask Obsidian to save the layout (it saves on
+	 * its own at quit; this keeps the place after a crash too, without writing the layout, which is in the vault, at every page).
+	 */
+	private persistAnchorSoon(): void {
+		const json = JSON.stringify(serializeBookAnchor(this.currentAnchor()));
+		if (json === this.observedAnchor) return;
+		this.observedAnchor = json;
+		if (this.saveLayoutTimer !== null) window.clearTimeout(this.saveLayoutTimer);
+		this.saveLayoutTimer = window.setTimeout(() => {
+			this.saveLayoutTimer = null;
+			if (this.observedAnchor === this.lastSavedAnchor) return;
+			this.lastSavedAnchor = this.observedAnchor;
+			this.app.workspace.requestSaveLayout();
+		}, this.saveQuietMs);
 	}
 
 	setState(
@@ -111,67 +181,53 @@ export class TategakiReadingView extends ItemView {
 			this.filePath = null;
 		}
 		if (state?.returnViewMode) {
-			this.returnViewMode = "sot";
-			this.updateReturnButton();
+			this.returnViewMode = normalizeReturnMode(state.returnViewMode) ?? this.returnViewMode;
+			this.refreshActions();
 		}
+		// the place of the saved state: only for the note it was taken in
+		this.stateAnchor = parseBookAnchor(state?.bookAnchor);
+		this.stateAnchorPath = this.filePath;
 		if (!this.isReady) {
 			this.pendingState = state;
 			return Promise.resolve();
 		}
+		// (Obsidian writes the tab's title before the note is decided: the title is read again now)
+		this.tabTitle?.refresh();
 		this.scheduleRender();
 		return Promise.resolve();
 	}
 
 	onOpen(): Promise<void> {
-		const container = this.containerEl.children[1] as HTMLElement;
+		const container = this.contentEl;
 		container.empty();
 		container.addClass("tategaki-reading-view-container");
+		const win = container.ownerDocument.defaultView;
+		// On a phone the view header floats over the content: the page keeps clear of it (a class and a custom property; the rules are in styles.css).
 		const phoneQuery =
 			"(hover: none) and (pointer: coarse) and (max-width: 700px)";
 		const updateHeaderInset = (): void => {
-			const headerEl = this.containerEl.querySelector(
-				".view-header"
-			) as HTMLElement | null;
-			const height = headerEl
-				? Math.ceil(headerEl.getBoundingClientRect().height)
-				: 0;
-			container.style.setProperty(
-				"--tategaki-view-header-height",
-				`${height}px`
-			);
-			const isPhone = window.matchMedia(phoneQuery).matches;
-			container.style.paddingTop = isPhone
-				? "calc(var(--tategaki-safe-area-top, 0px) + var(--tategaki-view-header-height, 0px))"
-				: "0px";
-			container.style.paddingBottom = isPhone
-				? "var(--tategaki-reading-bottom-offset, 0px)"
-				: "0px";
+			const headerEl = this.containerEl.querySelector<HTMLElement>(".view-header");
+			const height = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 0;
+			container.setCssProps({ "--tategaki-view-header-height": `${height}px` });
+			container.classList.toggle("tategaki-reading-phone", win?.matchMedia(phoneQuery).matches ?? false);
 		};
 		updateHeaderInset();
 		window.setTimeout(updateHeaderInset, 0);
-		this.registerDomEvent(window, "resize", updateHeaderInset);
-		const headerEl = this.containerEl.querySelector(
-			".view-header"
-		) as HTMLElement | null;
-		if (headerEl && "ResizeObserver" in window) {
-			const observer = new ResizeObserver(() => {
+		if (win) this.registerDomEvent(win, "resize", updateHeaderInset);
+		const headerEl = this.containerEl.querySelector<HTMLElement>(".view-header");
+		if (headerEl && win && typeof win.ResizeObserver === "function") {
+			const observer = new win.ResizeObserver(() => {
 				updateHeaderInset();
 			});
 			observer.observe(headerEl);
 			this.register(() => observer.disconnect());
 		}
 
-		const toolbarRow = container.createDiv(
-			"tategaki-reading-toolbar-row"
-		);
-
-		const toolbarLeft = toolbarRow.createDiv("tategaki-reading-toolbar-left");
-		this.toolbarLeftEl = toolbarLeft;
-
-		const toolbarRight = toolbarRow.createDiv("tategaki-reading-toolbar-right");
-		this.toolbarRightEl = toolbarRight;
-
-		this.buildToolbar(toolbarLeft, toolbarRight);
+		// B3 (D-B3-2): the five operations are in Obsidian's view header; while the header is not shown they are in a row above the book (`placeActions`).
+		this.headerActions = createViewHeaderActions(this, this.actionDefinitions(), {
+			keepFocus: true,
+			onVisibilityChange: (visible) => this.placeActions(visible),
+		});
 
 		const contentArea = container.createDiv(
 			"tategaki-reading-view-area"
@@ -180,6 +236,9 @@ export class TategakiReadingView extends ItemView {
 		this.rootEl = contentArea.createDiv("tategaki-reading-view-root");
 
 		this.hostEl = this.rootEl.createDiv("tategaki-reading-view-host");
+		// the page's frame (the first book is measured inside it)
+		this.applyPageFrame();
+		this.placeActions(this.headerActions.isVisible());
 
 		this.isReady = true;
 
@@ -187,14 +246,34 @@ export class TategakiReadingView extends ItemView {
 			this.filePath = this.pendingState.filePath;
 		}
 		if (this.pendingState?.returnViewMode) {
-			this.returnViewMode = "sot";
+			this.returnViewMode = normalizeReturnMode(this.pendingState.returnViewMode) ?? this.returnViewMode;
 		}
 		this.pendingState = null;
-		this.updateReturnButton();
+		// B3 (D-B3-3): Obsidian writes the view header's title (`load`) before `onOpen`, when the note is not decided: written once now, and the tab follows the note's title from here on.
+		this.tabTitle = createPmModeTabTitle(this);
+		this.tabTitle.refresh(true);
+		this.refreshActions();
 		this.recordRecentFile(this.getDisplayFile());
 		this.registerEvent(
 			this.app.workspace.on("file-open", (file: TFile | null) => {
 				this.recordRecentFile(file);
+			}),
+		);
+		// a leaf moved to a popout keeps this view: the book's observers, timers and listeners belong to the old window, so build it again in the new one
+		this.registerEvent(
+			this.app.workspace.on("layout-change", () => {
+				if (this.pager?.isWindowStale()) {
+					this.scheduleRender();
+				}
+			}),
+		);
+		// The book was made before Obsidian made this view the active one (it did not take the focus then): now it does, so the page keys come to the book
+		// and not to the editor the focus was left in.
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", () => {
+				if (!this.focusWhenActive || !this.pager || !this.isActiveView()) return;
+				this.focusWhenActive = false;
+				this.pager.focus();
 			}),
 		);
 
@@ -221,32 +300,36 @@ export class TategakiReadingView extends ItemView {
 
 	onClose(): Promise<void> {
 		this.clearRenderTimer();
+		if (this.saveLayoutTimer !== null) {
+			window.clearTimeout(this.saveLayoutTimer);
+			this.saveLayoutTimer = null;
+		}
 		this.destroyPager();
+		this.pendingAnchor = null;
+		this.pagerPath = null;
 		if (this.outlinePanelEl) {
 			this.outlinePanelEl.remove();
 			this.outlinePanelEl = null;
 		}
+		this.headerActions?.destroy();
+		this.headerActions = null;
+		this.actionRow?.destroy();
+		this.actionRow = null;
+		this.tabTitle = null;
 		this.rootEl = null;
 		this.hostEl = null;
-		this.toolbarLeftEl = null;
-		this.toolbarRightEl = null;
-		this.modeBadgeEl = null;
-		this.writingModeButton = null;
-		this.readingModeButton = null;
-		this.outlineButton = null;
-		this.rubyToggleButton = null;
-		this.searchButton = null;
-		this.pinButton = null;
 		this.outlineItems = [];
 		this.isReady = false;
 		this.pendingState = null;
-		this.returnViewMode = "sot";
+		this.returnViewMode = null;
 		return Promise.resolve();
 	}
 
 	updateSettings(settings: TategakiV2Settings): Promise<void> {
 		this.plugin.settings = settings;
-		this.updateWritingModeButton();
+		this.refreshActions();
+		// (the frame is applied now: the book on screen lays itself out again in the new size, and the book that is built behind it is measured in it)
+		this.applyPageFrame();
 		this.scheduleRender();
 		return Promise.resolve();
 	}
@@ -255,172 +338,60 @@ export class TategakiReadingView extends ItemView {
 		return this.filePath;
 	}
 
-	getReturnViewMode(): ReadingReturnMode {
+	getReturnViewMode(): ReadingReturnMode | null {
 		return this.returnViewMode;
 	}
 
-	private buildToolbar(
-		toolbarLeft: HTMLElement,
-		toolbarRight: HTMLElement
-	): void {
-		toolbarLeft.empty();
-		toolbarRight.empty();
-		this.applyToolbarLayout(toolbarLeft);
-
-			this.writingModeButton = this.createToolbarButton(
-				toolbarLeft,
-				"arrow-down-up",
-				t("toolbar.writingMode.toggle"),
-				() => void this.toggleWritingMode()
-			);
-			this.writingModeButton.addEventListener("mouseenter", () => {
-				this.writingModeButtonHovered = true;
-				this.updateWritingModeButton();
-			});
-			this.writingModeButton.addEventListener("mouseleave", () => {
-				this.writingModeButtonHovered = false;
-				this.updateWritingModeButton();
-			});
-			this.updateWritingModeButton();
-			this.createSeparator(toolbarLeft);
-
-		this.outlineButton = this.createToolbarButton(
-			toolbarLeft,
-			"list-tree",
-			t("toolbar.outline"),
-			() => this.toggleOutlinePanel()
-		);
-		this.createSeparator(toolbarLeft);
-
-		this.createToolbarButton(
-			toolbarLeft,
-			"folder-open",
-			t("toolbar.fileSwitch"),
-			() => this.openFileSwitcher(),
-		);
-		this.createSeparator(toolbarLeft);
-
-		this.readingModeButton = this.createToolbarButton(
-			toolbarLeft,
-			"corner-left-up",
-			t("toolbar.reading.return"),
-			() => this.exitReadingView()
-		);
-		this.setButtonActive(this.readingModeButton, true);
-		this.updateReturnButton();
-
-		const modeBadge = toolbarRight.createDiv();
-		modeBadge.textContent = t("badge.mode.reading");
-		modeBadge.addClass("tategaki-reading-mode-badge");
-		this.modeBadgeEl = modeBadge;
+	/**
+	 * B3 (D-B3-2): the five operations, in the order they are to be seen from the left to the right: the writing direction, the file switch, back to the mode the viewer came from (where the new
+	 * writing mode has the page viewer), the display settings, the outline. The same for the header and for the row above the book.
+	 */
+	private actionDefinitions(): ViewHeaderActionDefinition[] {
+		const vertical = (): boolean => this.getEffectiveCommonSettings().writingMode === "vertical-rl";
+		return [
+			// (the icon shows the direction the note is in now, the label the one a press changes it to: as the new writing mode's)
+			{ id: "writingMode", icon: () => (vertical() ? "arrow-down-up" : "arrow-left-right"), title: () => t(vertical() ? "toolbar.writingMode.toHorizontal" : "toolbar.writingMode.toVertical"), onClick: () => void this.toggleWritingMode() },
+			{ id: "fileSwitch", icon: () => "folder-open", title: () => t("toolbar.fileSwitch"), onClick: () => this.openFileSwitcher() },
+			{ id: "returnMode", icon: () => (this.returnTarget() === "pm" ? "user-round-pen" : "square-pen"), title: () => t("toolbar.reading.returnTo", { view: this.getReturnViewLabel() }), onClick: () => this.exitReadingView() },
+			{ id: "settings", icon: () => "settings", title: () => t("common.displaySettings"), onClick: () => this.openSettingsPanel() },
+			{ id: "outline", icon: () => "list-tree", title: () => t("toolbar.outline"), onClick: () => this.toggleOutlinePanel(), active: () => this.outlinePanelEl !== null },
+		];
 	}
 
-	private applyToolbarLayout(toolbarLeft: HTMLElement): void {
-		toolbarLeft.addClass("contenteditable-toolbar");
-
-		const isMobile = Platform.isMobile || Platform.isMobileApp;
-		if (isMobile) {
-			toolbarLeft.addClass("tiptap-toolbar-mobile");
-			toolbarLeft.addClass("tategaki-reading-toolbar-left-mobile");
-			toolbarLeft.removeClass("tategaki-reading-toolbar-left-desktop");
-		} else {
-			toolbarLeft.removeClass("tiptap-toolbar-mobile");
-			toolbarLeft.removeClass("tategaki-reading-toolbar-left-mobile");
-			toolbarLeft.addClass("tategaki-reading-toolbar-left-desktop");
-		}
-	}
-
-	private createToolbarButton(
-		container: HTMLElement,
-		icon: string,
-		title: string,
-		action: () => void
-	): HTMLButtonElement {
-		const button = container.createEl("button", {
-			cls: "clickable-icon contenteditable-toolbar-button",
-			attr: {
-				"aria-label": title,
-			},
-		}) as HTMLButtonElement;
-
-		setIcon(button, icon);
-		button.addEventListener("click", (event) => {
-			event.preventDefault();
-			event.stopPropagation();
-			action();
+	/**
+	 * B3 round 3 (R8): the page's frame, as the display setting says (`hasPageFrame`). Framed: the book's host is inset in the root (the margins, shadow and the paper and outside colors are the
+	 * new writing mode's: styles.css) and the book is laid out inside it; whole: as it was. The colors are the setting's (the paper is the background color, the outside the page background color).
+	 */
+	private applyPageFrame(): void {
+		const root = this.rootEl;
+		if (!root) return;
+		const common = this.getEffectiveCommonSettings();
+		root.classList.toggle(PAGE_FRAME_CLASS, hasPageFrame(common.pageScale));
+		root.setCssProps({
+			"--tategaki-reading-frame-outside": common.pageBackgroundColor,
+			"--tategaki-reading-frame-paper": common.backgroundColor,
 		});
-		return button;
 	}
 
-	private createDisabledToolbarButton(
-		container: HTMLElement,
-		icon: string,
-		title: string
-	): HTMLButtonElement {
-		const button = container.createEl("button", {
-			cls: "clickable-icon contenteditable-toolbar-button",
-			attr: {
-				"aria-label": title,
-				"aria-disabled": "true",
-			},
-		}) as HTMLButtonElement;
-		setIcon(button, icon);
-		button.disabled = true;
-		button.addClass("is-disabled");
-		return button;
-	}
-
-	private createSeparator(container: HTMLElement): void {
-		container.createDiv(
-			"contenteditable-toolbar-separator"
-		);
-	}
-
-	private setButtonActive(button: HTMLButtonElement | null, active: boolean): void {
-		if (!button) return;
-		if (active) {
-			button.addClass("is-active");
-		} else {
-			button.removeClass("is-active");
-		}
-	}
-
-	private updateWritingModeButton(): void {
-		if (!this.writingModeButton) {
+	/** The header was shown or hidden (or the view was made): the row above the book is there while the header is not. */
+	private placeActions(headerVisible: boolean): void {
+		const container = this.contentEl;
+		if (headerVisible) {
+			this.actionRow?.destroy();
+			this.actionRow = null;
 			return;
 		}
-			const mode = this.getEffectiveCommonSettings().writingMode;
-			const isVertical = mode === "vertical-rl";
-			const icon = this.writingModeButtonHovered
-				? isVertical
-					? "arrow-left-right"
-					: "arrow-down-up"
-				: isVertical
-					? "arrow-down-up"
-					: "arrow-left-right";
-			this.writingModeButton.empty();
-			const iconEl = this.writingModeButton.createSpan();
-			setIcon(iconEl, icon);
-		this.writingModeButton.setAttribute(
-			"aria-label",
-			isVertical
-				? t("toolbar.writingMode.toHorizontal")
-				: t("toolbar.writingMode.toVertical")
-		);
+		if (!this.actionRow && this.isViewOpen()) this.actionRow = createReadingActionRow(container, this.actionDefinitions());
 	}
 
-	private updateReturnButton(): void {
-		if (!this.readingModeButton) {
-			return;
-		}
-		const label = this.getReturnViewLabel();
-		this.readingModeButton.empty();
-		const iconEl = this.readingModeButton.createSpan();
-		setIcon(iconEl, "corner-left-up");
-		this.readingModeButton.setAttribute(
-			"aria-label",
-			t("toolbar.reading.returnTo", { view: label })
-		);
+	private isViewOpen(): boolean {
+		return this.headerActions !== null;
+	}
+
+	/** Read the buttons' icons, labels and states again (the writing direction, the mode "back" goes to, the outline panel). */
+	private refreshActions(): void {
+		this.headerActions?.refresh();
+		this.actionRow?.refresh();
 	}
 
 	private async toggleWritingMode(): Promise<void> {
@@ -440,32 +411,28 @@ export class TategakiReadingView extends ItemView {
 	}
 
 	private openSettingsPanel(): void {
-		// 書籍モード中に設定モーダルを開くと、DOM/レイアウト変化でページ再計算が走りやすい。
-		// 既存の「レイアウト変更時は元のビューへ切替」方針に合わせ、先に戻してから開く。
-		const label = this.getReturnViewLabel();
-		new Notice(
-			t("notice.displaySettings.switchingTo", { view: label }),
-			2000
-		);
-		void this.returnToOriginView().finally(() => {
-			const modal = new SettingsPanelModal(
-				this.app,
-				this.plugin,
-				async (newSettings) => {
-					await this.plugin.updateSettings(newSettings);
-				},
-				{ mode: "sot" }
-			);
-			modal.open();
-		});
+		// B3 (D-B3-2): the display settings panel, as the new writing mode opens it (the page viewer's section is in it). A change reaches this view through the plugin's `updateSettings`, and the book is built again behind the one on screen.
+		new SettingsPanelModal(
+			this.app,
+			this.plugin,
+			async (newSettings) => {
+				await this.plugin.updateSettings(newSettings);
+			},
+			{ mode: "reading", isCeImeMode: false, sotTypewriterUnavailable: false }
+		).open();
 	}
 
 	private exitReadingView(): void {
 		void this.returnToOriginView();
 	}
 
+	/** The mode "back" opens now: the one the viewer was opened from while it can be opened (`reading-return.ts`). */
+	private returnTarget(): ReadingReturnMode {
+		return this.plugin.modeManager.getReadingReturnTarget(this.returnViewMode);
+	}
+
 	private getReturnViewLabel(): string {
-		return t("reading.returnLabel.sot");
+		return t(this.returnTarget() === "pm" ? "reading.returnLabel.pm" : "reading.returnLabel.sot");
 	}
 
 	private async returnToOriginView(): Promise<void> {
@@ -474,10 +441,7 @@ export class TategakiReadingView extends ItemView {
 			new Notice(t("notice.targetFileNotFound"), 2500);
 			return;
 		}
-		await this.plugin.modeManager.openSoTWysiwygViewInLeaf(
-			file,
-			this.leaf
-		);
+		await this.plugin.modeManager.returnFromReadingView(file, this.leaf, this.returnViewMode);
 	}
 
 	private toggleOutlinePanel(): void {
@@ -487,6 +451,7 @@ export class TategakiReadingView extends ItemView {
 		if (this.outlinePanelEl) {
 			this.outlinePanelEl.remove();
 			this.outlinePanelEl = null;
+			this.refreshActions();
 			return;
 		}
 
@@ -495,6 +460,7 @@ export class TategakiReadingView extends ItemView {
 		);
 		this.outlinePanelEl = panel;
 		this.renderOutline(panel);
+		this.refreshActions();
 	}
 
 	private ensureRecentFilePathsInitialized(): void {
@@ -648,11 +614,12 @@ export class TategakiReadingView extends ItemView {
 		}
 		this.filePath = file.path;
 		this.recordRecentFile(file);
+		this.tabTitle?.refresh();
 		await this.leaf.setViewState({
 			type: TATEGAKI_READING_VIEW_TYPE,
 			state: {
 				filePath: file.path,
-				returnViewMode: this.returnViewMode,
+				returnViewMode: this.returnViewMode ?? undefined,
 			},
 			active: false,
 		});
@@ -666,7 +633,7 @@ export class TategakiReadingView extends ItemView {
 		const closeBtn = header.createEl("button", {
 			cls: "clickable-icon contenteditable-toolbar-button",
 			attr: { "aria-label": t("common.close") },
-		}) as HTMLButtonElement;
+		});
 		setIcon(closeBtn, "x");
 		closeBtn.addEventListener("click", (event) => {
 			event.preventDefault();
@@ -683,66 +650,14 @@ export class TategakiReadingView extends ItemView {
 
 		for (const item of this.outlineItems) {
 			const row = list.createDiv("tategaki-reading-outline-row");
-			row.style.setProperty(
-				"--tategaki-reading-outline-indent",
-				`${12 + Math.max(0, item.level - 1) * 12}px`,
-			);
+			row.setCssProps({
+				"--tategaki-reading-outline-indent": `${12 + Math.max(0, item.level - 1) * 12}px`,
+			});
 			row.textContent = item.text;
 			row.addEventListener("click", (event) => {
 				event.preventDefault();
-				this.pager?.scrollToPage(item.pageIndex, true);
+				this.pager?.jumpToOutline(item);
 			});
-		}
-	}
-
-	private appendOutlineItemsFromPage(
-		page: HTMLElement,
-		pageIndex: number
-	): void {
-		// フロントマター表紙ページはアウトライン対象外
-		if (page.getAttribute("data-page-kind") === "frontmatter-cover") {
-			return;
-		}
-		const headings = Array.from(
-			page.querySelectorAll<HTMLElement>(
-				"h1, h2, h3, h4, h5, h6"
-			)
-		);
-		let added = false;
-		for (const heading of headings) {
-			const text = heading.textContent?.trim() ?? "";
-			if (!text) continue;
-			const level = Number(heading.tagName.replace("H", "")) || 1;
-			this.outlineItems.push({ level, text, pageIndex });
-			added = true;
-		}
-		if (added && this.outlinePanelEl) {
-			this.renderOutline(this.outlinePanelEl);
-		}
-	}
-
-	private updateOutlineItems(pages: HTMLElement[]): void {
-		const items: OutlineItem[] = [];
-		pages.forEach((page, pageIndex) => {
-			// フロントマター表紙ページはアウトライン対象外
-			if (page.getAttribute("data-page-kind") === "frontmatter-cover") {
-				return;
-			}
-			const headings = Array.from(
-				page.querySelectorAll<HTMLElement>(
-					"h1, h2, h3, h4, h5, h6"
-				)
-			);
-			for (const heading of headings) {
-				const text = heading.textContent?.trim() ?? "";
-				if (!text) continue;
-				const level = Number(heading.tagName.replace("H", "")) || 1;
-				items.push({ level, text, pageIndex });
-			}
-		});
-		this.outlineItems = items;
-		if (this.outlinePanelEl) {
-			this.renderOutline(this.outlinePanelEl);
 		}
 	}
 
@@ -750,7 +665,8 @@ export class TategakiReadingView extends ItemView {
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
 				if (file instanceof TFile && file.path === this.filePath) {
-					this.scheduleRender();
+					// saved by someone (often the next pane, every few seconds): build again once the saves stop, and only if the book would differ
+					this.scheduleRender(true);
 				}
 			})
 		);
@@ -760,7 +676,12 @@ export class TategakiReadingView extends ItemView {
 					return;
 				}
 				if (this.filePath && oldPath === this.filePath) {
+					if (this.pagerPath === oldPath) this.pagerPath = file.path;
+					// a book being built for the old name is for the new one now (its place would be lost at the swap otherwise)
+					if (this.pending && this.pending.path === oldPath) this.pending.path = file.path;
 					this.filePath = file.path;
+					// (the vault's own rename event may come before this one: the title is read again with the new name)
+					this.tabTitle?.refresh();
 					void this.leaf.setViewState({
 						type: TATEGAKI_READING_VIEW_TYPE,
 						state: { filePath: file.path },
@@ -787,22 +708,16 @@ export class TategakiReadingView extends ItemView {
 			);
 	}
 
-	private scheduleRender(): void {
+	private scheduleRender(afterModify = false): void {
 		if (!this.isReady) {
 			return;
 		}
-		this.clearRenderTimer();
-		this.renderTimer = window.setTimeout(() => {
-			this.renderTimer = null;
-			void this.render();
-		}, 80);
+		if (afterModify) this.renderScheduler.requestAfterModify();
+		else this.renderScheduler.request();
 	}
 
 	private clearRenderTimer(): void {
-		if (this.renderTimer !== null) {
-			window.clearTimeout(this.renderTimer);
-			this.renderTimer = null;
-		}
+		this.renderScheduler.cancel();
 	}
 
 	private async render(): Promise<void> {
@@ -830,51 +745,204 @@ export class TategakiReadingView extends ItemView {
 
 		const settings = this.plugin.settings;
 		const effectiveCommon = this.getEffectiveCommonSettings();
+		// (a change of the effective settings that did not come through `updateSettings`, such as a theme: the frame follows it too)
+		this.applyPageFrame();
 		const { bodyHtml: snapshotHtml, frontmatterCoverHtml } =
 			this.buildSnapshotHtmlParts(content, file.path, settings, effectiveCommon);
-
-		this.destroyPager();
-		this.hostEl.empty();
-		this.outlineItems = [];
-		if (this.outlinePanelEl) {
-			this.renderOutline(this.outlinePanelEl);
-		}
 
 		// タイトルを取得（フロントマターのtitle、なければファイル名）
 		const frontmatterTitle = this.getFrontmatterTitle(file);
 		const title = frontmatterTitle ?? file.basename;
 
+		// auto tate-chu-yoko: the same settings (and the same rule) as the writing modes; vertical writing only
+		const wysiwyg = settings.wysiwyg;
+		const digits = resolveAutoTcyDigitRange({ minDigits: wysiwyg.autoTcyMinDigits, maxDigits: wysiwyg.autoTcyMaxDigits });
+		const autoTcy: BookAutoTcyOptions = {
+			enabled: wysiwyg.enableAutoTcy === true && effectiveCommon.writingMode === "vertical-rl",
+			minDigits: digits.minDigits,
+			maxDigits: digits.maxDigits,
+			digitsOnly: wysiwyg.autoTcyDigitsOnly === true,
+		};
+
+		// the same book as the one on screen (a save that changed nothing the book shows, a setting the book does not read): keep it, and the reader's page
+		const key = renderKeyFor({
+			path: file.path,
+			title,
+			bodyHtml: snapshotHtml,
+			coverHtml: frontmatterCoverHtml ?? null,
+			inputs: { common: effectiveCommon, preview: settings.preview, autoTcy },
+		});
+		const stale = this.pager?.isWindowStale() ?? false;
+		// a book being made when the window changed was made for the window it left
+		if (stale || this.pending?.pager?.isWindowStale()) this.cancelPendingBook();
+		if (this.pager && !stale && this.pagerPath === file.path && this.renderKey === key) {
+			// what is on screen is what this render would build: a book still being built for something older is not needed
+			this.cancelPendingBook();
+			return;
+		}
+		// the same book is already being built behind the shown one
+		if (this.pending && this.pending.key === key && this.pending.path === file.path) return;
+
+		// keep the reader's place across the re-render (a changed file, a changed setting): the old pager's anchor opens the new one; a tab that comes back
+		// from a saved state opens at the place the state held
+		const anchor = this.takePagerAnchor(file.path) ?? this.takeStateAnchor(file.path);
+		this.cancelPendingBook();
+		// Same note, a window that is still the same: the shown book stays on screen while the new one is built behind it (its place is found first), and the
+		// new one replaces it when it is ready: no blank page between them. A different note, or a moved window, replaces it at once.
+		const overlap = Boolean(this.pager) && !stale && this.pagerPath === file.path;
+		if (!overlap) {
+			this.destroyPager();
+			this.hostEl.empty();
+			this.outlineItems = [];
+			if (this.outlinePanelEl) {
+				this.renderOutline(this.outlinePanelEl);
+			}
+		}
+
+		const entry: PendingBook = { pager: null, key, path: file.path, anchor };
+		// the book on screen does not build further while its replacement is built (it would only hold memory twice over)
+		if (overlap) this.pager?.pauseBuild();
+		let readyBeforeReturn = false;
+		// The view's first book (opened, restored with the tab, or the file switched in the view: not one built behind another) has the focus when this is
+		// the active view, whatever holds it now: the editor it was opened from may still have it. A book built again does not take it from the next pane.
+		const takeFocus = !overlap && this.isActiveView();
 		try {
-			this.pager = new PagedReadingMode({
+			entry.pager = new BookPager({
 				container: this.hostEl,
-				contentHtml: snapshotHtml,
-				frontmatterCoverHtml: frontmatterCoverHtml ?? undefined,
+				bodyHtml: snapshotHtml,
+				frontmatterCoverHtml: frontmatterCoverHtml ?? null,
 				writingMode: effectiveCommon.writingMode,
 				settings: effectiveCommon,
 				previewSettings: settings.preview,
 				title,
-				onPageAdded: (page, pageIndex) => {
-					this.appendOutlineItemsFromPage(page, pageIndex);
+				restoreAnchor: anchor,
+				autoTcy,
+				wheel: this.wheel,
+				takeFocus,
+				behind: overlap,
+				onStateChange: () => this.persistAnchorSoon(),
+				onOutline: (items) => {
+					this.outlineItems = items;
+					if (this.outlinePanelEl) {
+						this.renderOutline(this.outlinePanelEl);
+					}
 				},
-				onRepaginationRequired: () => {
-					const label = this.getReturnViewLabel();
-					new Notice(
-						t("notice.layoutChanged.switchedTo", { view: label }),
-						2500
-					);
-					this.exitReadingView();
-				},
-				onRendered: ({ pages }) => {
-					this.updateOutlineItems(pages);
+				onReady: () => {
+					// it can be ready inside its own constructor (the place was in the first chunks), before the pager is in `entry`
+					if (!entry.pager) readyBeforeReturn = true;
+					else this.settleBook(entry);
 				},
 			});
 		} catch (error) {
 			debugError("[Tategaki] Failed to start reading view", error);
-			this.pager = null;
+			entry.pager = null;
+		}
+		if (!entry.pager) {
+			// the new book could not be built: the shown one (if any) stays, and builds again
+			if (overlap) this.pager?.resumeBuild();
+			if (!overlap) {
+				this.pager = null;
+				this.pagerPath = file.path;
+				this.renderKey = null;
+			}
+			return;
+		}
+		if (!overlap) {
+			this.pager = entry.pager;
+			this.pagerPath = file.path;
+			this.renderKey = key;
+			// not the active view yet: the book takes the focus when the view becomes the active one
+			this.focusWhenActive = !takeFocus;
+			return;
+		}
+		this.pending = entry;
+		if (readyBeforeReturn) this.settleBook(entry);
+	}
+
+	/**
+	 * The new book has the place it was opened at. If the reader has moved in the book on screen since (page keys, the wheel, the scrubber, a link,
+	 * the outline), the new book is moved to where the reader is now first, and the old one stays on screen until that page exists in the new one; the
+	 * last place wins. Then it takes over.
+	 */
+	private settleBook(entry: PendingBook): void {
+		if (this.pending !== entry || !entry.pager) return;
+		const old = this.pager;
+		// the window changed while this book was being made (a popout): neither book is for the window the view is in now: build again there
+		if (entry.pager.isWindowStale() || old?.isWindowStale()) {
+			this.cancelPendingBook();
+			this.scheduleRender();
+			return;
+		}
+		const now = old?.getAnchor() ?? null;
+		if (!old || sameAnchorPlace(now, entry.anchor)) {
+			this.completeBook(entry);
+			return;
+		}
+		entry.anchor = now;
+		if (now) entry.pager.retarget(now, () => this.settleBook(entry));
+		else this.completeBook(entry);
+	}
+
+	/** The book built behind the shown one has its place: it takes over, and the old one is destroyed. */
+	private completeBook(entry: PendingBook): void {
+		if (this.pending !== entry || !entry.pager) return;
+		this.pending = null;
+		const old = this.pager;
+		this.pager = entry.pager;
+		this.pagerPath = entry.path;
+		this.renderKey = entry.key;
+		try {
+			old?.destroy();
+		} catch (_) {
+			// noop: 破棄失敗は無視
+		}
+	}
+
+	/** Is this view the one Obsidian has active (not a tab restored behind another, not the pane the writer left)? */
+	private isActiveView(): boolean {
+		return this.app.workspace.getActiveViewOfType(TategakiReadingView) === this;
+	}
+
+	private cancelPendingBook(): void {
+		const pending = this.pending;
+		this.pending = null;
+		if (!pending?.pager) return;
+		try {
+			pending.pager.destroy();
+		} catch (_) {
+			// noop: 破棄失敗は無視
+		}
+		// the book on screen stays: it builds again
+		this.pager?.resumeBuild();
+	}
+
+	/** The place the tab's saved state held, once (for the first book of the tab). */
+	private takeStateAnchor(path: string): BookAnchor | null {
+		const anchor = this.stateAnchorPath === path ? this.stateAnchor : null;
+		this.stateAnchor = null;
+		return anchor;
+	}
+
+	/** The reader's place in the current pager, if it shows the file about to be rendered (a different file opens at its start). */
+	private takePagerAnchor(path: string): BookAnchor | null {
+		if (this.pager && this.pagerPath === path) {
+			this.pendingAnchor = this.pager.getAnchor();
+		} else if (this.pagerPath !== path) {
+			this.pendingAnchor = null;
+		}
+		return this.pendingAnchor;
+	}
+
+	/** Obsidian calls this when the view's size changes, including after it moved to another window. */
+	onResize(): void {
+		if (this.pager?.isWindowStale()) {
+			// a popout: the pager's listeners, observers and timers belong to the old window; build a new one in this window
+			this.scheduleRender();
 		}
 	}
 
 	private destroyPager(): void {
+		this.cancelPendingBook();
 		if (!this.pager) {
 			return;
 		}
@@ -884,6 +952,7 @@ export class TategakiReadingView extends ItemView {
 				// noop: 破棄失敗は無視
 			}
 			this.pager = null;
+			this.renderKey = null;
 			this.outlineItems = [];
 			if (this.outlinePanelEl) {
 				this.renderOutline(this.outlinePanelEl);
@@ -909,7 +978,7 @@ export class TategakiReadingView extends ItemView {
 			}
 		);
 
-		const doc = this.hostEl?.ownerDocument ?? document;
+		const doc = this.containerEl.ownerDocument;
 		const { frontmatter } = this.parseFrontmatter(content);
 
 		// フロントマター要素を生成（設定が有効で内容がある場合）
@@ -1032,7 +1101,7 @@ export class TategakiReadingView extends ItemView {
 		data: FrontmatterData,
 		settings: TategakiV2Settings
 	): HTMLElement | null {
-		const doc = this.hostEl?.ownerDocument ?? document;
+		const doc = this.containerEl.ownerDocument;
 		const container = doc.createElement("div");
 		container.className = "tategaki-frontmatter";
 
@@ -1140,12 +1209,7 @@ export class TategakiReadingView extends ItemView {
 	}
 
 	private getFrontmatterTitle(file: TFile | null): string | null {
-		if (!file) return null;
-		const cache = this.app.metadataCache.getFileCache(file);
-		const raw = cache?.frontmatter?.title;
-		if (raw === null || raw === undefined) return null;
-		const text = String(raw).trim();
-		return text.length > 0 ? text : null;
+		return readFrontmatterTitle(this.app.metadataCache, file);
 	}
 
 	private getEffectiveCommonSettings(): CommonSettings {

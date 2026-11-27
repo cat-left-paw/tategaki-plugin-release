@@ -24,6 +24,7 @@ import type {
 } from "../types/settings";
 import { DEFAULT_V2_SETTINGS } from "../types/settings";
 import { createAozoraRubyRegExp } from "../shared/aozora-ruby";
+import { markCalloutColorForm } from "./shared/callout-colors";
 import { resolveAutoTcyDigitRange } from "../shared/aozora-tcy";
 import type { SoTEditor } from "./sot/sot-editor";
 import { OverlayImeTextarea } from "./sot/overlay-ime-textarea";
@@ -84,6 +85,7 @@ import {
 	deleteDatasetKeys,
 	focusElementPreventScroll,
 	getSoTInitialFile,
+	setSoTInitialFile,
 	requestIdleCallbackCompat,
 	setDatasetEntries,
 	updateSoTLeafHeader,
@@ -95,6 +97,9 @@ import {
 import type { SoTChange } from "./sot/sot-editor";
 import type { CommandUiAdapter } from "./shared/command-adapter";
 import { CommandToolbar } from "./shared/command-toolbar";
+import { ToolbarAutoHide } from "./shared/toolbar-auto-hide";
+import { ToolbarSingleRow } from "./shared/toolbar-single-row";
+import { bindToolbarDisplayKeys } from "./shared/toolbar-display-keys";
 import { CommandContextMenu } from "./shared/command-context-menu";
 import { LinkInputModal, LinkInputResult } from "../shared/ui/link-input-modal";
 import { RubyInputModal, RubyInputResult } from "../shared/ui/ruby-input-modal";
@@ -118,6 +123,9 @@ import { SoTPointerHandler } from "./sot/sot-pointer";
 import { t } from "../shared/i18n";
 import { SoTSelectionOverlay } from "./sot/sot-selection-overlay";
 import { openExternalUrl } from "../shared/open-external-url";
+import { getFrontmatterTitle } from "../shared/note-title";
+import { headingFontScaleToRatio } from "../core/heading-font-scale";
+import { HEADING_FONT_OBSIDIAN_CLASS, usesObsidianHeadingFont } from "../core/theme-apply";
 import { isElementHidden, setElementHidden } from "../shared/element-visibility";
 import { tryRenderNativeSelectionFallback } from "./sot/sot-selection-fallback";
 import { SoTNativeContextMenuHold } from "./sot/sot-native-contextmenu-hold";
@@ -385,6 +393,9 @@ export class SoTWysiwygView extends ItemView {
 
 	private viewRootEl: HTMLElement | null = null;
 	private commandToolbar: CommandToolbar | null = null;
+	/** 1.5.0 A1a (D-A1-6): hides the toolbar row when typing or pressing in the content (the setting `autoHideToolbar`; while it is off the controller adds nothing). */
+	private toolbarAutoHide: ToolbarAutoHide | null = null;
+	private toolbarSingleRow: ToolbarSingleRow | null = null;
 	private commandContextMenu: CommandContextMenu | null = null;
 	private commandAdapter: CommandUiAdapter | null = null;
 	private pageContainerEl: HTMLElement | null = null;
@@ -1464,6 +1475,8 @@ export class SoTWysiwygView extends ItemView {
 		this.applyPageLayout(settings);
 
 		const targetEl = this.contentWrapperEl ?? this.derivedRootEl;
+		// 1.5.0 A5 (D-A5-28): the form of Obsidian's callout colours (colours, or the numbers of an RGB colour), for the callouts' rule in styles.css (both writing modes share it)
+		markCalloutColorForm(targetEl);
 		targetEl.style.setProperty(
 			"--tategaki-writing-mode",
 			effectiveCommon.writingMode,
@@ -1533,10 +1546,16 @@ export class SoTWysiwygView extends ItemView {
 			"--tategaki-heading-font-family",
 			headingFont,
 		);
+		// A0b: "as Obsidian's heading font": each heading level takes its own variable (the rules for this class in styles.css)
+		targetEl.classList.toggle(
+			HEADING_FONT_OBSIDIAN_CLASS,
+			usesObsidianHeadingFont(effectiveCommon),
+		);
 		targetEl.style.setProperty(
 			"--tategaki-heading-text-color",
 			headingColor,
 		);
+		targetEl.setCssProps({ "--tategaki-heading-scale": String(headingFontScaleToRatio(effectiveCommon.headingFontScale)) });
 		targetEl.style.setProperty(
 			"--tategaki-heading-margin-after",
 			`${effectiveCommon.headingMarginAfter ?? 0.45}em`,
@@ -1568,6 +1587,8 @@ export class SoTWysiwygView extends ItemView {
 		this.derivedRootEl.style.paddingTop = `${sotPaddingTop}px`;
 		this.derivedRootEl.style.paddingBottom = `${sotPaddingBottom}px`;
 
+		this.toolbarAutoHide?.setEnabled(settings.autoHideToolbar === true);
+		this.toolbarSingleRow?.setEnabled(settings.toolbarSingleRow === true);
 		this.commandToolbar?.update();
 		this.updateScrollPastEnd();
 		this.scheduleCaretUpdate(true);
@@ -1635,7 +1656,7 @@ export class SoTWysiwygView extends ItemView {
 
 	private applyPageLayout(settings: TategakiV2Settings): void {
 		const effectiveCommon = this.getEffectiveCommonSettings(settings);
-		const rawScale = Number(effectiveCommon.pageScale ?? 1);
+		const rawScale = Number(effectiveCommon.pageScale ?? DEFAULT_V2_SETTINGS.common.pageScale);
 		const fillMode = rawScale > 1;
 		const scaled = fillMode ? 1 : Math.max(0.7, Math.min(1, rawScale));
 
@@ -4997,12 +5018,8 @@ export class SoTWysiwygView extends ItemView {
 	}
 
 	private getFrontmatterTitle(file: TFile | null): string | null {
-		if (!file) return null;
-		const cache = this.app.metadataCache.getFileCache(file);
-		const raw = cache?.frontmatter?.title;
-		if (raw === null || raw === undefined) return null;
-		const text = String(raw).trim();
-		return text.length > 0 ? text : null;
+		// 1.5.0 A0 (D-A0-5): the new writing mode's tab reads the title the same way.
+		return getFrontmatterTitle(this.app.metadataCache, file);
 	}
 
 	private updatePaneHeaderTitle(force = false): void {
@@ -5022,9 +5039,15 @@ export class SoTWysiwygView extends ItemView {
 		return this.currentFile?.path ?? null;
 	}
 
+	/** 1.5.0 A4 (D-A4-12): the view has finished opening (a restored tab that waits for its note or for its replacement has not). */
+	hasOpened(): boolean {
+		return this.isReady;
+	}
+
 	getState(): Record<string, unknown> {
 		return {
-			filePath: this.currentFile?.path ?? undefined,
+			// (1.5.0 A3d F3: while a restored tab waits for its note, the path it was given)
+			filePath: this.currentFile?.path ?? this.pendingState?.filePath ?? undefined,
 			writingMode: this.writingMode,
 		};
 	}
@@ -5055,15 +5078,68 @@ export class SoTWysiwygView extends ItemView {
 		}
 	}
 
+	private mountToolbar(container: HTMLElement): HTMLElement {
+		const toolbarRow = container.createDiv("tategaki-sot-toolbar-row");
+		const toolbarLeft = toolbarRow.createDiv("tategaki-sot-toolbar-left");
+
+		this.commandAdapter = this.createCommandAdapter();
+		this.commandToolbar = new CommandToolbar(
+			toolbarLeft,
+			this.commandAdapter,
+		);
+		if (this.scope) this.register(bindToolbarDisplayKeys(this.scope, toolbarLeft));
+		this.register(() => {
+			this.commandToolbar?.destroy();
+			this.commandToolbar = null;
+			this.commandAdapter = null;
+		});
+
+		const content = container.createDiv("tategaki-sot-content");
+		this.toolbarAutoHide = new ToolbarAutoHide({ frame: container, toolbar: toolbarRow, body: content });
+		this.toolbarAutoHide.setEnabled(this.plugin.settings.autoHideToolbar === true);
+		this.register(() => {
+			this.toolbarAutoHide?.destroy();
+			this.toolbarAutoHide = null;
+		});
+		// 1.5.0 A5 (D-A5-7): the toolbar on one row, with the setting
+		this.toolbarSingleRow = new ToolbarSingleRow({ frame: container, toolbar: toolbarRow });
+		this.toolbarSingleRow.setEnabled(this.plugin.settings.toolbarSingleRow === true);
+		this.register(() => {
+			this.toolbarSingleRow?.destroy();
+			this.toolbarSingleRow = null;
+		});
+		return content;
+	}
+
 	async onOpen(): Promise<void> {
 		const initialFile = getSoTInitialFile(this.leaf);
 		if (!initialFile) {
+			// 1.5.0 A3d F3 (D-A3d-22): no note was handed to this view: a tab Obsidian made again (a restart) calls setState right after onOpen, and the state is only kept (`pendingState`: the view is not ready).
+			// On the next task, once the layout is ready (the note's own tab is restored by then), the saved note, where the vault has it, is opened the way a handed note is (it is made the initial file and
+			// `onOpen` goes on); where it has none the tab closes, as it did.
 			window.setTimeout(() => {
-				try {
-					this.leaf.detach();
-				} catch (_) {
-					// noop: detach失敗は無視
-				}
+				this.app.workspace.onLayoutReady(() => {
+					const path = this.pendingState?.filePath;
+					const saved = path ? this.app.vault.getAbstractFileByPath(path) : null;
+					// 1.5.0 A4 (D-A4-5): a legacy writing mode tab that came back with the layout, where the legacy writing mode may not be used (the setting is off and the writing mode can run), becomes the writing mode's tab for
+					// the same note (the mode manager replaces the leaf: it cannot be done from inside this call). Where the vault has no such note, the tab closes below as it did.
+					if (saved instanceof TFile && !this.isReady && !this.plugin.modeManager.canUseLegacyWritingMode()) {
+						this.plugin.modeManager.replaceLeafWith(this, saved, this.leaf, "pm");
+						return;
+					}
+					if (saved instanceof TFile && !this.isReady) {
+						// (the state the opening goes on with keeps the writing mode and has no path: the note is the initial file now)
+						this.pendingState = { writingMode: this.pendingState?.writingMode };
+						setSoTInitialFile(this.leaf, saved);
+						void this.onOpen();
+						return;
+					}
+					try {
+						this.leaf.detach();
+					} catch (_) {
+						// noop: detach失敗は無視
+					}
+				});
 			}, 0);
 			return;
 		}
@@ -5129,21 +5205,7 @@ export class SoTWysiwygView extends ItemView {
 			this.register(() => observer.disconnect());
 		}
 
-		const toolbarRow = container.createDiv("tategaki-sot-toolbar-row");
-		const toolbarLeft = toolbarRow.createDiv("tategaki-sot-toolbar-left");
-
-		this.commandAdapter = this.createCommandAdapter();
-		this.commandToolbar = new CommandToolbar(
-			toolbarLeft,
-			this.commandAdapter,
-		);
-		this.register(() => {
-			this.commandToolbar?.destroy();
-			this.commandToolbar = null;
-			this.commandAdapter = null;
-		});
-
-		const content = container.createDiv("tategaki-sot-content");
+		const content = this.mountToolbar(container);
 
 		this.pageContainerEl = content.createDiv("tategaki-sot-page-container");
 
@@ -5850,6 +5912,13 @@ export class SoTWysiwygView extends ItemView {
 			this.handleRootScroll();
 		});
 		this.setupWheelScroll();
+		// 1.5.0 A5 (D-A5-28): a theme change can change the form of the callout colours
+		this.registerEvent(
+			this.app.workspace.on("css-change", () => {
+				const markTarget = this.contentWrapperEl ?? this.derivedRootEl;
+				if (markTarget) markCalloutColorForm(markTarget);
+			}),
+		);
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", (leaf) => {
 				if (leaf === this.leaf) {
@@ -6157,6 +6226,10 @@ export class SoTWysiwygView extends ItemView {
 			hasSelection: () => this.hasSelection(),
 			isInlineSelectionAllowed: () => this.isInlineSelectionAllowed(),
 			getWritingMode: () => this.writingMode,
+			toolbarDisplay: {
+				settings: () => this.plugin.settings,
+				update: patch => this.plugin.updateSettings(patch),
+			},
 			toggleWritingMode: wrap(() => this.toggleWritingMode()),
 			toggleBold: write(() => this.toggleInlineStyle("bold")),
 			isBoldActive: () => this.isInlineStyleActive("tategaki-md-strong"),

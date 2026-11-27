@@ -1,7 +1,7 @@
 // Reference: V's line prefix and suffix parts, src/wysiwyg/sot-wysiwyg-view.ts (V:1941-1987 fold toggle
 // and task box, V:14339-14366 collapsed heading ellipsis) @ 42ef031 (2026-10-17). No import from V.
-// Local changes: Widget decorations instead of DOM children of a line; no collapse preview tooltip
-// (hover is M3); the task box does nothing on click (M5); the fold toggle calls a hook.
+// Local changes: Widget decorations instead of DOM children of a line; the collapse preview tooltip (V:14240-14262) is made by hooks (A1e, E1: obsidian/collapse-preview.ts shows it,
+// pm/collapse-preview.ts says what it holds); the task box does nothing on click (M5); the fold toggle calls a hook.
 // Auto TCY: the candidates of each line (source/line-segments.ts) filtered by the setting with the
 // shared rule (src/shared/aozora-tcy.ts isValidAutoTcyBody), as inline decorations (M1 design §4.2).
 // M1-7 (D-M17-3): the `[label]:` of a definition line (`[^1]: note`, `[注]: text`) is dimmed by an inline decoration of the same layer (display only: no mark, no document change).
@@ -26,6 +26,10 @@ export interface PmModeDecorationHooks {
 	label(key: PmModeLabelKey): string;
 	/** The fold toggle at `pos` (inside a heading line) was clicked. */
 	toggleFold(pos: number): void;
+	/** A1e (E1): the pointer is on a folded heading's balloon icon at `pos` (inside the heading line): the preview of the lines it hides goes on show, if there is one. */
+	showCollapsePreview?(element: HTMLElement, pos: number): void;
+	/** A1e (E1): the pointer left `element`, or its icon was taken away: its preview goes (a preview that belongs to another icon stays). */
+	hideCollapsePreview?(element: HTMLElement): void;
 }
 export const DEFAULT_DECORATION_SETTINGS: PmModeDecorationSettings = { autoTcy: { enabled: false, minDigits: 2, maxDigits: 4, digitsOnly: false }, writingMode: "vertical-rl" };
 
@@ -64,6 +68,19 @@ const defaultTailSpacer: PmModeTailSpacerFactory = (ownerDocument, extent) => {
 
 /** M1-7: the class of a definition line's `[label]:` (its colour is the theme's muted text colour; obsidian/styles/stylesheet.ts). */
 export const DEFINITION_LABEL_CLASS = "tategaki-md-definition-label";
+
+/** 1.5.0 A3c (§5): the class the nodes of the block the paragraph plain editing is open on carry (the CSS takes them out of the layout: the field and the room it reserves are in their place). */
+export const PLAIN_EDIT_HIDDEN_CLASS = "tategaki-pm-plain-hidden";
+/** 1.5.0 A3c: the room the field takes in the flow (a widget before the block's first node, made by the field's owner: `PmModeDisplay.setPlainEdit`), and the node decorations that take the block's own nodes out of the layout. */
+export function plainEditDecorations(doc: PMNode, positions: readonly number[], room: HTMLElement): DecorationSet {
+	const out: Decoration[] = [];
+	for (const pos of positions) {
+		const node = doc.nodeAt(pos);
+		if (node) out.push(Decoration.node(pos, pos + node.nodeSize, { class: PLAIN_EDIT_HIDDEN_CLASS }));
+	}
+	if (positions.length) out.push(Decoration.widget(positions[0], () => room, { side: -1, key: "tategaki-pm-plain-edit-room", ignoreSelection: true, stopEvent: () => true }));
+	return out.length ? DecorationSet.create(doc, out) : DecorationSet.empty;
+}
 
 /** M3c: the class a line of the focused block carries (the CSS dims the other lines and tints these). */
 export const FOCUS_LINE_CLASS = "tategaki-pm-focus-line";
@@ -125,12 +142,18 @@ export function decorationsForBlock(block: DocumentBlock, pmFrom: number, settin
 		}
 	}
 	if (dataset.mdKind === "heading" && dataset.headingCollapsed === "1") {
-		out.push(Decoration.widget(pmFrom + node.nodeSize - 1, view => {
+		out.push(Decoration.widget(pmFrom + node.nodeSize - 1, (view, getPos) => {
 			const ellipsis = view.dom.ownerDocument.createElement("span");
 			ellipsis.className = "tategaki-md-heading-ellipsis";
 			hooks.icon(ellipsis, "message-circle-more");
+			// A1e (E1): V's tooltip of the lines the heading hides (V:14249-14258). What it shows is read when the pointer comes (the icon is kept across updates that do not change the heading).
+			ellipsis.addEventListener("mouseenter", () => {
+				const pos = getPos();
+				if (pos !== undefined) hooks.showCollapsePreview?.(ellipsis, pos);
+			});
+			ellipsis.addEventListener("mouseleave", () => hooks.hideCollapsePreview?.(ellipsis));
 			return ellipsis;
-		}, { side: 1, key: "heading-ellipsis", ignoreSelection: true }));
+		}, { side: 1, key: "heading-ellipsis", ignoreSelection: true, destroy: node => hooks.hideCollapsePreview?.(node as HTMLElement) }));
 	}
 	return out;
 }

@@ -48,10 +48,14 @@ export function resolveCaretColor(settings: TategakiV2Settings, common: CommonSe
 	return common.accentColor;
 }
 
-export function readDisplaySettings(settings: TategakiV2Settings, common: CommonSettings = settings.common): PmModeDisplaySettings {
+/**
+ * 1.5.0 A3c (§5): `plainEditActive` is true while the paragraph plain editing's field is open: Typewriter, the current line's band and the focus block's tint and dimming are off then (`resolveSoTTypewriterAvailability`, the old
+ * writing mode's rule), and come back when it closes.
+ */
+export function readDisplaySettings(settings: TategakiV2Settings, common: CommonSettings = settings.common, plainEditActive = false): PmModeDisplaySettings {
 	const w = settings.wysiwyg, d = DEFAULT_V2_SETTINGS.wysiwyg;
 	const plainTextView = w.plainTextView === true;
-	const availability = resolveSoTTypewriterAvailability({ sourceModeEnabled: false, plainTextViewEnabled: plainTextView, plainEditActive: false });
+	const availability = resolveSoTTypewriterAvailability({ sourceModeEnabled: false, plainTextViewEnabled: plainTextView, plainEditActive });
 	const width = finite(w.caretWidthPx, 3);
 	return {
 		caretWidth: width > 0 ? width : 3,

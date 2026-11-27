@@ -1,8 +1,9 @@
 import { EditorView, EditorState, TextSelection, Plugin, DecorationSet, type NodeView, type NodeViewConstructor, type PMNode } from "./prosemirror";
 import { pmModeSchema } from "./schema";
 import { PmModeDocumentState, type DocumentUpdate } from "./document-state";
-import { buildDecorations, DEFAULT_DECORATION_SETTINGS, focusLineDecorations, sameDecorationSettings, tailSpacerDecorations, updateDecorations, updateDisplayDecorations, type PmModeDecorationHooks, type PmModeDecorationSettings, type PmModeLabelKey, type PmModeTailSpacerFactory } from "./decorations";
+import { buildDecorations, DEFAULT_DECORATION_SETTINGS, focusLineDecorations, plainEditDecorations, sameDecorationSettings, tailSpacerDecorations, updateDecorations, updateDisplayDecorations, type PmModeDecorationHooks, type PmModeDecorationSettings, type PmModeLabelKey, type PmModeTailSpacerFactory } from "./decorations";
 import { ChunkLayout } from "./chunk-layout";
+import { collapsedPreviewText } from "./collapse-preview";
 import { createCompositionWidgetPlugin, type CompositionRect, type PmModeCompositionWidgetFactory } from "./composition-widget";
 import { createSlotNodeViews, type PmModePartRegistry, type PmModePartRenderer } from "./slot-parts";
 import type { SourceModelOptions } from "../source/source-model";
@@ -35,6 +36,13 @@ export interface PmModeDisplayEnv {
 	readonly createTailSpacer?: PmModeTailSpacerFactory;
 	/** M4b (D-M4-1): makes the element of the reserved area of a composition (`obsidian/` gives one that carries the stylesheet's class); the pure layer has a plain default. */
 	readonly createCompositionWidget?: PmModeCompositionWidgetFactory;
+	/** A1e (E1): shows the preview of what a folded heading hides next to its balloon icon (`obsidian/collapse-preview.ts` puts it in the icon's window); none in the pure tests. */
+	readonly collapsePreview?: PmModeCollapsePreview;
+}
+/** A1e (E1): the one preview that can be on show. `hide(element)` takes it away only when it belongs to `element`; `hide()` takes away whatever is shown. */
+export interface PmModeCollapsePreview {
+	show(element: HTMLElement, text: string): void;
+	hide(element?: HTMLElement): void;
 }
 /** The chunk elements, for skipping the chunks outside the view (chunked-skip design §9.1). */
 export interface PmModeChunkHooks {
@@ -131,6 +139,9 @@ export class PmModeDisplay {
 	private focusKey = "";
 	private focusState: PmModeDocumentState | null = null;
 	private focusRange: { first: number; last: number; include(node: PMNode): boolean } | null = null;
+	/** 1.5.0 A3c (§5): the paragraph plain editing's decorations (the block's nodes taken out of the layout, the field's room in their place) and the blocks and room they were made for. */
+	private plainDecorations: DecorationSet = DecorationSet.empty;
+	private plainRange: { first: number; last: number; room: HTMLElement } | null = null;
 	/** M3c round 2 (R2-5): the focus decorations were changed but no ProseMirror update has drawn them yet (the selection's update, or `flushFocus`, will). */
 	private focusPending = false;
 	/** M3c: the tail spacer's widget (Typewriter's room after the last line) and its extent in px (0: none). */
@@ -146,6 +157,8 @@ export class PmModeDisplay {
 			icon: env.icon ?? (() => {}),
 			label: env.label ?? (key => key),
 			toggleFold: pos => this.toggleFoldAt(pos),
+			showCollapsePreview: (element, pos) => this.showCollapsePreviewAt(element, pos),
+			hideCollapsePreview: element => this.env.collapsePreview?.hide(element),
 		};
 		this.decorationSettings = env.decorationSettings ?? DEFAULT_DECORATION_SETTINGS;
 		this.layout = env.chunked === false ? null : ChunkLayout.build(this.documentState.blocks.map(block => block.node));
@@ -160,7 +173,7 @@ export class PmModeDisplay {
 		if (presentation) this.presentation = presentation.classes.join(" ") + "|" + presentation.writingMode;
 		this.composition = createCompositionWidgetPlugin(env.createCompositionWidget);
 		this.view = new EditorView({ mount }, {
-			state: EditorState.create({ schema: pmModeSchema, doc: this.layout ? this.layout.doc : this.documentState.doc, plugins: [new Plugin({ props: { decorations: () => this.focusDecorations } }), new Plugin({ props: { decorations: () => this.tailDecorations } }), this.composition.plugin] }),
+			state: EditorState.create({ schema: pmModeSchema, doc: this.layout ? this.layout.doc : this.documentState.doc, plugins: [new Plugin({ props: { decorations: () => this.focusDecorations } }), new Plugin({ props: { decorations: () => this.tailDecorations } }), new Plugin({ props: { decorations: () => this.plainDecorations } }), this.composition.plugin] }),
 			editable: () => false,
 			attributes: presentation
 				? { ...this.rootAttributes, class: presentation.classes.join(" "), "data-writing-mode": presentation.writingMode }
@@ -230,6 +243,26 @@ export class PmModeDisplay {
 		}
 		return focusLineDecorations(doc, positions);
 	}
+	/**
+	 * 1.5.0 A3c (§5): the paragraph plain editing is open on the model blocks `first..last`: their nodes are taken out of the layout (a class) and `room`, an element the caller owns and sizes, stands in their place in the flow, so the text
+	 * after them is pushed by what the field takes. null puts everything back. The document and the selection are never changed. The room is a widget before the first block's node: it is in no chunk's size until it is drawn.
+	 */
+	setPlainEdit(range: { first: number; last: number; room: HTMLElement } | null): void {
+		if (!range) {
+			this.plainRange = null;
+			if (this.plainDecorations === DecorationSet.empty) return;
+			this.plainDecorations = DecorationSet.empty;
+		} else {
+			this.plainRange = range;
+			const positions: number[] = [];
+			for (let index = Math.max(0, range.first); index <= range.last && index < this.documentState.blocks.length; index++) positions.push(this.layout ? this.layout.blockFrom[index] : this.documentState.sourceMap.pmFrom[index]);
+			this.plainDecorations = plainEditDecorations(this.view.state.doc, positions, range.room);
+		}
+		this.focusPending = false;
+		this.view.updateState(this.view.state);
+	}
+	/** The blocks the plain editing's decorations were made for now (for tests and diagnostics). */
+	get plainEditRange(): { first: number; last: number } | null { return this.plainRange ? { first: this.plainRange.first, last: this.plainRange.last } : null; }
 	/** M3c (D-M3-18): `extent` px of room after the last block (Typewriter's tail spacer; 0 removes it). Nothing is redrawn when the extent is the same. */
 	setTailSpacer(extent: number): void {
 		const next = extent > 0 ? extent : 0;
@@ -298,6 +331,8 @@ export class PmModeDisplay {
 			this.timings = { model: modelTime, layout: 0, transaction: 0, decorations: 0, view: 0, parts: 0 };
 			return update;
 		}
+		// A1e (E1): a changed document (a fold changed, or an edit) redraws the icons; the preview on show goes with it (an icon that is kept shows it again when the pointer comes in).
+		this.env.collapsePreview?.hide();
 		const display = this.layout ? this.layout.next(update.state.blocks.map(block => block.node), update.firstBlock, update.firstBlock + update.nodes.length) : null;
 		const tLayout = performance.now();
 		const transaction = display ? this.view.state.tr.replaceWith(display.from, display.to, [...display.nodes]) : this.view.state.tr.replaceWith(update.from, update.to, [...update.nodes]);
@@ -312,6 +347,8 @@ export class PmModeDisplay {
 			this.focusState = update.state;
 			this.focusDecorations = this.buildFocusDecorations(transaction.doc, update.state, this.focusRange);
 		} else if (this.focusDecorations !== DecorationSet.empty) this.focusDecorations = this.focusDecorations.map(transaction.mapping, transaction.doc);
+		// 1.5.0 A3c: the plain editing's decorations are mapped like the focus's; the field's owner makes them again for the blocks it finds after the update (`setPlainEdit`)
+		if (this.plainDecorations !== DecorationSet.empty) this.plainDecorations = this.plainDecorations.map(transaction.mapping, transaction.doc);
 		// (the spacer is always at the end of the new document)
 		if (this.tailExtent > 0) this.tailDecorations = tailSpacerDecorations(transaction.doc, this.tailExtent, this.env.createTailSpacer);
 		const t3 = performance.now();
@@ -322,9 +359,17 @@ export class PmModeDisplay {
 		this.timings = { model: modelTime, layout: tLayout - t1, transaction: t2 - tLayout, decorations: t3 - t2, view: t4 - t3, parts: performance.now() - t4 };
 		return update;
 	}
+	/** A1e (E1): the lines a folded heading hides, read from the model now (not from when the icon was made). */
+	private showCollapsePreviewAt(element: HTMLElement, pos: number): void {
+		const preview = this.env.collapsePreview;
+		if (!preview) return;
+		const index = this.layout ? this.layout.blockIndexAt(pos) : this.documentState.sourceMap.blockIndexAtPm(pos);
+		const text = collapsedPreviewText(this.documentState, this.documentState.blockLine[index]);
+		if (text) preview.show(element, text); else preview.hide();
+	}
 	private toggleFoldAt(pos: number): void {
 		const index = this.layout ? this.layout.blockIndexAt(pos) : this.documentState.sourceMap.blockIndexAtPm(pos);
 		this.env.onToggleFold?.(this.documentState.blockLine[index]);
 	}
-	destroy(): void { this.view.destroy(); }
+	destroy(): void { this.env.collapsePreview?.hide(); this.view.destroy(); }
 }

@@ -3,10 +3,11 @@ import { Fragment } from "../pm/prosemirror";
 import type { BlockMapping } from "../source/source-map";
 import type { SourceModelOptions } from "../source/source-model";
 import type { DisplayExpectation } from "./display-signature";
-import { firstExact } from "./edit-check";
-import { blocked, boundaryOnly, caretContext, deleteShown, editAt, emptyLine, newTransform, rangeBases, refusedRange, shownSpan, variants, type EditUserEvent, type Plan } from "./edit-plan";
+import { applyCandidate, firstExact } from "./edit-check";
+import { blocked, boundaryOnly, caretContext, deleteShown, editAt, editAtSource, emptyLine, newTransform, rangeBases, refusedRange, shownSpan, variants, type EditUserEvent, type Plan } from "./edit-plan";
 import { resolveEditTarget, type EditContext } from "./edit-target";
 import { contentEnd, contentStart, footnoteReferenceAt, graphemeAt, HIDDEN_LINE_KINDS, MARKER_KINDS, prefixEnd, sourceEndAt, sourceStartAt, textPositionAt, type TextPosition } from "./model-position";
+import { afterJoinCaret, fenceRole, planRawEdit, RAW_NOTE, withRawReplace } from "./source-raw";
 import type { EditIntent } from "./notation-inventory";
 import type { SourceChange } from "./source-change";
 
@@ -60,8 +61,17 @@ function deleteBlock(ctx: EditContext, index: number, userEvent: EditUserEvent, 
  * notation, a line's marker, a line break, a horizontal rule, or the selected range. Every plan is
  * checked to display the intended result (§5.4), or blocked.
  */
-/** `keepSeams`: a range removed as the first step of its Enter (`firstExact`). */
-export function planDeletion(ctx: EditContext, key: DeleteKey, keepSeams = false): Plan {
+/**
+ * 1.5.0 A2 (D-A2-1): the deletion as every operation asks for it: the earlier way (`planDeletionChecked`), and where it refuses a range with `structure` (a range over a horizontal rule, a fence, a part, inline
+ * math, folded lines, a heading's hidden closing `##`; the whole note), the plain replacement of the selection's source range by nothing (`source-raw.ts`, one change, one Undo). A caret, and a refusal
+ * that protects what the display does not show (D-A2-4), are the earlier way's.
+ */
+export function planDeletion(ctx: EditContext, key: DeleteKey): Plan {
+	return withRawReplace(ctx, planDeletionChecked(ctx, key), "", key === "Backspace" ? "delete.backward" : "delete.forward", "delete");
+}
+
+/** `keepSeams`: a range removed as the first step of its Enter (`firstExact`). The steps of a commit, an Enter or a paste over a range are this one (the plain replacement is the whole operation's). */
+export function planDeletionChecked(ctx: EditContext, key: DeleteKey, keepSeams = false): Plan {
 	const { state, options } = ctx, backward = key === "Backspace";
 	const userEvent: EditUserEvent = backward ? "delete.backward" : "delete.forward";
 	const target = resolveEditTarget(ctx);
@@ -77,7 +87,11 @@ export function planDeletion(ctx: EditContext, key: DeleteKey, keepSeams = false
 	if (target.kind === "block") return deleteBlock(ctx, target.index, userEvent, caretAfterRemoving(state, target.index));
 	// Only the end of a shown line before a horizontal rule or fence: as Delete there (D28; M2-1 review 6
 	// S-O). From a hidden line itself (`---` to a fence) it is a range (the two lines join).
-	if (target.kind === "range" && boundaryOnly(state, target.from, target.to) && !HIDDEN_LINE_KINDS.has(String(state.doc.resolve(target.from).parent.attrs.kind))) return planDeletion(caretContext(ctx, target.from), "Delete");
+	if (target.kind === "range" && boundaryOnly(state, target.from, target.to) && !HIDDEN_LINE_KINDS.has(String(state.doc.resolve(target.from).parent.attrs.kind))) {
+		// (1.5.0 A2: the gate lets such a range reach here; the write is the Delete's, and it is labelled by the key that was pressed: a Backspace over it is `delete.backward`.)
+		const written = planDeletionChecked(caretContext(ctx, target.from), "Delete");
+		return written.kind === "edit" ? { ...written, userEvent } : written;
+	}
 	if (target.kind === "range") {
 		const refused = refusedRange(state, target.from, target.to);
 		if (refused) return blocked(refused);
@@ -132,7 +146,9 @@ function deleteGrapheme(ctx: EditContext, position: TextPosition, pos: number, b
 	const change = { from: sourceStartAt(block, range.from), to: sourceEndAt(block, range.to), insert: "" };
 	if (change.from >= change.to) return blocked("structure");
 	const tr = newTransform(state).delete(range.from, range.to);
-	return check(state, options, unitBases(state, change, range.from, range.to, "grapheme"), { doc: tr.doc }, range.from, userEvent, change);
+	const plan = check(state, options, unitBases(state, change, range.from, range.to, "grapheme"), { doc: tr.doc }, range.from, userEvent, change);
+	// D-A2-7: a character of a code line is removed as it is (a code line has no hidden mark: its source is what it shows)
+	return plan.kind === "blocked" && plan.reason === "structure" && String(position.line.attrs.kind) === "code" ? planRawEdit(ctx, change.from, change.to, "", userEvent, "code-grapheme") : plan;
 }
 
 function deleteInline(ctx: EditContext, position: TextPosition, at: number, userEvent: EditUserEvent): Plan {
@@ -149,11 +165,61 @@ function lineKind(state: PmModeDocumentState, index: number): string | null {
 	return node.type.name === "line" ? String(node.attrs.kind) : null;
 }
 
+export { fenceRole };
+
+/**
+ * D-A2-5: the line break between a line and the block before or after it taken away, so that the two lines are one (a plain edit, as the current writing mode's Backspace and Delete: nothing is compared with the
+ * display). `removed` is the line break `[from, to)`, `caret` the source offset the caret goes to (where the lines meet). The joins that put a shown character where the display cannot show it stay refused
+ * (`atom-neighbor`), and are decided by the caller (`refusedJoin`).
+ */
+function joinAcross(ctx: EditContext, removed: { from: number; to: number }, caret: number, userEvent: EditUserEvent): Plan {
+	if (removed.from >= removed.to) return blocked("atom-neighbor");
+	const { state, options } = ctx, source = state.source.slice(0, removed.from) + state.source.slice(removed.to);
+	const checked = applyCandidate(state, options, { changes: [{ ...removed, insert: "" }], note: `${RAW_NOTE}-join` }, source);
+	return editAtSource(checked, afterJoinCaret(checked.after, caret), userEvent);
+}
+
+/**
+ * D-A2-5: the joins that stay refused (the shown character would go into source that is not shown, or the part around it would be broken): (a) the line after the frontmatter (its closing `---` would go); (b) the
+ * first line of a code block (its text would be the fence's info string) and the Delete of an opening fence line (the next line's text would be); (c) a folded section on either side (the text would go into it);
+ * (d) a line that shows text joined to a table or a math block, either way (Backspace on the line after it, Delete at the end of the line before it): the text would go into the part's own source (a table's extra
+ * cell, a math block's source or its closing `$$`), where it is not shown, or would break the block. A fixed rule, not the number of characters that would show after the join: what a part shows of its own
+ * source is not in the display model (the text of a table cell, of a math block), so the count cannot be read from it. A line with no text joins either way; a callout and a definition list show what is put on them.
+ */
+function refusedJoin(state: PmModeDocumentState, from: number, _toward: "before" | "after", textLine: boolean): boolean {
+	const map = state.sourceMap, block = map.blockAtPm(map.pmFrom[from]);
+	if (block.type === "frontmatter" || block.type === "collapsedGap") return true;
+	if (block.type === "widget") return textLine && (block.kind === "table" || block.kind === "math");
+	return false;
+}
+
+/** The caret is on a line shown without text (a fence): Backspace joins it to the line before, Delete to the line after (D-A2-5). */
+function deleteOnFence(ctx: EditContext, position: TextPosition, backward: boolean, userEvent: EditUserEvent): Plan {
+	const { state } = ctx, map = state.sourceMap, { block, blockIndex } = position;
+	if (backward) {
+		if (blockIndex === 0) return { kind: "noop", reason: "document-start" };
+		const previousKind = lineKind(state, blockIndex - 1);
+		if (previousKind === "hr") return deleteBlock(ctx, blockIndex - 1, userEvent, position.pos - state.doc.child(blockIndex - 1).nodeSize);
+		if (refusedJoin(state, blockIndex - 1, "before", false)) return blocked("atom-neighbor");
+		const previous = map.blockAtPm(map.pmFrom[blockIndex - 1]);
+		return joinAcross(ctx, { from: previous.to, to: block.from }, previous.to, userEvent);
+	}
+	if (blockIndex === state.doc.childCount - 1) return { kind: "noop", reason: "document-end" };
+	// (b): the text of the next line would be the opening fence's info string
+	if (fenceRole(state, block.startLine) === "open") return blocked("atom-neighbor");
+	const nextKind = lineKind(state, blockIndex + 1);
+	if (nextKind === "hr") return deleteBlock(ctx, blockIndex + 1, userEvent, position.pos);
+	if (refusedJoin(state, blockIndex + 1, "after", false)) return blocked("atom-neighbor");
+	const next = map.blockAtPm(map.pmFrom[blockIndex + 1]);
+	return joinAcross(ctx, { from: block.to, to: next.from }, block.to, userEvent);
+}
+
 function deleteAtLineStart(ctx: EditContext, position: TextPosition, userEvent: EditUserEvent): Plan {
 	const { state, options } = ctx, map = state.sourceMap, { block, blockIndex } = position;
 	const kind = String(position.line.attrs.kind);
 	if (kind === "hr") return deleteBlock(ctx, blockIndex, userEvent, caretAfterRemoving(state, blockIndex));
-	if (HIDDEN_LINE_KINDS.has(kind)) return blocked("atom-neighbor");
+	// D-A2-5: on a fence line, the line break before it goes
+	if (HIDDEN_LINE_KINDS.has(kind)) return deleteOnFence(ctx, position, true, userEvent);
 	if (MARKER_KINDS.has(kind)) {
 		// D12: the marker goes; the line becomes a plain line with the same text.
 		const end = prefixEnd(block);
@@ -165,25 +231,42 @@ function deleteAtLineStart(ctx: EditContext, position: TextPosition, userEvent: 
 	if (blockIndex === 0) return { kind: "noop", reason: "document-start" };
 	const previousKind = lineKind(state, blockIndex - 1);
 	if (previousKind === "hr") return deleteBlock(ctx, blockIndex - 1, userEvent, position.pos - state.doc.child(blockIndex - 1).nodeSize);
-	if (previousKind === null || HIDDEN_LINE_KINDS.has(previousKind)) return blocked("atom-neighbor");
+	if (previousKind === null || HIDDEN_LINE_KINDS.has(previousKind)) {
+		// D-A2-5: next to a part or a fence the line break goes (the lines become one), except where a shown character would go into source that is not shown. (b) the first line of a code block (the line
+		// before it is the opening fence); (a), (c), (d) by `refusedJoin`.
+		if (previousKind === "code-fence" && fenceRole(state, map.blockAtPm(map.pmFrom[blockIndex - 1]).startLine) === "open" && kind === "code") return blocked("atom-neighbor");
+		if (refusedJoin(state, blockIndex - 1, "before", contentEnd(block) > contentStart(block))) return blocked("atom-neighbor");
+		const previous = map.blockAtPm(map.pmFrom[blockIndex - 1]);
+		return joinAcross(ctx, { from: previous.to, to: block.from }, previous.to, userEvent);
+	}
 	// Join with the previous line (D12: a line without a marker).
 	const previous = map.blockAtPm(map.pmFrom[blockIndex - 1]);
 	const tr = newTransform(state).join(block.pmFrom);
-	return check(state, options, [{ changes: [{ from: previous.to, to: block.from, insert: "" }], note: "join" }], { doc: tr.doc }, contentEnd(previous), userEvent, { from: previous.to, to: block.from });
+	const joined = check(state, options, [{ changes: [{ from: previous.to, to: block.from, insert: "" }], note: "join" }], { doc: tr.doc }, contentEnd(previous), userEvent, { from: previous.to, to: block.from });
+	// D-A2-7: two lines of code join as they are
+	return joined.kind === "blocked" && joined.reason === "structure" && kind === "code" && previousKind === "code" ? joinAcross(ctx, { from: previous.to, to: block.from }, previous.to, userEvent) : joined;
 }
 
 function deleteAtLineEnd(ctx: EditContext, position: TextPosition, userEvent: EditUserEvent): Plan {
 	const { state, options } = ctx, map = state.sourceMap, { block, blockIndex } = position;
 	const kind = String(position.line.attrs.kind);
 	if (kind === "hr") return deleteBlock(ctx, blockIndex, userEvent, caretAfterRemoving(state, blockIndex));
-	if (HIDDEN_LINE_KINDS.has(kind)) return blocked("atom-neighbor");
+	// D-A2-5: on a fence line, the line break after it goes (on an opening fence's line it does not: (b))
+	if (HIDDEN_LINE_KINDS.has(kind)) return deleteOnFence(ctx, position, false, userEvent);
 	if (blockIndex === state.doc.childCount - 1) return { kind: "noop", reason: "document-end" };
 	const nextKind = lineKind(state, blockIndex + 1);
 	if (nextKind === "hr") return deleteBlock(ctx, blockIndex + 1, userEvent, position.pos);
-	if (nextKind === null || HIDDEN_LINE_KINDS.has(nextKind)) return blocked("atom-neighbor");
+	if (nextKind === null || HIDDEN_LINE_KINDS.has(nextKind)) {
+		// D-A2-5: next to a part or a fence the line break goes; (c) a folded section stays refused (`refusedJoin`)
+		if (refusedJoin(state, blockIndex + 1, "after", contentEnd(block) > contentStart(block))) return blocked("atom-neighbor");
+		const next = map.blockAtPm(map.pmFrom[blockIndex + 1]);
+		return joinAcross(ctx, { from: block.to, to: next.from }, block.to, userEvent);
+	}
 	// Join with the next line; its marker goes (§5.2), its text follows.
 	const next = map.blockAtPm(map.pmFrom[blockIndex + 1]);
 	const to = MARKER_KINDS.has(nextKind) ? prefixEnd(next) : next.from;
 	const tr = newTransform(state).join(next.pmFrom);
-	return check(state, options, [{ changes: [{ from: block.to, to, insert: "" }], note: "join" }], { doc: tr.doc }, position.pos, userEvent, { from: block.to, to });
+	const joined = check(state, options, [{ changes: [{ from: block.to, to, insert: "" }], note: "join" }], { doc: tr.doc }, position.pos, userEvent, { from: block.to, to });
+	// D-A2-7: two lines of code join as they are
+	return joined.kind === "blocked" && joined.reason === "structure" && kind === "code" && nextKind === "code" ? joinAcross(ctx, { from: block.to, to: next.from }, block.to, userEvent) : joined;
 }

@@ -1,5 +1,6 @@
 import { computeLineRanges, type LineRange } from "../../sot/line-ranges";
-import { recomputeLineBlockKinds, type SoTLineModelState } from "../../sot/sot-line-model";
+import type { SoTLineModelState } from "../../sot/sot-line-model";
+import { recomputeLineModel } from "./line-model";
 import { normalizeLinkLabel } from "./inline-links";
 import { computeLineDecoration } from "./line-decoration";
 import { buildLinePresentation, type LinePresentation } from "./line-segments";
@@ -74,7 +75,7 @@ export function groupBlockAt(input: GroupingInput, i: number, decorationAt: (lin
 export function buildSourceModel(source: string, options: SourceModelOptions): SourceModel {
 	const lines = source.split("\n");
 	const lineRanges = computeLineRanges(source);
-	const lineModel = recomputeLineBlockKinds({ lines, collapsedHeadingLines: new Set(options.collapsedHeadingLines), normalizeLinkLabel });
+	const lineModel = recomputeLineModel({ lines, collapsedHeadingLines: options.collapsedHeadingLines, normalizeLinkLabel });
 	const input: GroupingInput = { source, lines, lineRanges, lineModel, settings: options.settings };
 	const decorations = lines.map((_, lineIndex) => decorateLine(input, lineIndex));
 	const presentations = lines.map((lineText, lineIndex) => buildLinePresentation({ lineText, lineIndex, lineFrom: lineRanges[lineIndex].from }, lineModel, options.settings));

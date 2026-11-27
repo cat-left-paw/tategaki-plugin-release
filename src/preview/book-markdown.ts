@@ -8,6 +8,7 @@ import {
 	parseHtmlToInertContainer,
 } from "../shared/html-fragment";
 import { convertAozoraTcySyntaxToHtml } from "../shared/aozora-tcy";
+import { emphasisRescuePlugin } from "./book-emphasis";
 
 /**
  * 書籍モードの Markdown -> HTML（reading-view.ts の buildSnapshotHtmlParts が使う）。
@@ -20,8 +21,7 @@ const BLANK_LINE_MARKER = "\u2060";
 type MarkdownItConstructor = typeof import("markdown-it");
 const MarkdownItCtor = (
 	(MarkdownItModule as unknown as { default?: MarkdownItConstructor })
-		.default ??
-	(MarkdownItModule as unknown as MarkdownItConstructor)
+		.default ?? MarkdownItModule
 );
 const markdownRenderer = new MarkdownItCtor({
 	html: true,
@@ -29,6 +29,8 @@ const markdownRenderer = new MarkdownItCtor({
 	linkify: false,
 	typographer: false,
 });
+// B3 (D-B3-5): emphasis that CommonMark does not close after a Japanese punctuation mark is emphasis here, as in the new writing mode and Nyoze (book-emphasis.ts)
+emphasisRescuePlugin(markdownRenderer);
 
 type ReplaceCallbackArg =
 	| string

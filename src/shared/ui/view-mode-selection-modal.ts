@@ -18,6 +18,7 @@ export class ViewModeSelectionModal extends Modal {
 	private result: ViewModeSelectionResult;
 	private cancelled = false;
 	private showPm = false;
+	private showLegacy = true;
 
 	constructor(
 		app: App,
@@ -27,6 +28,8 @@ export class ViewModeSelectionModal extends Modal {
 			openOnRightSide?: boolean;
 			placement?: ViewOpenPlacementType;
 			showPm?: boolean;
+			// 1.5.0 A4 (D-A4-4): the legacy writing mode's card is shown only where it may be used (the setting is on, or the writing mode cannot run)
+			showLegacy?: boolean;
 		} = {},
 	) {
 		super(app);
@@ -45,15 +48,15 @@ export class ViewModeSelectionModal extends Modal {
 			placement: initialPlacement,
 		};
 		this.showPm = options.showPm ?? false;
-		const mode =
+		this.showLegacy = options.showLegacy ?? true;
+		const wanted =
 			options.defaultMode === "preview" ? "edit" : options.defaultMode;
-		if (mode === "pm" && !this.showPm) {
-			this.result.mode = "edit";
-			return;
-		}
-		if (mode === "edit" || mode === "reading" || mode === "pm") {
-			this.result.mode = mode;
-		}
+		// (a mode whose card is not shown is not the selected one: the writing mode, then the legacy writing mode, stand in for it)
+		const shown = (mode: ViewModeSelectionType | undefined): mode is ViewModeSelectionType =>
+			mode === "reading" || (mode === "pm" && this.showPm) || (mode === "edit" && this.showLegacy);
+		if (shown(wanted)) this.result.mode = wanted;
+		else if (this.showPm) this.result.mode = "pm";
+		else if (this.showLegacy) this.result.mode = "edit";
 	}
 
 	openAndWait(): Promise<ViewModeSelectionResult> {
@@ -75,20 +78,29 @@ export class ViewModeSelectionModal extends Modal {
 			"tategaki-view-mode-options",
 		);
 
-		this.createModeButton(
-			optionsEl,
-			"edit",
-			t("modal.viewMode.edit.title"),
-			t("modal.viewMode.edit.desc"),
-		);
+		// 1.5.0 A4 (D-A4-4): the writing mode, the page viewer, then the legacy writing mode (only where it may be used)
+		if (this.showPm) {
+			this.createModeButton(
+				optionsEl,
+				"pm",
+				t("modal.viewMode.pm.title"),
+				t("modal.viewMode.pm.desc"),
+			);
+		}
 		this.createModeButton(
 			optionsEl,
 			"reading",
 			t("modal.viewMode.reading.title"),
 			t("modal.viewMode.reading.desc"),
 		);
-
-		if (this.showPm) this.createModeButton(optionsEl, "pm", t("pm.settings.name"), t("pm.settings.desc"));
+		if (this.showLegacy) {
+			this.createModeButton(
+				optionsEl,
+				"edit",
+				t("modal.viewMode.edit.title"),
+				t("modal.viewMode.edit.desc"),
+			);
+		}
 
 		const actions = this.contentEl.createDiv("tategaki-view-mode-actions");
 

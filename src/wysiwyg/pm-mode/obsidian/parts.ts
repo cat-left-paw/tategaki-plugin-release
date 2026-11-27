@@ -27,7 +27,12 @@ function el<K extends keyof HTMLElementTagNameMap>(part: HTMLElement, tag: K, cl
 export class ObsidianPmModeParts implements PmModePartRenderer {
 	private mathPending = false;
 	private readonly frontmatters = new Set<{ refresh(): void }>();
-	constructor(private readonly env: PmModeObsidianEnv, private readonly getSettings: () => { settings: TategakiV2Settings; writingMode: string }) {}
+	/**
+	 * `rendered` (1.5.0 A5, D-A5-29): called after a callout, table, math or definition list part has finished being drawn by Obsidian (or has failed): its size changes then (the loading box is replaced by the
+	 * content, in a vertical document a callout's width goes from one column to its columns), and the lines after it move, so what is drawn in content coordinates (the pseudo caret, the range, the field) is read again.
+	 * 1.5.0 gate (D-G150-1): also after an embed has been drawn, and after an image (a part, or one inside an embed) has loaded or failed.
+	 */
+	constructor(private readonly env: PmModeObsidianEnv, private readonly getSettings: () => { settings: TategakiV2Settings; writingMode: string }, private readonly rendered?: () => void) {}
 
 	render(request: PmModePartRequest, part: HTMLElement, frame: HTMLElement): PmModePartHandle | null {
 		const attrs = request.node.attrs;
@@ -35,7 +40,7 @@ export class ObsidianPmModeParts implements PmModePartRenderer {
 		if (request.type === "frontmatter") return this.renderFrontmatterPart(String(attrs.markdown), part);
 		const kind = String(attrs.kind);
 		if (kind === "math" || kind === "callout" || kind === "table" || kind === "deflist") return this.renderMarkdownWidget(kind, String(attrs.markdown), part);
-		if (kind === "image") { this.renderImage(attrs.imageSrc as string | null, attrs.imageAlt as string | null, attrs.imageWidth as string | null, part); return null; }
+		if (kind === "image") return this.renderImage(attrs.imageSrc as string | null, attrs.imageAlt as string | null, attrs.imageWidth as string | null, part);
 		if (kind === "embed") return this.renderEmbed(String(attrs.embedTarget ?? ""), part);
 		return null;
 	}
@@ -66,16 +71,24 @@ export class ObsidianPmModeParts implements PmModePartRenderer {
 		let alive = true;
 		void MarkdownRenderer.render(this.env.app, markdown, content, this.env.getSourcePath(), child)
 			.then(() => { if (alive) loading.remove(); })
-			.catch(() => { if (alive) loading.textContent = t(`widget.${kind}.renderFailed`); });
+			.catch(() => { if (alive) loading.textContent = t(`widget.${kind}.renderFailed`); })
+			.finally(() => { if (alive) this.rendered?.(); });
 		return { destroy: () => { alive = false; this.release(child); } };
 	}
 
-	/** sot-widget-renderer.ts:369-410 */
-	private renderImage(srcAttr: string | null, altAttr: string | null, widthAttr: string | null, part: HTMLElement): void {
+	/**
+	 * sot-widget-renderer.ts:369-410. 1.5.0 gate (D-G150-1): the image's size is known only when it has loaded (or failed), and the lines after it move then, as after a
+	 * callout is drawn (D-A5-29): the same `rendered` notice reads the caret, the range and the field again. (`lazy`: an image far from the view loads, and notifies, later.)
+	 */
+	private renderImage(srcAttr: string | null, altAttr: string | null, widthAttr: string | null, part: HTMLElement): PmModePartHandle {
 		const src = (srcAttr ?? "").trim(), alt = (altAttr ?? "").trim(), width = (widthAttr ?? "").trim();
 		const wrapper = el(part, "span", "tategaki-md-image-widget-inner");
 		part.appendChild(wrapper);
 		const img = el(part, "img", "tategaki-md-image-widget-img");
+		let alive = true;
+		const done = (): void => { if (alive) this.rendered?.(); };
+		img.addEventListener("load", done, { once: true });
+		img.addEventListener("error", done, { once: true });
 		img.loading = "lazy";
 		img.alt = alt;
 		img.src = this.resolveImageSrc(src) ?? src;
@@ -89,6 +102,7 @@ export class ObsidianPmModeParts implements PmModePartRenderer {
 			cap.textContent = alt;
 			wrapper.appendChild(cap);
 		}
+		return { destroy: () => { alive = false; img.removeEventListener("load", done); img.removeEventListener("error", done); } };
 	}
 
 	/** sot-widget-renderer.ts:412-509 */
@@ -118,10 +132,16 @@ export class ObsidianPmModeParts implements PmModePartRenderer {
 		}
 		const child = this.addChild(content);
 		let alive = true;
+		// 1.5.0 gate (D-G150-1): when Obsidian has drawn the embed (or failed), and when an image inside it loads (or fails: `load` and `error` do not bubble, so they are
+		// caught on the way down), the embed's size changes and the lines after it move: the `rendered` notice, as for a callout (D-A5-29).
+		const done = (): void => { if (alive) this.rendered?.(); };
+		content.addEventListener("load", done, true);
+		content.addEventListener("error", done, true);
 		void MarkdownRenderer.render(this.env.app, `![[${target}]]`, content, sourcePath, child)
 			.then(() => { if (alive) loading.remove(); })
-			.catch(() => { if (alive) loading.textContent = t("widget.embed.renderFailed"); });
-		return { destroy: () => { alive = false; this.release(child); } };
+			.catch(() => { if (alive) loading.textContent = t("widget.embed.renderFailed"); })
+			.finally(done);
+		return { destroy: () => { alive = false; content.removeEventListener("load", done, true); content.removeEventListener("error", done, true); this.release(child); } };
 	}
 
 	/** V:14019-14035: renderMath into the part; the fallback keeps the notation, as in V. */
