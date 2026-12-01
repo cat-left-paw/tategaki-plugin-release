@@ -21,7 +21,7 @@ import { ColumnLayoutController } from "./column-layout";
 import { scrubberLabelText } from "./scrubber";
 import { createBookWheelController, isBookWheelModifierIgnored, type BookWheelController } from "./wheel-navigation";
 import { computeFrameInsets, gapForFontSize, progressRatioForPageIndex } from "./column-metrics";
-import { CHUNK_BLOCKS, FlowBuilder, GROW_STEP_BLOCKS } from "./flow-builder";
+import { CHUNK_TEXT, FlowBuilder, GROW_STEP_BLOCKS } from "./flow-builder";
 import {
 	isPageKeyBlocked,
 	resolveBookKeyAction,
@@ -58,6 +58,8 @@ const PAGE_PADDING_SIDE = 8;
 const STATE_EMIT_INTERVAL_MS = 120;
 /** A far jump that takes longer than this shows the busy mark (a quick one never does). */
 const BUSY_DELAY_MS = 120;
+/** After a page the reader asked for, the background build rests this long before its next step (see `requestPage`). */
+const BUILD_REST_MS = 500;
 
 export interface BookOutlineItem {
 	level: number;
@@ -181,6 +183,10 @@ export class BookPager {
 	private readonly wheel: BookWheelController;
 	/** the background build stands still (it only runs for a far jump that waits for blocks): the book on screen while its replacement is built */
 	private buildPaused = false;
+	/** the background build rests until this time (`win.performance.now()`): the reader has just turned a page. Not `buildPaused`: the two end apart */
+	private buildRestUntil = 0;
+	/** the build's timer is a rest: a request that waits for blocks ends it early */
+	private buildResting = false;
 	/** A far jump (End, an outline entry, a restore) waits here for the blocks it needs, which the background build appends one chunk at a time. The last request wins. */
 	private waiter: { satisfied: () => boolean; then: () => void; needsMetrics: boolean } | null = null;
 	/** the page the reader asked for while pages are still being built (a key repeat adds to it, not to the page shown) */
@@ -319,6 +325,7 @@ export class BookPager {
 		frame.className = "tategaki-book-frame";
 		frame.setAttribute("data-kind", kind);
 		frame.setAttribute("data-active", "false");
+		frame.setAttribute("aria-hidden", "true");
 		this.stage.appendChild(frame);
 		return frame;
 	}
@@ -360,6 +367,12 @@ export class BookPager {
 		const flow = this.doc.createElement("div");
 		flow.className = "tategaki-page tategaki-book-flow";
 		flow.setAttribute("data-writing-mode", this.writingMode);
+		// The flow must not be an ignored node of the accessibility tree: the places of the text inside would then be relative to the frame and include
+		// the page turn's translate, so each background step, which lays out the whole flow again, would move all of them. On Windows with accessibility
+		// on (a screen reader, DeepL's floating icon) every move is an EVENT_OBJECT_LOCATIONCHANGE, and Obsidian stopped answering while a book was
+		// being built (1.5.1: 28,803 events in one run; 3 to 6 with the flow in the tree). A role is enough for that. No name: Obsidian shows a tooltip
+		// for every element with `aria-label` (the text of the page would get one), and a group without a name is allowed.
+		flow.setAttribute("role", "group");
 		frame.appendChild(flow);
 		const builder = new FlowBuilder(flow, html, { autoTcy: this.writingMode === "vertical-rl" ? this.o.autoTcy ?? null : null });
 		const ordinal = this.items.filter((item) => item.kind === "flow").length;
@@ -385,6 +398,7 @@ export class BookPager {
 			}),
 		};
 		this.items.push(item);
+		item.layout.prepare();
 	}
 
 	private buildItems(): void {
@@ -462,7 +476,7 @@ export class BookPager {
 		const item = this.currentBuildItem();
 		if (!item) return false;
 		if (item.state === "unbuilt") item.state = "building";
-		item.builder.appendChunk(CHUNK_BLOCKS);
+		item.builder.appendByText(CHUNK_TEXT);
 		this.stats.chunks += 1;
 		if (item.builder.done) item.state = "built";
 		if (measure || item.state === "built") {
@@ -484,12 +498,27 @@ export class BookPager {
 
 	/** `afterFirstFrame`: let two frames be painted before the background build takes the thread (the first chunk costs about one frame). */
 	private scheduleBuild(afterFirstFrame = false): void {
-		if (this.destroyed || this.buildTimer !== null || this.buildDone) return;
+		if (this.destroyed || this.buildDone) return;
+		// a request that waits for blocks does not wait out the rest after a page turn
+		if (this.buildResting && this.waiter !== null && this.buildTimer !== null) {
+			this.win.clearTimeout(this.buildTimer);
+			this.buildTimer = null;
+			this.buildResting = false;
+		}
+		if (this.buildTimer !== null) return;
 		const run = (): void => {
 			this.buildTimer = null;
+			this.buildResting = false;
 			if (this.destroyed) return;
 			// paused: nothing is built unless a far jump waits for it (it restarts this loop; the next run ends it again)
 			if (this.buildPaused && this.waiter === null) return;
+			// the reader has just turned a page: the next step waits until the rest is over (not while a request waits for blocks)
+			const rest = this.waiter === null ? this.buildRestUntil - this.now() : 0;
+			if (rest > 0) {
+				this.buildResting = true;
+				this.buildTimer = this.win.setTimeout(run, rest);
+				return;
+			}
 			this.buildStep(this.waiter === null || this.waiter.needsMetrics);
 			this.checkWaiter();
 			if (this.destroyed) return;
@@ -647,7 +676,7 @@ export class BookPager {
 	private showPage(globalIndex: number, source: "user" | "restore" | "layout"): void {
 		const location = resolveBookPageLocation(this.sequence, globalIndex);
 		const shownItem = location ? this.items[location.itemIndex] : null;
-		// `visibility` is inherited: switching a frame restyles every node in its flow (about 100 ms for a book of 450 pages), so only the frames whose state changes are touched
+		// only the frames whose state changes are touched (a frame is hidden by clip-path and aria-hidden, which its content does not inherit)
 		for (const item of this.items) this.setFrameActive(item, item === shownItem);
 		if (!location) {
 			this.pageIndex = 0;
@@ -668,12 +697,23 @@ export class BookPager {
 
 	private setFrameActive(item: Item, active: boolean): void {
 		const value = active ? "true" : "false";
-		if (item.frame.getAttribute("data-active") !== value) item.frame.setAttribute("data-active", value);
+		if (item.frame.getAttribute("data-active") === value) return;
+		// the focus leaves a frame before it is hidden (a link in it would drop the focus to the body, where the page keys do not reach the book)
+		if (!active && item.frame.contains(this.doc.activeElement)) this.focus();
+		item.frame.setAttribute("data-active", value);
+		if (active) item.frame.removeAttribute("aria-hidden");
+		else item.frame.setAttribute("aria-hidden", "true");
 	}
 
 	/** The page the reader asked for: with an effect (for the reader's own page changes), or at once. */
 	private requestPage(target: number, source: "user" | "program", options?: { instant?: boolean }): void {
 		if (this.destroyed || this.restoring) return;
+		if (source === "user") {
+			// While the reader turns (keys, wheel, scrubber, outline, link, tap), the background build rests: a step holds the thread for 0.1 s or
+			// more, and a key that comes during it waits (1.5.1). A page that is not built yet is still built for at once (`whenBuilt`).
+			this.buildRestUntil = this.now() + BUILD_REST_MS;
+			this.dropStrayCaret();
+		}
 		const wanted = Number.isFinite(target) ? Math.max(0, Math.floor(target)) : Number.POSITIVE_INFINITY;
 		if (!this.buildDone && (wanted === Number.POSITIVE_INFINITY || this.sequence.pageCount - 1 < wanted)) {
 			// the pages are not built yet: they are appended one chunk per macrotask and the page is shown when they are in (the last request wins)
@@ -935,7 +975,10 @@ export class BookPager {
 		this.lastRootSize = { width, height };
 		const t0 = this.win.performance.now();
 		for (const item of this.items) {
-			if (item.kind === "flow" && item.state !== "unbuilt") item.layout.measure();
+			if (item.kind !== "flow") continue;
+			// a flow that has not started yet gets the new size now, while it is empty
+			if (item.state === "unbuilt") item.layout.prepare();
+			else item.layout.measure();
 		}
 		const t1 = this.win.performance.now();
 		this.restoreAnchorPage();
@@ -1100,11 +1143,7 @@ export class BookPager {
 	private handlePointerDown(event: PointerEvent): void {
 		// a pointer that starts on the scrubber is the scrubber's (it must not become a tap or a swipe of the text)
 		if (this.scrubber?.contains(event.target)) return;
-		try {
-			this.container.focus();
-		} catch (_) {
-			// noop: focus failures are ignored
-		}
+		this.focus();
 		if (event.pointerType && event.pointerType !== "touch" && event.pointerType !== "pen") return;
 		this.pointerStart = { x: event.clientX, y: event.clientY, time: Date.now() };
 	}
@@ -1197,9 +1236,13 @@ export class BookPager {
 		};
 	}
 
+	private now(): number {
+		return this.win.performance?.now?.() ?? Date.now();
+	}
+
 	private emitState(force: boolean): void {
 		if (this.restoring) return;
-		const now = this.win.performance?.now?.() ?? Date.now();
+		const now = this.now();
 		if (!force && now - this.lastEmit < STATE_EMIT_INTERVAL_MS && !this.buildDone) return;
 		this.lastEmit = now;
 		this.updateFurniture();
@@ -1256,6 +1299,26 @@ export class BookPager {
 		} catch (_) {
 			// noop
 		}
+		this.dropStrayCaret();
+	}
+
+	/**
+	 * Opening the page viewer in the tab the note was edited in takes the editor out of the DOM, and its caret stays on the pane (`.workspace-leaf`).
+	 * Chromium then looks for the next place the caret could go after every layout change: the book is `user-select: none`, so it walks all of it and a
+	 * page turn takes more than a second (1.5.1, R8). Only that leftover is removed: a caret (never a range: the reader's selection elsewhere stays),
+	 * on an element around the book or in its own pane, and not in anything that can be typed into.
+	 */
+	private dropStrayCaret(): void {
+		const selection = this.doc.getSelection?.();
+		if (!selection || selection.type !== "Caret") return;
+		const node = selection.anchorNode;
+		const element = node ? (node.nodeType === 1 ? (node as Element) : node.parentElement) : null;
+		if (!element) return;
+		const leaf = this.root.closest(".workspace-leaf");
+		if (!element.contains(this.root) && !leaf?.contains(element)) return;
+		// a text field's caret shows here as one beside the field: the field that has the focus keeps it
+		if (isEditable(element) || isEditable(this.doc.activeElement)) return;
+		selection.removeAllRanges();
 	}
 
 	/**
@@ -1303,6 +1366,13 @@ export class BookPager {
 		}
 		this.root.remove();
 	}
+}
+
+/** Can this element be typed into (or is it inside something that can)? */
+function isEditable(element: Element | null): boolean {
+	if (!element) return false;
+	if (element.closest("input, textarea, select")) return true;
+	return (element as HTMLElement).isContentEditable === true;
 }
 
 function clampPadding(value: unknown, fallback: number): number {

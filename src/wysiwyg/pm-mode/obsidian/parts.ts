@@ -168,6 +168,7 @@ export class ObsidianPmModeParts implements PmModePartRenderer {
 			const element = renderFrontmatter(part, data, settings);
 			if (!element) return;
 			element.style.writingMode = writingMode;
+			element.setAttribute("data-tategaki-writing-mode", writingMode);
 			// (`text-orientation: mixed` is the class's rule in styles.css; the part is drawn in the light DOM, so styles.css applies)
 			element.classList.add("tategaki-frontmatter-writing-mode");
 			part.appendChild(element);

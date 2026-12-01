@@ -23,9 +23,11 @@ export const BLUR_OUT_CLASS = "is-turning-blur-out";
 export const BLUR_IN_CLASS = "is-turning-blur-in";
 export const SLIDE_CLASS = "is-turning-slide";
 export const DIRECTION_ATTR = "data-turn-direction";
-export const DURATION_CSS_VAR = "--tategaki-book-turn-duration";
 
-/** Fixed durations (ms), the old book mode's. */
+/**
+ * Fixed durations (ms), the old book mode's. styles.css writes the same values for each effect: no custom property is set on the stage, which holds
+ * the whole book (1.5.1, R9: see column-layout.ts).
+ */
 export const TURN_DURATIONS_MS = {
 	fade: { out: 200, in: 200 },
 	blur: { out: 200, in: 250 },
@@ -114,7 +116,6 @@ export function beginFadeOut(
 	const win = winOf(stage);
 	const durationMs = TURN_DURATIONS_MS[effect].out;
 	clearStage(stage);
-	stage.setCssProps({ [DURATION_CSS_VAR]: `${durationMs}ms` });
 	let settled = false;
 	let fallback: number | null = null;
 	const onEnd = (event: Event): void => {
@@ -146,7 +147,6 @@ export function beginFadeIn(stage: HTMLElement, effect: "fade" | "blur"): () => 
 	const win = winOf(stage);
 	const durationMs = TURN_DURATIONS_MS[effect].in;
 	clearStage(stage);
-	stage.setCssProps({ [DURATION_CSS_VAR]: `${durationMs}ms` });
 	void stage.offsetWidth;
 	stage.classList.add(effect === "fade" ? FADE_IN_CLASS : BLUR_IN_CLASS);
 	const timer = win.setTimeout(() => clearStage(stage), durationMs);
@@ -170,7 +170,7 @@ export function startSlide(
 	clearTurnElements(elements);
 	const exit = SLIDE_EXIT_X[writingMode][direction];
 	for (const layer of [elements.mask, elements.overlay]) {
-		layer.setCssProps({ [DURATION_CSS_VAR]: `${durationMs}ms`, "--tategaki-book-slide-exit-x": exit });
+		layer.setCssProps({ "--tategaki-book-slide-exit-x": exit });
 	}
 	void elements.mask.offsetWidth;
 	for (const layer of [elements.mask, elements.overlay]) {

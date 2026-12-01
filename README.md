@@ -7,6 +7,7 @@ Desktop only. Mobile is not supported.
 
 Status:
 - Available from Obsidian Community Plugins.
+- 1.5.1 makes the page turns of the page viewer fast in long documents.
 - 1.5.0 makes the **writing mode** the default (it was the "new writing mode (experimental)" in 1.4.x). The earlier writing and reading mode is now the **legacy writing mode** (turn it on with "Use the legacy writing mode" in the settings).
 - 1.4.0 retired the compatibility mode (TipTap) and the plugin's own update check.
 
@@ -96,6 +97,17 @@ The writing mode is a vertical writing mode that works together with the Obsidia
 
 **Differences from the legacy writing mode (intended)**
 - Selection mode and IME offsets: legacy only. Moving list items with `Ctrl` / `Cmd` + arrow keys and the heading fold commands: writing mode only. The reference view (following the paired note): legacy only.
+
+## Page viewer: remaining waits in long documents
+
+The times are rough ones, for a document of about 750,000 characters with many ruby; they grow with the length and depend on the computer and the window size.
+
+- After opening, the first page is shown and the rest is laid out in the background. A few of the keys pressed meanwhile may wait 0.1 to 0.3 s. While you keep turning pages, that work rests, so the total number of pages is known later.
+- Once, some time after opening, it may stop for about 1 s (seen on Windows).
+- Going between the cover and the text may take 0.1 to 0.5 s.
+- The "blur" page transition may stop 0.2 to 0.3 s at each page (hardly noticeable with "none", "fade" and "slide").
+- Changing the window width (1 to 2 s, twice), switching the theme (about 1 s, a few times) and saving the note (about 1 s first, then about 10 s of laying out in the background).
+- On Windows with an app that reads the screen's text (such as DeepL), going between the cover and the text may take about 2 s, and changing the window width may take longer.
 
 ## Installation
 

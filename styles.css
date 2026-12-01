@@ -701,18 +701,9 @@ body.tategaki-status-bar-hidden .status-bar {
 	flex: 1;
 }
 
-.tategaki-wysiwyg-editor .ProseMirror[style*="vertical-rl"] {
-	text-orientation: mixed;
-}
-
 /* tiptapの編集可能時にキャレットが消える場合の対策（WebKit系） */
 .tategaki-wysiwyg-editor .ProseMirror[contenteditable="true"] {
 	-webkit-user-modify: read-write-plaintext-only;
-}
-
-/* 縦書き時のより自然な文字方向 */
-.tategaki-editor[style*="vertical-rl"] {
-	text-orientation: mixed;
 }
 
 .tategaki-editor:focus,
@@ -980,19 +971,6 @@ ruby {
 
 
 /* 縦書き時のルビ調整 */
-.tategaki-editor-root[style*="vertical-rl"] ruby,
-.tategaki-preview-content[style*="vertical-rl"] ruby,
-.tategaki-preview[style*="vertical-rl"] ruby {
-	ruby-position: over;
-}
-
-.tategaki-editor-root[style*="vertical-rl"] rt,
-.tategaki-preview-content[style*="vertical-rl"] rt,
-.tategaki-preview[style*="vertical-rl"] rt {
-	writing-mode: vertical-rl;
-	text-orientation: upright;
-}
-
 .tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] ruby {
 	ruby-position: over;
 }
@@ -1003,18 +981,6 @@ ruby {
 }
 
 /* 横書き時のルビ調整 */
-.tategaki-editor-root[style*="horizontal-tb"] ruby,
-.tategaki-preview-content[style*="horizontal-tb"] ruby,
-.tategaki-preview[style*="horizontal-tb"] ruby {
-	ruby-position: over;
-}
-
-.tategaki-editor-root[style*="horizontal-tb"] rt,
-.tategaki-preview-content[style*="horizontal-tb"] rt,
-.tategaki-preview[style*="horizontal-tb"] rt {
-	writing-mode: horizontal-tb;
-}
-
 .tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"] ruby {
 	ruby-position: over;
 }
@@ -1229,9 +1195,7 @@ ruby {
 
 /* 縦書き時は右側に下線（border-right）を使用 */
 .tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] u,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] u,
-.tategaki-preview[style*="vertical-rl"] u,
-.tategaki-preview[style*="vertical-lr"] u {
+.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] u {
 	border-bottom: none;
 	border-right: 1px solid currentColor;
 	padding-bottom: 0;
@@ -1374,7 +1338,7 @@ ruby {
 	box-sizing: border-box;
 }
 
-.tategaki-frontmatter[style*="vertical-rl"] {
+.tategaki-frontmatter[data-tategaki-writing-mode="vertical-rl"] {
 	margin-bottom: 0;
 	margin-left: 3em;
 	margin-right: 0;
@@ -1498,14 +1462,6 @@ ruby {
 	margin: 0;
 	padding: 0;
 	line-height: inherit;
-}
-
-.tategaki-preview[style*="vertical-rl"] .tategaki-empty-line,
-.tategaki-editor[style*="vertical-rl"] .tategaki-empty-line {
-	width: calc(var(--tategaki-line-height, 1.8) * 1em);
-	min-width: calc(var(--tategaki-line-height, 1.8) * 1em);
-	height: calc(var(--tategaki-line-height, 1.8) * 1em);
-	min-height: calc(var(--tategaki-line-height, 1.8) * 1em);
 }
 
 /* 補助入力パネル */
@@ -3432,49 +3388,10 @@ ruby {
 
 /* ========================================
    書籍モード（ページビューア）: CSS Columns で 1 つの flow を組み、transform でページを送る
-   根 > stage > frame（1 ページの可視の箱）> flow（multicol）。section ごとの frame は重ね、active でない frame も visibility で隠す
-   （display: none にすると測れない）。flow の値（幅・高さ・column・padding・transform）は pager が CSS 変数で渡す（src/preview/book/）。
+   根 > stage > frame（1 ページの可視の箱）> flow（multicol）。section ごとの frame は重ね、active でない frame は clip-path で隠す
+   （display: none にすると測れない）。flow の値（幅・高さ・column・padding・transform）は pager が inline の style で渡す（src/preview/book/）。
    Origin: Nyoze src/ui/page-viewer/PageViewerWindowRoot.css（frame・flow・両端揃え・VLB1・break-before・画像・見出しの orphans/widows）@ 8cfd2dbd
    ======================================== */
-
-/* flow だけが読む変数は継承させない（既定は継承。flow の変数を付け替えると子孫すべての style が無効になり、縦書きの 1 ページめくりが 100〜200 ms かかった）。
-   `--tategaki-book-image-inline / -block` は子孫の img が読むので登録しない（継承のまま）。 */
-@property --tategaki-book-flow-transform {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --tategaki-book-flow-width {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --tategaki-book-flow-height {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --tategaki-book-column-width {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --tategaki-book-column-gap {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --tategaki-book-flow-padding {
-	syntax: "*";
-	inherits: false;
-}
-
-/* ページめくりの効果（fade / blur）の長さ。stage に付け替えるので、継承させない: ぼかしは out が 200 ms・in が 250 ms で値が変わり、継承されると
-   そのたびに本文全部の style と layout を計算し直す（70 万字・縦書きで 1 回 100〜250 ms の停止。ぼかしだけが重かった本当の原因）。fade は 200・200 で変わらない。 */
-@property --tategaki-book-turn-duration {
-	syntax: "*";
-	inherits: false;
-}
 
 /* 窓の大きさを変えている間 frame が持つ大きさ。frame だけが読む（継承させない: 根に付けると、変えるたびに本文全部の style を計算し直す、約 110 ms）。 */
 @property --tategaki-book-frozen-width {
@@ -3513,6 +3430,9 @@ ruby {
 	position: absolute;
 	inset: 0;
 	overflow: clip;
+	/* 常に自分の層にする（1.5.1 R11）: フェードは stage の opacity を動かすので、効果の class を付け外しするたびに層の効果が作られて消え、
+	   本全体の描画の準備（PrePaint）が走っていた（長い本で 1 回の送りに約 0.3 秒） */
+	will-change: opacity;
 }
 
 /* 1 ページの可視の箱。inset は `ページ余白 − G/2`（負でもよい。根が切る）。clientWidth / Height がそのまま column の実測になる。 */
@@ -3523,13 +3443,19 @@ ruby {
 	bottom: var(--tategaki-book-inset-bottom, 0);
 	left: var(--tategaki-book-inset-left, 0);
 	overflow: clip;
-	visibility: hidden;
-	pointer-events: none;
+	/* 見せていない frame は切り抜いて隠す（描かれず、クリックも当たらない）。visibility・pointer-events は子へ引き継がれるので、切り替えのたびに
+	   本文全部の style を計算し直す（表紙と本文の行き来で約 1 秒）。読み上げからは aria-hidden（pager が付ける）で外す。 */
+	clip-path: inset(50%);
 }
 
 .tategaki-book-frame[data-active="true"] {
-	visibility: visible;
-	pointer-events: auto;
+	clip-path: none;
+}
+
+/* 見せていない frame の中で focus を取れるもの（Tab の順に入らないように）。切り替えで style を計算し直すのは、これらの要素とその中だけ。
+   本文を包む要素（contenteditable="false"）には当てない（本文全部が計算し直しになる）。 */
+.tategaki-book-frame[data-active="false"] :is(a, area, button, input, select, textarea, summary, audio, video, iframe, embed, object, [tabindex]:not([tabindex="-1"]), [contenteditable]:not([contenteditable="false"])) {
+	visibility: hidden;
 }
 
 /* 位置を復元している間（深い位置の再描画）は、まだ組み終わっていないページを見せない。opacity にするのは、visibility が継承されるため（付け外しで本文全部の style を計算し直す）。 */
@@ -3583,16 +3509,20 @@ ruby {
 	right: auto;
 }
 
-/* flow: column-fill: auto は必須（1 column = 1 ページ）。orphans / widows は 1（既定の 2 だとページの末尾に 1 行以上の空きが出る）。 */
+/* flow: column-fill: auto は必須（1 column = 1 ページ）。orphans / widows は 1（既定の 2 だとページの末尾に 1 行以上の空きが出る）。
+   大きさ・column・padding・transform は pager が inline の style で渡す（column-layout.ts。CSS 変数にしないのは、よその `::highlight()` の `var()` があると、
+   変数を変えるたびに本文全部の style を計算し直すため）。ここの値は測る前の初期値。 */
 .tategaki-page.tategaki-book-flow {
 	box-sizing: border-box;
-	width: var(--tategaki-book-flow-width, 100%);
-	height: var(--tategaki-book-flow-height, 100%);
-	column-width: var(--tategaki-book-column-width, auto);
-	column-gap: var(--tategaki-book-column-gap, 0);
+	width: 100%;
+	height: 100%;
+	column-width: auto;
+	column-gap: 0;
 	column-fill: auto;
-	padding: var(--tategaki-book-flow-padding, 0);
-	transform: var(--tategaki-book-flow-transform, none);
+	padding: 0;
+	transform: none;
+	/* a page turn moves this element: a layer of its own, so the first turn after the build does not repaint the whole book */
+	will-change: transform;
 	orphans: 1;
 	widows: 1;
 	line-break: strict;
@@ -3965,20 +3895,21 @@ ruby {
 }
 
 /* ページめくりの効果: 読み手の操作でページが変わったときだけ、stage（fade / blur）か mask と overlay（slide）を動かす。flow の transform は触らない。 */
+/* 効果の長さは page-turn-transition.ts の TURN_DURATIONS_MS と同じ値をここに書く（stage は本文の祖先なので、CSS 変数を付け替えない） */
 .tategaki-book-stage.is-turning-fade-out {
-	animation: tategaki-book-fade-out var(--tategaki-book-turn-duration, 200ms) ease-in forwards;
+	animation: tategaki-book-fade-out 200ms ease-in forwards;
 }
 
 .tategaki-book-stage.is-turning-fade-in {
-	animation: tategaki-book-fade-in var(--tategaki-book-turn-duration, 200ms) ease-out;
+	animation: tategaki-book-fade-in 200ms ease-out;
 }
 
 .tategaki-book-stage.is-turning-blur-out {
-	animation: tategaki-book-blur-out var(--tategaki-book-turn-duration, 200ms) ease-in forwards;
+	animation: tategaki-book-blur-out 200ms ease-in forwards;
 }
 
 .tategaki-book-stage.is-turning-blur-in {
-	animation: tategaki-book-blur-in var(--tategaki-book-turn-duration, 250ms) ease-out;
+	animation: tategaki-book-blur-in 250ms ease-out;
 }
 
 @keyframes tategaki-book-fade-out {
@@ -4045,7 +3976,7 @@ ruby {
 
 .tategaki-book-turn-mask.is-turning-slide {
 	opacity: 1;
-	animation: tategaki-book-slide-layer var(--tategaki-book-turn-duration, 350ms) ease-out forwards;
+	animation: tategaki-book-slide-layer 350ms ease-out forwards;
 }
 
 .tategaki-book-turn-overlay.is-turning-slide {
@@ -4056,7 +3987,7 @@ ruby {
 		color-mix(in srgb, var(--tategaki-text-color, var(--text-normal)) 14%, transparent) 45%,
 		transparent 85%
 	);
-	animation: tategaki-book-slide-layer var(--tategaki-book-turn-duration, 350ms) ease-out forwards;
+	animation: tategaki-book-slide-layer 350ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

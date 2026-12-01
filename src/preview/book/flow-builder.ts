@@ -5,13 +5,19 @@ import { applyImageWidths } from "./image-width";
 
 /**
  * Builds one flow's DOM in chunks (B1a spike, layout (iv)): the body HTML is parsed once into an inert tree, then its top-level blocks are
- * appended to the live flow a few hundred at a time (each chunk goes through the sanitizer). The flow only grows at its end, so the pages
+ * appended to the live flow a chunk of text at a time (each chunk goes through the sanitizer). The flow only grows at its end, so the pages
  * that exist never change. The headings and the text length of every block are known from the parse, so the outline and any jump target can
  * be resolved before the DOM exists.
  */
 
-/** Blocks appended per chunk. The B1a spike measured 200 blocks at <= 33 ms per chunk (400: <= 45 ms; 800: 71 ms is over a long task). */
-export const CHUNK_BLOCKS = 200;
+/**
+ * Characters of text appended per background step. What a step costs the browser is more than its own blocks: the flow built so far is walked again
+ * before every paint (PrePaint), so many small steps cost more than a few large ones. 1.5.0 appended 200 nodes a step (blank text between the paragraphs
+ * counted): a long novel of short paragraphs took over a hundred steps (1.5.1).
+ */
+export const CHUNK_TEXT = 30000;
+/** What an element block weighs when it has less text than this (a blank line, a rule, an image): a step does not take thousands of them. */
+export const CHUNK_MIN_BLOCK_TEXT = 40;
 /**
  * Blocks (top-level nodes, blank text between paragraphs included) appended per step while the first flow grows to a few pages. A paragraph of a
  * novel is a page or two, so a few nodes are enough; 20 made the first page wait for 14 pages (B1b bench).
@@ -52,6 +58,12 @@ function hasVisibleBlock(node: Node): boolean {
 	return hasVisibleText(el.textContent);
 }
 
+/** What a block adds to a background step: its text, at least the floor for an element; the blank text between blocks adds nothing. */
+function blockWeight(node: Node, text: string): number {
+	if (node.nodeType === 3) return hasVisibleText(text) ? text.length : 0;
+	return node.nodeType === 1 ? Math.max(text.length, CHUNK_MIN_BLOCK_TEXT) : 0;
+}
+
 export class FlowBuilder {
 	/** the live flow (the multicol container) */
 	readonly flow: HTMLElement;
@@ -66,6 +78,8 @@ export class FlowBuilder {
 	private readonly starts: number[] = [];
 	/** true for a queued block that is not appended (see the constructor) */
 	private readonly skipped: boolean[] = [];
+	/** what each queued block adds to a background step (see `appendByText`): nothing for the blank text between blocks, nor for a block that is not appended */
+	private readonly weights: number[] = [];
 	private totalText = 0;
 	/** the text of the flow: what its text nodes will hold (the lead nodes, then the blocks that are appended), in order */
 	private text = "";
@@ -148,8 +162,12 @@ export class FlowBuilder {
 			const node = blocks[i];
 			this.starts.push(cursor);
 			this.skipped.push(dropped.has(i));
-			if (dropped.has(i)) continue;
+			if (dropped.has(i)) {
+				this.weights.push(0);
+				continue;
+			}
 			const blockText = node.textContent ?? "";
+			this.weights.push(blockWeight(node, blockText));
 			if (node.nodeType === 1) this.collectHeadings([node], cursor);
 			cursor += blockText.length;
 			textParts.push(blockText);
@@ -255,6 +273,17 @@ export class FlowBuilder {
 			this.next = 0;
 		}
 		return appended;
+	}
+
+	/** Append blocks until they weigh `budget` characters of text (at least one block). Returns how many blocks were appended. */
+	appendByText(budget: number): number {
+		let end = this.next;
+		let sum = 0;
+		while (end < this.queue.length && (end === this.next || sum < budget)) {
+			sum += this.weights[end];
+			end += 1;
+		}
+		return end > this.next ? this.appendChunk(end - this.next) : 0;
 	}
 
 	/** Append every block up to and including the one that holds `offset` (the block's end if beyond). Returns how many blocks were appended. */

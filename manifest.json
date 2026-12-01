@@ -1,7 +1,7 @@
 {
 	"id": "tategaki",
 	"name": "Tategaki",
-	"version": "1.5.0",
+	"version": "1.5.1",
 	"minAppVersion": "1.2.5",
 	"description": "Edit and read Markdown in vertical writing mode.",
 	"author": "cat-left-paw",

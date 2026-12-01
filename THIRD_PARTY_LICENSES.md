@@ -11,15 +11,15 @@
 - fault 2.0.1 — MIT — https://github.com/wooorm/fault
 - format 0.2.2 — MIT — https://github.com/samsonjs/format
 - highlight.js 11.8.0 — BSD-3-Clause — https://github.com/highlightjs/highlight.js
-- linkify-it 5.0.1 — MIT — https://github.com/markdown-it/linkify-it
+- linkify-it 5.0.2 — MIT — https://github.com/markdown-it/linkify-it
 - lowlight 2.9.0 — MIT — https://github.com/wooorm/lowlight
-- markdown-it 14.2.0 — MIT — https://github.com/markdown-it/markdown-it
+- markdown-it 14.3.3 — MIT — https://github.com/markdown-it/markdown-it
 - mdurl 2.0.0 — MIT — https://github.com/markdown-it/mdurl
 - orderedmap 2.1.1 — MIT — https://github.com/marijnh/orderedmap
-- prosemirror-model 1.25.3 — MIT — https://github.com/prosemirror/prosemirror-model
+- prosemirror-model 1.25.13 — MIT — https://github.com/prosemirror/prosemirror-model
 - prosemirror-state 1.4.3 — MIT — https://github.com/prosemirror/prosemirror-state
 - prosemirror-transform 1.10.4 — MIT — https://github.com/prosemirror/prosemirror-transform
-- prosemirror-view 1.41.0 — MIT — https://github.com/prosemirror/prosemirror-view
+- prosemirror-view 1.42.9 — MIT — https://github.com/prosemirror/prosemirror-view
 - punycode.js 2.3.1 — MIT — https://github.com/mathiasbynens/punycode.js
 - uc.micro 2.1.0 — MIT — https://github.com/markdown-it/uc.micro
 
@@ -138,7 +138,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### linkify-it 5.0.1
+### linkify-it 5.0.2
 
 ```text
 Copyright (c) 2015 Vitaly Puzrin.
@@ -192,7 +192,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### markdown-it 14.2.0
+### markdown-it 14.3.3
 
 ```text
 Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin.
@@ -293,7 +293,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### prosemirror-model 1.25.3
+### prosemirror-model 1.25.13
 
 ```text
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -365,7 +365,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### prosemirror-view 1.41.0
+### prosemirror-view 1.42.9
 
 ```text
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others

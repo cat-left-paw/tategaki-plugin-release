@@ -1817,6 +1817,8 @@ export class SoTWysiwygView extends ItemView {
 		writingMode: string,
 	): void {
 		element.style.writingMode = writingMode;
+		// styles.css reads the mode from this attribute, not from `style` (1.5.1)
+		element.setAttribute("data-tategaki-writing-mode", writingMode);
 		element.classList.add("tategaki-frontmatter-writing-mode");
 	}
 

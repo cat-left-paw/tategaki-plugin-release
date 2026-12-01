@@ -1034,6 +1034,7 @@ export class TategakiReadingView extends ItemView {
 			const fmWritingMode = settings.preview.bookFrontmatterSeparatePageWritingMode ?? "inherit";
 			if (fmWritingMode !== "inherit") {
 				frontmatterEl.style.writingMode = fmWritingMode;
+				frontmatterEl.setAttribute("data-tategaki-writing-mode", fmWritingMode);
 				frontmatterEl.classList.add("tategaki-frontmatter-writing-override");
 				if (fmWritingMode === "horizontal-tb") {
 					frontmatterEl.classList.add("tategaki-frontmatter-horizontal");
@@ -1198,6 +1199,8 @@ export class TategakiReadingView extends ItemView {
 	): void {
 		element.addClass("tategaki-frontmatter-writing-mode");
 		element.style.writingMode = writingMode;
+		// styles.css reads the mode from this attribute, not from `style` (1.5.1)
+		element.setAttribute("data-tategaki-writing-mode", writingMode);
 	}
 
 	private getDisplayFile(): TFile | null {
