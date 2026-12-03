@@ -37,7 +37,7 @@ export function createSurfaceTypography(options: {
 	element: HTMLElement;
 	currentBlock(): HTMLElement | null;
 	preedit: PreeditHighlight;
-	visual(): void;
+	visual(this: void): void;
 }) {
 	const { host, element, preedit, visual } = options;
 	const firstWindow = host.ownerDocument.defaultView;

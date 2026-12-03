@@ -2,12 +2,13 @@
 // Local changes: PM host/notice/badges; omit file switching, recent files, editor adapter and focus work.
 // Local changes: Notify once for every pair-loss path; use ownerDocument and nodeType for popout-safe badge lookup.
 // Local changes: The badge's own look is in styles.css (`.tategaki-pm-paired-badge`; 1.4.0 moved it from an inline cssText).
-// Local changes: 1.5.0 A4 (D-A4-8): the writing mode's own tab badge is gone (its tab is told by the note's title and the icon, as the page viewer's is); the badge on the paired Markdown tab says the same "縦" / "V" and "Editing in Tategaki" as the legacy writing mode's.
+// Local changes: 1.5.0 A4 (D-A4-8): the writing mode's own tab badge is gone (its tab is told by the note's title and the icon, as the page viewer's is); the badge on the paired Markdown tab says the same "縦" / "V" and "Editing in Tategaki" as V's.
 // Local changes: Enter editing at pair construction while preserving the leaf editing preference.
-import { requireMarkdownEditingMode } from "../../sot/markdown-editing-mode";
+import { requireMarkdownEditingMode } from "./markdown-editing-mode";
 import { MarkdownView, Notice, setIcon, type App, type TFile, type WorkspaceLeaf } from "obsidian";
 import type { EditorView as CmView } from "@codemirror/view";
 import { t } from "../../../shared/i18n";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 type LeafWithTabHeader = WorkspaceLeaf & { tabHeaderEl?: HTMLElement; tabHeader?: { el?: HTMLElement }; containerEl?: HTMLElement; id?: string };
 type MarkdownViewWithCodeMirror = MarkdownView & { editor: MarkdownView["editor"] & { cm?: CmView } };
@@ -192,7 +193,7 @@ export class PmWorkspaceController {
 			`.${PAIRED_MARKDOWN_BADGE_CLASS}`
 		);
 		const doc = badgeHost.ownerDocument ?? this.host.containerEl.ownerDocument;
-		const badge = existing ?? doc.createElement("span");
+		const badge = existing ?? windowDomHelpers(doc).createSpan();
 		if (!existing) {
 			badge.className = PAIRED_MARKDOWN_BADGE_CLASS;
 			badgeHost.appendChild(badge);
@@ -203,7 +204,7 @@ export class PmWorkspaceController {
 		if (
 			!badge.querySelector(`.${PAIRED_MARKDOWN_BADGE_ICON_CLASS}`)
 		) {
-			const iconEl = doc.createElement("span");
+			const iconEl = windowDomHelpers(doc).createSpan();
 			iconEl.className = PAIRED_MARKDOWN_BADGE_ICON_CLASS;
 			badge.appendChild(iconEl);
 			setIcon(iconEl, "user-round-pen");
@@ -213,7 +214,7 @@ export class PmWorkspaceController {
 		if (
 			!badge.querySelector(`.${PAIRED_MARKDOWN_BADGE_TEXT_CLASS}`)
 		) {
-			const textEl = doc.createElement("span");
+			const textEl = windowDomHelpers(doc).createSpan();
 			textEl.className = PAIRED_MARKDOWN_BADGE_TEXT_CLASS;
 			textEl.textContent = t("badge.pairedMarkdown.short");
 			badge.appendChild(textEl);

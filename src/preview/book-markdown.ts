@@ -8,7 +8,8 @@ import {
 	parseHtmlToInertContainer,
 } from "../shared/html-fragment";
 import { convertAozoraTcySyntaxToHtml } from "../shared/aozora-tcy";
-import { emphasisRescuePlugin } from "./book-emphasis";
+import { emphasisRescuePlugin, type MdWithCoreRuler } from "./book-emphasis";
+import { columns, parseItem } from "../wysiwyg/pm-mode/source/list-tree";
 
 /**
  * 書籍モードの Markdown -> HTML（reading-view.ts の buildSnapshotHtmlParts が使う）。
@@ -18,11 +19,17 @@ import { emphasisRescuePlugin } from "./book-emphasis";
  */
 
 const BLANK_LINE_MARKER = "\u2060";
-type MarkdownItConstructor = typeof import("markdown-it");
-const MarkdownItCtor = (
-	(MarkdownItModule as unknown as { default?: MarkdownItConstructor })
-		.default ?? MarkdownItModule
-);
+/**
+ * 1.6.0 S3 (D-S3-3): the part of markdown-it this file uses, written here as book-emphasis.ts does: with markdown-it's typings or without them (the community review lints without them),
+ * nothing typed `any` comes out of the module. The module is the same one, read the same way (its `default`, or the module itself).
+ */
+interface BookMarkdownIt extends MdWithCoreRuler {
+	render(src: string): string;
+	renderInline(src: string): string;
+}
+type BookMarkdownItConstructor = new (options: { html: boolean; breaks: boolean; linkify: boolean; typographer: boolean }) => BookMarkdownIt;
+const markdownItModule: unknown = MarkdownItModule;
+const MarkdownItCtor = ((markdownItModule as { default?: BookMarkdownItConstructor }).default ?? markdownItModule) as BookMarkdownItConstructor;
 const markdownRenderer = new MarkdownItCtor({
 	html: true,
 	breaks: false,
@@ -47,8 +54,56 @@ function getReplaceGroups(
 		: undefined;
 }
 
+/**
+ * 1.6.0 Y3 (D-Y-6): the column where the text of a list item line starts, or null for a line that is no item. The writing mode's reading of an item (`parseItem` of `source/list-tree.ts`, its `ITEM`): half-width blanks
+ * and tabs before the marker (a full-width space U+3000 is no indent: a line that starts with one is no item), `-`, `+`, `*` or 1 to 9 digits with `.` or `)`, then a half-width blank or a tab.
+ */
+export function bookListItemTextCol(line: string): number | null {
+	return parseItem(line)?.textCol ?? null;
+}
+
+/**
+ * 1.6.0 Y3 (D-Y-6): a line that is neither empty nor an item goes on with the list only where its indent reaches the text of the item line above it (`itemTextCol`); else the list ends before it and it is a paragraph
+ * after the list, as the writing mode shows a lazy line (X1, `isLazy` of `input/source-list-outline.ts`). The indent is half-width blanks and tabs only (a tab to the next multiple of 4, `columns`); JavaScript's `\s`
+ * is not used for it: it matches U+3000.
+ */
+export function bookListLineGoesOn(line: string, itemTextCol: number): boolean {
+	return columns(/^[ \t]*/.exec(line)?.[0] ?? "") >= itemTextCol;
+}
+
+/**
+ * 1.6.0 Y3 (D-Y-6): the lines the list that starts at `start` (an item line) takes, as the index after its last line: its items, the lines that go on with an item (`bookListLineGoesOn`), and the empty lines followed by
+ * an item (an empty line followed by anything else ends it, without the empty line; at the end of the text it is taken, as before).
+ */
+export function bookListEnd(lines: readonly string[], start: number): number {
+	let itemTextCol = bookListItemTextCol(lines[start]) ?? 0;
+	let j = start + 1;
+	while (j < lines.length) {
+		const nextLine = lines[j];
+		// 空行の場合、次の行がリスト項目でなければ、空行を含めずにリスト終了（次がリスト項目、またはファイル末尾なら空行を含めて継続）
+		if (!nextLine.trim()) {
+			if (j + 1 < lines.length && bookListItemTextCol(lines[j + 1]) === null) break;
+			j++;
+			continue;
+		}
+		// リスト項目なら継続（その字の位置が、後ろの行の比べの元になる）
+		const textCol = bookListItemTextCol(nextLine);
+		if (textCol !== null) {
+			itemTextCol = textCol;
+			j++;
+			continue;
+		}
+		// 直前の項目の字の位置まで字下げした行なら継続、届かなければリスト終了
+		if (bookListLineGoesOn(nextLine, itemTextCol)) {
+			j++;
+			continue;
+		}
+		break;
+	}
+	return j;
+}
+
 export function protectIndentation(markdown: string): string {
-	const listItemPattern = /^([ \t\u3000]*)([-*+]|[0-9]+[.)])\s+/;
 	const headingIndentPattern = /^([ \t]{0,3}#{1,6}[ \t])([ \t\u3000]+)(.*)$/;
 	const segments = splitByFencedCodeBlocks(markdown);
 	const protectedSegments = segments.map((segment) => {
@@ -57,26 +112,26 @@ export function protectIndentation(markdown: string): string {
 		}
 
 			const lines = segment.text.split("\n");
-			let inList = false;
+			// 1.6.0 Y3 (D-Y-6): the text column of the item line above while in a list (null: not in one); the same rule as the list block of the render (bookListItemTextCol, bookListLineGoesOn)
+			let itemTextCol: number | null = null;
 
 			const protectedLines = lines.map((line) => {
 				const trimmed = line.trim();
-				const isListItem = listItemPattern.test(line);
-				const isIndentedLine = /^[ \t\u3000]+\S/.test(line);
+				const textCol = bookListItemTextCol(line);
 
-			if (isListItem) {
-				inList = true;
+			if (textCol !== null) {
+				itemTextCol = textCol;
 				return line;
 			}
 
-			if (inList) {
+			if (itemTextCol !== null) {
 				if (trimmed === "") {
 					return line;
 				}
-				if (isIndentedLine) {
+				if (bookListLineGoesOn(line, itemTextCol)) {
 					return line;
 				}
-				inList = false;
+				itemTextCol = null;
 			}
 
 				const headingMatch = headingIndentPattern.exec(line);
@@ -223,49 +278,10 @@ function renderStrictMarkdownToTipTapHtml(
 			continue;
 		}
 
-		// リストブロック（参照と同じ収集方針でまとめてレンダリング）
-		const isListItem =
-			/^(\s*)[-*+]\s+/.test(line) || /^(\s*)\d+[.)]\s+/.test(line);
-		if (isListItem) {
-			const listLines: string[] = [line];
-			let j = i + 1;
-			while (j < lines.length) {
-				const nextLine = lines[j];
-				const nextTrimmed = nextLine.trim();
-
-				// 空行の場合、次の行をチェックしてリストの終了を判定
-				if (!nextTrimmed) {
-					// 次の行がリスト項目かどうかをチェック
-					if (j + 1 < lines.length) {
-						const afterEmptyLine = lines[j + 1];
-						const isNextListItem =
-							/^(\s*)[-*+]\s+/.test(afterEmptyLine) ||
-							/^(\s*)\d+[.)]\s+/.test(afterEmptyLine);
-						if (!isNextListItem) {
-							// 次がリスト項目でない場合、空行を含めずにリスト終了
-							break;
-						}
-					}
-					// 次がリスト項目、またはファイル末尾なら空行を含めて継続
-					listLines.push(nextLine);
-					j++;
-					continue;
-				}
-
-				// リスト項目またはインデント行なら継続
-				if (
-					/^(\s*)[-*+]\s+/.test(nextLine) ||
-					/^(\s*)\d+[.)]\s+/.test(nextLine) ||
-					/^\s+\S/.test(nextLine)
-				) {
-					listLines.push(nextLine);
-					j++;
-					continue;
-				}
-
-				// それ以外はリスト終了
-				break;
-			}
+		// リストブロック（参照と同じ収集方針でまとめてレンダリング）。1.6.0 Y3 (D-Y-6): 項目の行と続きの行は執筆モードの見方（bookListEnd）
+		if (bookListItemTextCol(line) !== null) {
+			const j = bookListEnd(lines, i);
+			const listLines = lines.slice(i, j);
 
 			const hasTaskItems = listLines.some((l) =>
 				/^(\s*)(?:[-*+]|\d+[.)])\s+\[[ xX]\]/.test(l),

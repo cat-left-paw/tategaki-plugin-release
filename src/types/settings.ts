@@ -12,9 +12,10 @@ import {
 export type WritingMode = "vertical-rl" | "horizontal-tb";
 export type EditorMode = "tiptap";
 export type ThemeMode = "obsidian-base" | "custom";
-export type SoTSelectionMode = "fast-click" | "native-drag";
-// 1.4.0 で互換モード（"compat"）を廃止した。保存されていた "compat" は読み込みで "edit"（執筆・参照モード）にする。
-export type ViewModePreference = "edit" | "preview" | "reading" | "pm";
+// 執筆モード（"pm"）とページビューア（"reading"）。1.4.0 で廃止した互換モード（"compat"）と 1.6.0 で廃止した旧執筆モード（"edit"・"preview"）は、保存されていれば読み込みで "pm" にする。
+export type ViewModePreference = "reading" | "pm";
+// 1.6.0 S1 (D-S1-3): 旧執筆モードの廃止の知らせの印。"pending" は「知らせる（まだ出していない）」、"shown" は「出した」、未設定は「知らせない」（新しく入れた人・執筆モードだけの人）。
+export type LegacyModeRetiredNotice = "pending" | "shown";
 export type HeaderFooterContent = "none" | "title" | "pageNumber";
 export type HeaderFooterAlign = "left" | "center" | "right";
 export type PageNumberFormat = "current" | "currentTotal";
@@ -127,8 +128,8 @@ export interface CommonSettings {
 	lineEndProcessing: LineEndProcessing; // 行末処理設定
 	rubySize: number; // ルビの相対サイズ（1.0 = 本文と同じ）
 	headingSpacing: number; // 見出し間隔
-	rubyVerticalGap: number; // 縦書き時のルビの左右距離（em）
-	rubyHorizontalGap: number; // 横書き時のルビの上下距離（em）
+	rubyVerticalGap: number; // ルビと本文の字の間（ルビの字の大きさに対する倍率、0〜1.5）。1.6.0 Y2: 縦書きも横書きもこの 1 つの値
+	rubyHorizontalGap: number; // 1.6.0 Y2: 表示には使わない。data.json の互換のために残し、いつも rubyVerticalGap と同じ値
 	headingFontScale: number; // 見出しの文字サイズの倍率 (%)
 	headingFontFamily: string; // 見出しフォント（空の場合は本文と同じ）
 	headingTextColor: string; // 見出し文字色（空の場合は本文と同じ）
@@ -233,13 +234,10 @@ export interface WysiwygSettings {
 	autoTcyMaxDigits?: number; // 自動TCY対象の最大桁数
 	autoTcyDigitsOnly?: boolean; // 自動TCYを数字列だけに限定
 	plainTextView?: boolean; // SoTビューの全文プレーン表示
-	imeOffsetHorizontalEm?: number; // IME表示の縦方向補正（横書き）
-	imeOffsetVerticalEm?: number; // IME表示の横方向補正（縦書き）
 	caretColorMode?: CaretColorMode;
 	caretCustomColor?: string;
 	caretWidthPx?: number;
 	// ceUseNativeCaret / useNativeSelection: PR5で削除。旧データは正規化時に無視される。
-	sotSelectionMode?: SoTSelectionMode; // SoT選択モード
 	sotPaddingTop?: number; // SoTビューの上余白（px）
 	sotPaddingBottom?: number; // SoTビューの下余白（px）
 	sotTypewriterMode?: boolean; // SoT Typewriter モード
@@ -259,7 +257,7 @@ export interface WysiwygSettings {
  * 現在の設定バージョン
  * 新しい設定が追加された時にインクリメントする
  */
-export const CURRENT_SETTINGS_VERSION = 8;
+export const CURRENT_SETTINGS_VERSION = 9;
 
 /**
  * メイン設定インターフェース
@@ -273,13 +271,8 @@ export interface TategakiV2Settings {
 	showModeDialog: boolean;
 	lastViewMode: ViewModePreference;
 	lastViewOpenPlacement: ViewOpenPlacement;
-	// 互換モードの廃止（1.4.0）を知らせたか（1度だけ知らせる）
-	compatModeRetiredNoticeShown?: boolean;
-	// 1.5.0 A4: 「旧執筆モードを使う」（これまでの執筆・参照モード。既定 OFF。執筆モードを使えない環境では、この設定に関係なく旧執筆モードを使う）
-	enableLegacyWritingMode: boolean;
-	// 1.5.0 A4: 執筆モードが既定になった知らせの印。false は「知らせる（まだ出していない）」、true は「出した」、未設定は「知らせない」（新しく入れた人・最初から執筆モードの人）。
-	// 版 8 への移行で、保存された lastViewMode が "edit"・"preview" だった人にだけ false が立つ
-	writingModeDefaultNoticeShown?: boolean;
+	// 1.6.0 S1: 旧執筆モードの廃止の知らせ（1度だけ）の印
+	legacyModeRetiredNotice?: LegacyModeRetiredNotice;
 	pmPreeditDisplay: PmPreeditDisplay;
 	// Obsidian のステータスバーが Tategaki のビューに重なるときの扱い
 	statusBarOverlap: StatusBarOverlapMode;
@@ -394,7 +387,6 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 	showModeDialog: true,
 	lastViewMode: "pm",
 	lastViewOpenPlacement: "right",
-	enableLegacyWritingMode: false,
 	pmPreeditDisplay: "inline",
 	statusBarOverlap: "translucent",
 	autoHideToolbar: false,
@@ -470,12 +462,9 @@ export const DEFAULT_V2_SETTINGS: TategakiV2Settings = {
 		autoTcyMaxDigits: DEFAULT_AUTO_TCY_MAX_DIGITS,
 		autoTcyDigitsOnly: false,
 		plainTextView: false,
-		imeOffsetHorizontalEm: 0.1,
-		imeOffsetVerticalEm: 0.5,
 		caretColorMode: "accent",
 		caretCustomColor: "#1e90ff",
 		caretWidthPx: 3,
-		sotSelectionMode: "fast-click",
 		sotPaddingTop: 32,
 		sotPaddingBottom: 16,
 		sotTypewriterMode: false,
@@ -697,37 +686,28 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 
 	if (settings) {
 		validated.defaultMode = "tiptap";
-		// 1.5.0 A4（版 8）: 執筆モードが既定になった。版 8 より前の設定は、保存された「最後に使ったモード」が旧執筆モード（"edit"・"preview"）・廃止した互換モード（"compat"）なら "pm"（執筆モード）にする。
-		// 一度だけ（移行した設定は版 8 で保存され、2 回目は何もしない）。"edit"・"preview" から移した人と、"pm" だが執筆モードの設定が ON でなかった人（実際は旧執筆モードで開いていた）にだけ、既定になった知らせの印（false）を立てる。"reading"・"pm"・壊れた値は、そのまま・既定のまま。
-		const migrating = !(typeof settings.settingsVersion === "number" && settings.settingsVersion >= 8);
-		if (
-			settings.lastViewMode === "edit" ||
-			settings.lastViewMode === "preview" ||
-			settings.lastViewMode === "reading" ||
-			settings.lastViewMode === "pm"
-		) {
-			if (migrating && (settings.lastViewMode === "edit" || settings.lastViewMode === "preview")) {
-				validated.lastViewMode = "pm";
-				validated.writingModeDefaultNoticeShown = false;
-			} else if (migrating && settings.lastViewMode === "pm" && settings.enablePmMode !== true) {
-				// 1.5.0 A4 (D-A4-15): 1.4.x の "pm" は、執筆モードの設定（enablePmMode）が ON でなければ実際には旧執筆モードで開いていた（開けないモードは旧執筆モードへ落ちる）。この人にも知らせる
-				validated.lastViewMode = "pm";
-				validated.writingModeDefaultNoticeShown = false;
-			} else {
-				validated.lastViewMode = settings.lastViewMode;
+		// 1.6.0 S1（版 9、D-S1-3）: 旧執筆モードを廃止した。最後に使ったモードは、執筆モード（"pm"）かページビューア（"reading"）だけ。廃止したモードの名前（"edit"・"preview"・"compat"）と壊れた値は、どの版から来ても既定の "pm"。
+		const savedMode = settings.lastViewMode;
+		if (savedMode === "reading" || savedMode === "pm") {
+			validated.lastViewMode = savedMode;
+		}
+		// 廃止の知らせの印。版 9 より前の設定では、旧執筆モードを使っていた人（「旧執筆モードを使う」が ON、最後に使ったモードが廃止したモード、1.5.0 の既定化の知らせがまだ、
+		// 1.4.x 以前〔版 8 より前〕の "pm" で執筆モードの設定 enablePmMode が ON でない〔実際は旧執筆モードで開いていた。1.5.0 A4 の D-A4-15 と同じ〕）にだけ "pending" を立てる。
+		// 版 9 で保存した後は、印の値だけを読む（2 度出さない）。廃止した設定（enableLegacyWritingMode・writingModeDefaultNoticeShown など）は、ここでしか読まず、書き戻さない。
+		const beforeLegacyModeRetired = !(typeof settings.settingsVersion === "number" && settings.settingsVersion >= 9);
+		if (beforeLegacyModeRetired) {
+			if (
+				settings.enableLegacyWritingMode === true ||
+				savedMode === "edit" ||
+				savedMode === "preview" ||
+				savedMode === "compat" ||
+				settings.writingModeDefaultNoticeShown === false ||
+				(!(typeof settings.settingsVersion === "number" && settings.settingsVersion >= 8) && savedMode === "pm" && settings.enablePmMode !== true)
+			) {
+				validated.legacyModeRetiredNotice = "pending";
 			}
-		} else if (settings.lastViewMode === "compat") {
-			// 1.4.0: 互換モードを廃止した。1.5.0 から執筆モードで開く。
-			validated.lastViewMode = "pm";
-		}
-		if (typeof settings.compatModeRetiredNoticeShown === "boolean") {
-			validated.compatModeRetiredNoticeShown = settings.compatModeRetiredNoticeShown;
-		}
-		if (typeof settings.enableLegacyWritingMode === "boolean") {
-			validated.enableLegacyWritingMode = settings.enableLegacyWritingMode;
-		}
-		if (!migrating && typeof settings.writingModeDefaultNoticeShown === "boolean") {
-			validated.writingModeDefaultNoticeShown = settings.writingModeDefaultNoticeShown;
+		} else if (settings.legacyModeRetiredNotice === "pending" || settings.legacyModeRetiredNotice === "shown") {
+			validated.legacyModeRetiredNotice = settings.legacyModeRetiredNotice;
 		}
 		if (settings.pmPreeditDisplay === "inline" || settings.pmPreeditDisplay === "overlay") {
 			validated.pmPreeditDisplay = settings.pmPreeditDisplay;
@@ -775,16 +755,7 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 			mergedCommon.rubySize = normalizeRubySize(
 				commonInput.rubySize ?? mergedCommon.rubySize
 			);
-			mergedCommon.rubyVerticalGap = normalizeRubyGap(
-				commonInput.rubyVerticalGap ??
-					mergedCommon.rubyVerticalGap,
-				DEFAULT_V2_SETTINGS.common.rubyVerticalGap
-			);
-			mergedCommon.rubyHorizontalGap = normalizeRubyGap(
-				commonInput.rubyHorizontalGap ??
-					mergedCommon.rubyHorizontalGap,
-				DEFAULT_V2_SETTINGS.common.rubyHorizontalGap
-			);
+			Object.assign(mergedCommon, rubyGapSettings(commonInput.rubyVerticalGap ?? mergedCommon.rubyVerticalGap));
 			// pageScale（ページ枠の表示）: 値が無いときは既定（上の展開が入れる）。数でない値のときも既定へ落とす。保存済みの数は、1 でも、そのまま残す
 			const storedPageScale = loose(mergedCommon).pageScale;
 			if (typeof storedPageScale !== "number" || !Number.isFinite(storedPageScale)) {
@@ -826,14 +797,7 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 			validated.common = {
 				...validated.common,
 				rubySize: normalizeRubySize(validated.common.rubySize),
-				rubyVerticalGap: normalizeRubyGap(
-					validated.common.rubyVerticalGap,
-					DEFAULT_V2_SETTINGS.common.rubyVerticalGap
-				),
-				rubyHorizontalGap: normalizeRubyGap(
-					validated.common.rubyHorizontalGap,
-					DEFAULT_V2_SETTINGS.common.rubyHorizontalGap
-				),
+				...rubyGapSettings(validated.common.rubyVerticalGap),
 			};
 		}
 
@@ -942,14 +906,6 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 				validated.wysiwyg.plainTextView =
 					DEFAULT_V2_SETTINGS.wysiwyg.plainTextView;
 			}
-			validated.wysiwyg.imeOffsetHorizontalEm = normalizeImeOffset(
-				loose(validated.wysiwyg).imeOffsetHorizontalEm,
-				DEFAULT_V2_SETTINGS.wysiwyg.imeOffsetHorizontalEm ?? 0.1
-			);
-			validated.wysiwyg.imeOffsetVerticalEm = normalizeImeOffset(
-				loose(validated.wysiwyg).imeOffsetVerticalEm,
-				DEFAULT_V2_SETTINGS.wysiwyg.imeOffsetVerticalEm ?? 0.5
-			);
 			const caretMode = loose(validated.wysiwyg).caretColorMode;
 			if (
 				caretMode !== "text" &&
@@ -981,12 +937,10 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 			// 旧データに残っていても無視（delete で除去）。
 			delete loose(validated.wysiwyg).ceUseNativeCaret;
 			delete loose(validated.wysiwyg).useNativeSelection;
-			// sotSelectionMode のバリデーション
-			const sotSelMode = loose(validated.wysiwyg).sotSelectionMode;
-			if (sotSelMode !== "fast-click" && sotSelMode !== "native-drag") {
-				validated.wysiwyg.sotSelectionMode =
-					DEFAULT_V2_SETTINGS.wysiwyg.sotSelectionMode;
-			}
+			// 1.6.0 S1 (D-S1-3): 旧執筆モードを廃止したので、その設定（選択モード・IME表示の補正）の保存値は読み込みで消す。
+			delete loose(validated.wysiwyg).sotSelectionMode;
+			delete loose(validated.wysiwyg).imeOffsetHorizontalEm;
+			delete loose(validated.wysiwyg).imeOffsetVerticalEm;
 			// SoT余白のバリデーション
 			const sotPaddingTop = Number(loose(validated.wysiwyg).sotPaddingTop);
 			validated.wysiwyg.sotPaddingTop = Number.isFinite(sotPaddingTop)
@@ -1065,14 +1019,6 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 			);
 		}
 		if (!settings.wysiwyg) {
-			validated.wysiwyg.imeOffsetHorizontalEm = normalizeImeOffset(
-				validated.wysiwyg.imeOffsetHorizontalEm,
-				DEFAULT_V2_SETTINGS.wysiwyg.imeOffsetHorizontalEm ?? 0.1
-			);
-			validated.wysiwyg.imeOffsetVerticalEm = normalizeImeOffset(
-				validated.wysiwyg.imeOffsetVerticalEm,
-				DEFAULT_V2_SETTINGS.wysiwyg.imeOffsetVerticalEm ?? 0.5
-			);
 				const caretWidth = Number(validated.wysiwyg.caretWidthPx);
 				validated.wysiwyg.caretWidthPx = Number.isFinite(caretWidth)
 					? Math.max(CARET_WIDTH_MIN, Math.min(CARET_WIDTH_MAX, caretWidth))
@@ -1148,14 +1094,7 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 	}
 
 	validated.common.rubySize = normalizeRubySize(validated.common.rubySize);
-	validated.common.rubyVerticalGap = normalizeRubyGap(
-		validated.common.rubyVerticalGap,
-		DEFAULT_V2_SETTINGS.common.rubyVerticalGap
-	);
-	validated.common.rubyHorizontalGap = normalizeRubyGap(
-		validated.common.rubyHorizontalGap,
-		DEFAULT_V2_SETTINGS.common.rubyHorizontalGap
-	);
+	Object.assign(validated.common, rubyGapSettings(validated.common.rubyVerticalGap));
 	validated.customFonts = Array.isArray(validated.customFonts)
 		? [...validated.customFonts]
 		: [...DEFAULT_V2_SETTINGS.customFonts];
@@ -1165,9 +1104,9 @@ export function validateV2Settings(input: unknown): TategakiV2Settings {
 
 const RUBY_SIZE_MIN = 0.2;
 const RUBY_SIZE_MAX = 1.0;
-const RUBY_GAP_MIN = -5;
-const RUBY_GAP_MAX = 5;
-const IME_OFFSET_RELATIVE_RANGE = 1;
+/** 1.6.0 Y2 (D-Y-3, D-Y-5): the ruby offset is one value from 0 to 1.5 (the gap between the ruby and the text, as a ratio of the ruby's font size), for vertical and horizontal writing alike. */
+export const RUBY_GAP_MIN = 0;
+export const RUBY_GAP_MAX = 1.5;
 const CARET_WIDTH_MIN = 1;
 const CARET_WIDTH_MAX = 8;
 const MAX_CUSTOM_EMPHASIS_COUNT = 20;
@@ -1192,7 +1131,8 @@ function normalizeRubySize(value: unknown): number {
 	return num;
 }
 
-function normalizeRubyGap(value: unknown, fallback: number): number {
+/** The ruby offset within RUBY_GAP_MIN..RUBY_GAP_MAX (a value that is not a finite number: the fallback, the default 0). Before 1.6.0 Y2 the range was -5..5; a negative value was drawn as 0 (a padding), so the look of vertical writing does not change. */
+export function normalizeRubyGap(value: unknown, fallback: number = DEFAULT_V2_SETTINGS.common.rubyVerticalGap): number {
 	const num = Number(value);
 	if (!Number.isFinite(num)) {
 		return fallback;
@@ -1202,20 +1142,10 @@ function normalizeRubyGap(value: unknown, fallback: number): number {
 	return num;
 }
 
-function normalizeImeOffset(
-	value: unknown,
-	fallback: number,
-	relativeRange = IME_OFFSET_RELATIVE_RANGE,
-): number {
-	const num = Number(value);
-	if (!Number.isFinite(num)) {
-		return fallback;
-	}
-	const min = fallback - relativeRange;
-	const max = fallback + relativeRange;
-	if (num < min) return min;
-	if (num > max) return max;
-	return num;
+/** 1.6.0 Y2 (D-Y-3, D-Y-5): the two saved keys of the ruby offset for a value (the slider's, or the saved rubyVerticalGap): the same value in both (the horizontal key is kept for data.json, the old `-v - 1` is gone). */
+export function rubyGapSettings(value: unknown): Pick<CommonSettings, "rubyVerticalGap" | "rubyHorizontalGap"> {
+	const gap = normalizeRubyGap(value);
+	return { rubyVerticalGap: gap, rubyHorizontalGap: gap };
 }
 
 function normalizeSoTTypewriterOffsetRatio(value: unknown): number {

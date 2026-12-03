@@ -116,8 +116,8 @@ function splitFontList(list: string): string[] {
 }
 
 /**
- * The class a view puts on its root while the heading font is "as Obsidian's" (`OBSIDIAN_HEADING_FONT`): the rules for the heading lines (styles.css for the old writing mode, the stylesheet of the new
- * writing mode) then give each level its own variable, `font-family: var(--hN-font, <the body font>)`: h2 gets Obsidian's h2 font, and a level whose `--hN-font` is `inherit` (Obsidian's default) gets
+ * The class a view puts on its root while the heading font is "as Obsidian's" (`OBSIDIAN_HEADING_FONT`): the rules for the heading lines (the stylesheet of the writing mode, and styles.css for the page
+ * viewer) then give each level its own variable, `font-family: var(--hN-font, <the body font>)`: h2 gets Obsidian's h2 font, and a level whose `--hN-font` is `inherit` (Obsidian's default) gets
  * the body font. (A custom property in between would not do: an `inherit` in it is taken as the CSS keyword for the custom property itself, and the level would fall back to h1's font.)
  */
 export const HEADING_FONT_OBSIDIAN_CLASS = "tategaki-heading-font-obsidian";

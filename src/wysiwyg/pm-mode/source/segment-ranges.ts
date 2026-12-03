@@ -2,7 +2,7 @@
 // Local changes: Replace methods/this with exported pure functions.
 // Local changes: Remove redundant non-null assertions on bounds-checked indexes (lint).
 import type { HiddenRange, RenderSegment, RubyRange, LinkRange } from "./types";
-import type { TcyRange } from "../../sot/sot-inline-tcy";
+import type { TcyRange } from "./inline-tcy";
 export function mergeRanges(ranges: HiddenRange[]): HiddenRange[] {
 	if (ranges.length <= 1) return ranges;
 	const sorted = ranges

@@ -4,7 +4,7 @@
 // Local changes (1.5.0 A3d F4): a list line's depth is the model's (`lineListDepth`: the count of the items it belongs to, `list-tree.ts`); the blanks it has itself (`computeIndentDepth`) are the depth only where the model has none.
 // Local changes (M1-7): The footnote-definition branch (V:3881-3882) no longer hides the label or marks a box: a definition line (`[^1]: note`, `[注]: text`) shows every
 // character and carries only `dataset.definitionLabel` (the range of its `[label]:`, which the display dims). `definitionLine` is the pure judgement of it (V's own two regexes).
-import type { SoTLineModelState } from "../../sot/sot-line-model";
+import type { LineModelState } from "./line-block-kinds";
 import type { BlockLineDecoration, HiddenRange, SourceLine } from "./types";
 
 /**
@@ -30,7 +30,7 @@ export function definitionLabelRange(dataset: Readonly<Record<string, string | u
 
 export function computeLineDecoration(
 	{ lineIndex, lineFrom: absFrom, lineText }: SourceLine,
-	model: SoTLineModelState,
+	model: LineModelState,
 ): BlockLineDecoration {
 	const absTo = absFrom + lineText.length;
 	const classes: string[] = [];

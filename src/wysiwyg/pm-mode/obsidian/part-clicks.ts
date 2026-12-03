@@ -1,6 +1,6 @@
 // New for 1.5.0 A3d (D-A3d-1 to D-A3d-5). The clicks of the display that are not a caret's: a Mod+click on a link opens it. (A click on the title of a collapsible callout is Obsidian's: its renderer folds and unfolds it, and
 // switches what the fold shows; the first version of this file folded it itself, with a class only, which Obsidian's own handler then did not follow: A3d round 2, D-A3d-42.)
-// Not in the legacy writing mode's way (it listens in its own pointer handler: `sot-pointer.ts`); here one listener of the view's element, in the capture phase. Nothing here selects or writes:
+// Not in V's way (it listens in its own pointer handler: `sot-pointer.ts`); here one listener of the view's element, in the capture phase. Nothing here selects or writes:
 // the pointer lending does not lend a press with Mod (`lendsPointer`), so the selection is where CodeMirror has it.
 import { Keymap, Notice, type App } from "obsidian";
 import { t } from "../../../shared/i18n";

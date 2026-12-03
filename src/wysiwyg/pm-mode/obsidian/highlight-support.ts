@@ -13,7 +13,8 @@ export function nextHighlightName(kind: "preedit" | "range"): string {
 }
 
 export function highlightWindow(element: Element): HighlightWindow {
-	const win = element.ownerDocument.defaultView;
+	// (1.6.0 S3, D-S3-4: read as unknown: the newer DOM typings the review lints with have `CSS.highlights` and `Highlight` on the window, where an assertion of the window to `HighlightWindow` is unnecessary; the build's need it)
+	const win: unknown = element.ownerDocument.defaultView;
 	if (!win) throw new Error("PM mode: no window for the highlight");
 	return win as HighlightWindow;
 }
@@ -29,6 +30,7 @@ export function highlightsSupported(win: HighlightWindow): boolean {
 export function appendHighlightStyle(treeRoot: Node, css: string, marker: string): HTMLStyleElement {
 	const doc = treeRoot.nodeType === 9 ? (treeRoot as Document) : treeRoot.ownerDocument;
 	if (!doc) throw new Error("PM mode: no document for the highlight style");
+	// (1.6.0 S3: kept as `createElement`: Obsidian's `createEl("style")` is an Error of the community review's lint, `obsidianmd/no-forbidden-elements`, and these rules cannot go to styles.css)
 	const style = doc.createElement("style");
 	style.dataset[marker] = "true";
 	style.textContent = css;

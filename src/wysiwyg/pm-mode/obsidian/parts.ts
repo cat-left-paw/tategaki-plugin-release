@@ -9,6 +9,7 @@ import { t } from "../../../shared/i18n";
 import { parseFrontmatterBlock, type FrontmatterData } from "../../../shared/frontmatter";
 import type { TategakiV2Settings } from "../../../types/settings";
 import type { PmModePartHandle, PmModePartRenderer, PmModePartRequest } from "../pm/slot-parts";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 export interface PmModeObsidianEnv {
 	readonly app: App;
@@ -19,7 +20,7 @@ export interface PmModeObsidianEnv {
 type MarkdownWidgetKind = "math" | "callout" | "table" | "deflist";
 
 function el<K extends keyof HTMLElementTagNameMap>(part: HTMLElement, tag: K, className?: string): HTMLElementTagNameMap[K] {
-	const element = part.ownerDocument.createElement(tag);
+	const element = windowDomHelpers(part.ownerDocument).createEl(tag);
 	if (className) element.className = className;
 	return element;
 }

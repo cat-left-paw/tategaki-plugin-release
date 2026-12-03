@@ -5,9 +5,7 @@ type ToolbarDisplaySettings = Pick<TategakiV2Settings, "autoHideToolbar" | "tool
 
 export interface CommandUiAdapter {
 	app: App;
-	isReadOnly?: () => boolean;
 	hasSelection?: () => boolean;
-	isInlineSelectionAllowed?: () => boolean;
 
 	getWritingMode?: () => WritingMode;
 	toggleWritingMode?: () => void;
@@ -49,9 +47,7 @@ export interface CommandUiAdapter {
 	insertRuby?: () => void;
 	toggleTcy?: () => void;
 	isTcyActive?: () => boolean;
-	insertTcy?: () => void;
 	insertHorizontalRule?: () => void;
-	clearTcy?: () => void;
 	clearFormatting?: () => void;
 
 	toggleSourceMode?: () => void;
@@ -70,15 +66,8 @@ export interface CommandUiAdapter {
 	};
 	toggleReadingMode?: () => void;
 	isReadingMode?: () => boolean;
-	toggleAuxiliary?: () => void;
-	isAuxiliaryEnabled?: () => boolean;
-	toggleCeImeMode?: () => void;
-	isCeImeMode?: () => boolean;
 	openFileSwitcher?: () => void | Promise<void>;
 
-	cut?: () => void | Promise<void>;
-	copy?: () => void | Promise<void>;
-	paste?: () => void | Promise<void>;
 	selectAll?: () => void;
 
 	toggleTypewriterScroll?: () => void | Promise<void>;
@@ -89,16 +78,9 @@ export interface CommandUiAdapter {
 	isTypewriterCurrentLineHighlightEnabled?: () => boolean;
 	toggleTypewriterNonFocusDim?: () => void | Promise<void>;
 	isTypewriterNonFocusDimEnabled?: () => boolean;
-	/**
-	 * Typewriter 系機能が現在のモードで利用可能か。
-	 * 保存値ではなく、source mode / plain text view / 段落プレーン編集など
-	 * 「現在は使えない」状態を示す実効フラグ。未定義のときは利用可能扱い。
-	 */
-	isTypewriterAvailable?: () => boolean;
 
 	/**
-	 * 1.5.0 A1a: why a command cannot be used now (null: it can). The toolbar shows the button disabled, and a menu item the same. The old writing mode's adapter has none (its buttons and items are as
-	 * they were). `command` is the toolbar button's id (`data-command`; the menu item has the same id). A1f: the menu's item never has the reason in its name (it is disabled and says nothing); the
+	 * 1.5.0 A1a: why a command cannot be used now (null: it can). The toolbar shows the button disabled, and a menu item the same. `command` is the toolbar button's id (`data-command`; the menu item has the same id). A1f: the menu's item never has the reason in its name (it is disabled and says nothing); the
 	 * toolbar's label has it, except where `commandDisabledReasonShown` says it has not.
 	 */
 	commandDisabledReason?: (command: string) => string | null;

@@ -10,9 +10,10 @@
 //   or held text is on the input surface, the surface's text rects join the candidates (V's `usePendingCaret`: its pending spacer's rects), so the band follows the line the composing text is on.
 //   The reads (`lineVisualRects`, the caret and the line's boxes) are done by the caller before any write. Round 2 (P3-6): `lineVisualRects` takes the font size that decides "the same visual line"
 //   from the caller, which passes the root's (V's `getEffectiveFontSize()`), as V does.
-import { resolveSoTCurrentLineDisplayRect, resolveSoTCurrentLineVisualRect, resolveSoTCurrentLineVisualRectCandidates } from "../../sot/sot-current-line-visual";
+import { resolveCurrentLineDisplayRect, resolveCurrentLineVisualRect, resolveCurrentLineVisualRectCandidates } from "./current-line-visual";
 import type { ContentOrigin } from "./content-coordinates";
 import type { PlacementRect } from "./surface-placement";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** The text nodes of a line that carry body text: not the readings of a Ruby (`rt`, `rp`). */
 function bodyTextNodes(line: HTMLElement): Text[] {
@@ -85,9 +86,9 @@ export interface CurrentLineBox { readonly left: number; readonly top: number; r
  */
 export function currentLineRect(input: { line: HTMLElement; lineRects: DOMRect[]; surfaceRects: DOMRect[]; caret: PlacementRect; lineBox: DOMRect; writingMode: string; fontSize: number; lineHeight: number; origin: ContentOrigin }): CurrentLineBox | null {
 	const caret = new DOMRect(input.caret.left, input.caret.top, input.caret.right - input.caret.left, input.caret.bottom - input.caret.top);
-	const candidates = resolveSoTCurrentLineVisualRectCandidates({ lineVisualRects: input.lineRects, pendingLineVisualRects: input.surfaceRects, usePendingCaret: input.surfaceRects.length > 0 });
-	const visualRect = resolveSoTCurrentLineVisualRect({ lineVisualRects: candidates, caretRect: caret });
-	const rect = resolveSoTCurrentLineDisplayRect({ visualRect, lineRect: input.lineBox, caretRect: caret, writingMode: input.writingMode, fontSize: input.fontSize, lineHeight: input.lineHeight });
+	const candidates = resolveCurrentLineVisualRectCandidates({ lineVisualRects: input.lineRects, pendingLineVisualRects: input.surfaceRects, usePendingCaret: input.surfaceRects.length > 0 });
+	const visualRect = resolveCurrentLineVisualRect({ lineVisualRects: candidates, caretRect: caret });
+	const rect = resolveCurrentLineDisplayRect({ visualRect, lineRect: input.lineBox, caretRect: caret, writingMode: input.writingMode, fontSize: input.fontSize, lineHeight: input.lineHeight });
 	if (!rect || !(rect.width >= 0) || !(rect.height >= 0)) return null;
 	const { origin } = input;
 	return { left: (rect.left - origin.x) / origin.scale, top: (rect.top - origin.y) / origin.scale, width: rect.width / origin.scale, height: rect.height / origin.scale };
@@ -95,7 +96,7 @@ export function currentLineRect(input: { line: HTMLElement; lineRects: DOMRect[]
 
 /** The band's element: a child of the scrolling element under the range layer (z-index 0), written with changed values only. */
 export function createCurrentLineOverlay(scrollHost: HTMLElement) {
-	const element = scrollHost.ownerDocument.createElement("div");
+	const element = windowDomHelpers(scrollHost.ownerDocument).createDiv();
 	element.className = "tategaki-pm-current-line";
 	element.setAttribute("aria-hidden", "true");
 	element.dataset.shown = "off";

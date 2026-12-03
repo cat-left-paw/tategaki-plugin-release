@@ -5,7 +5,7 @@
 // a one-line block as well. Nyoze's `paragraphPlainMode.ts` is not copied (its blocks are only paragraphs, headings, code blocks and HTML, and it reads the note again to write back); its form is followed.
 // A plan is a value: the one change to write (the block's source range `[from, to)` replaced by the field's text: the plain replacement of A2, `source-raw.ts`) and where the field opens next, in the offsets of the
 // note after that write. The write itself is the owner's (`PmModeSourceOwner.runPlainEdit`).
-import { resolveSoTFocusBlockForLineIndex, type SoTFocusBlockKind, type SoTFocusBlockResolverState } from "../../sot/sot-focus-block-resolver";
+import { resolveFocusBlockForLineIndex, type FocusBlockKind, type FocusBlockResolverState } from "../source/focus-block-resolver";
 import type { PmModeDocumentState } from "../pm/document-state";
 import type { SourceChange } from "./source-change";
 
@@ -14,7 +14,7 @@ export type PlainEditState = Pick<PmModeDocumentState, "source" | "lines" | "lin
 
 /** The block the field is opened on: its lines, its source range and its text. */
 export interface PlainEditBlock {
-	readonly kind: SoTFocusBlockKind;
+	readonly kind: FocusBlockKind;
 	readonly startLine: number;
 	readonly endLine: number;
 	/** The source range `[from, to)`: from the start of the first line to the end of the last (the line break after it is not in it). */
@@ -25,7 +25,7 @@ export interface PlainEditBlock {
 	readonly multi: boolean;
 }
 
-const MULTI_LINE_KINDS: ReadonlySet<SoTFocusBlockKind> = new Set<SoTFocusBlockKind>(["callout", "table", "deflist", "code-block", "math-block", "frontmatter-block"]);
+const MULTI_LINE_KINDS: ReadonlySet<FocusBlockKind> = new Set<FocusBlockKind>(["callout", "table", "deflist", "code-block", "math-block", "frontmatter-block"]);
 
 /**
  * 1.5.0 A5 (D-A5-8): the level (1 to 6) of the heading that a field's text is, read as the display reads a heading line (`#` marks at the start, up to three spaces before them, then a space or the end of the line), or null. The field of a
@@ -37,13 +37,13 @@ export function plainEditHeadingLevel(text: string): number | null {
 }
 
 /** The state of the line model the block resolver reads (the same fields `obsidian/focus-block.ts` gives it for the visual focus). */
-function resolverState(state: PlainEditState): SoTFocusBlockResolverState {
+function resolverState(state: PlainEditState): FocusBlockResolverState {
 	const model = state.lineModel;
 	return {
 		lineBlockKinds: model.lineBlockKinds, lineCodeBlockPart: model.lineCodeBlockPart, lineMathBlockStart: model.lineMathBlockStart, lineMathBlockEnd: model.lineMathBlockEnd,
 		lineCalloutBlockStart: model.lineCalloutBlockStart, lineCalloutBlockEnd: model.lineCalloutBlockEnd, lineTableBlockStart: model.lineTableBlockStart, lineTableBlockEnd: model.lineTableBlockEnd,
 		lineDeflistBlockStart: model.lineDeflistBlockStart, lineDeflistBlockEnd: model.lineDeflistBlockEnd, lineHeadingSectionEnd: model.lineHeadingSectionEnd, lineHeadingHiddenBy: model.lineHeadingHiddenBy,
-		lineRanges: state.lineRanges as SoTFocusBlockResolverState["lineRanges"],
+		lineRanges: state.lineRanges as FocusBlockResolverState["lineRanges"],
 	};
 }
 
@@ -62,7 +62,7 @@ export function plainEditLineAt(state: Pick<PlainEditState, "lineRanges">, offse
 /** D-A3c-2: the block that holds line `line`, or null where there is none (a line a folded heading hides, a line with no kind the resolver knows, a line that is not there). */
 export function resolvePlainEditBlock(state: PlainEditState, line: number): PlainEditBlock | null {
 	if (!Number.isInteger(line) || line < 0 || line >= state.lineRanges.length) return null;
-	const resolved = resolveSoTFocusBlockForLineIndex(resolverState(state), line);
+	const resolved = resolveFocusBlockForLineIndex(resolverState(state), line);
 	if (!resolved) return null;
 	// (the resolver reads a run of paragraph lines as one block for the visual focus; the field is opened on the one line, as the old writing mode's is)
 	const single = resolved.kind === "paragraph" || resolved.kind === "heading";

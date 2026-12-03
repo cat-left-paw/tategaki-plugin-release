@@ -18,7 +18,7 @@
 //   root's own font size, V's `getEffectiveFontSize()`, not by the caret line's (a heading's or a code block's font size must not change what one visual line is).
 import type { SurfaceState } from "../input/surface-state";
 import type { PmModeDisplay } from "../pm/view";
-import type { SoTFocusVisualState } from "../../sot/sot-focus-visual-state";
+import type { FocusVisualState } from "./focus-visual-state";
 import { readDisplayCaret, type DisplayCaret } from "./display-geometry";
 import { readContentOrigin } from "./content-coordinates";
 import type { ViewRoot } from "./composed-tree";
@@ -29,6 +29,7 @@ import { createTypewriter, planTypewriterFollow, tailSpacerExtent, type Typewrit
 import type { PmModeDisplaySettings } from "./display-settings";
 import type { InputSurface, SurfaceRecord } from "./input-surface";
 import type { PlacementRect } from "./surface-placement";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** The scrolling element's attribute that says which parts of the visual focus the CSS draws (`dim`, `block`). */
 export const FOCUS_ATTRIBUTE = "data-tategaki-pm-focus";
@@ -37,7 +38,7 @@ export const NATIVE_CARET_HIDDEN_ATTRIBUTE = "data-tategaki-pm-caret-hidden";
 
 /** The element of the tail spacer (given to the display as `createTailSpacer`, R2-6): its length along the lines' direction of travel is written with Obsidian's `setCssStyles`. */
 export function createTailSpacerElement(ownerDocument: Document, extent: number): HTMLElement {
-	const spacer = ownerDocument.createElement("div");
+	const spacer = windowDomHelpers(ownerDocument).createDiv();
 	spacer.className = "tategaki-pm-tail-spacer";
 	spacer.setAttribute("aria-hidden", "true");
 	spacer.setCssStyles({ blockSize: `${extent}px` });
@@ -45,7 +46,7 @@ export function createTailSpacerElement(ownerDocument: Document, extent: number)
 }
 
 /**
- * The visual focus (the other lines dimmed, the focused block tinted): V's `resolveSoTFocusVisualState` for the CodeMirror selection and the display's state. It is decided when the selection is
+ * The visual focus (the other lines dimmed, the focused block tinted): V's `resolveFocusVisualState` for the CodeMirror selection and the display's state. It is decided when the selection is
  * synced (`prepare`, before the display's own selection update, so that update draws it) and when the settings change; it reads no geometry and needs no frame. It also owns the colors
  * the CSS reads (the focus's, and the band's, which `display-visuals` draws), written only when the settings changed.
  */
@@ -57,7 +58,7 @@ export function createFocusVisual(options: {
 	settings(): PmModeDisplaySettings;
 }) {
 	const { display, scrollHost } = options;
-	let flags = "", visual: SoTFocusVisualState | null = null, written: PmModeDisplaySettings | null = null, destroyed = false;
+	let flags = "", visual: FocusVisualState | null = null, written: PmModeDisplaySettings | null = null, destroyed = false;
 	const counts = { prepared: 0 };
 	const writeColors = (settings: PmModeDisplaySettings): void => {
 		if (written === settings) return;
@@ -88,7 +89,7 @@ export function createFocusVisual(options: {
 		/** Draw the decorations `prepare` set, if no display update has (a move inside the same block, a settings change). */
 		flush(): void { if (!destroyed && !display.view.isDestroyed) display.flushFocus(); },
 		/** V's focus state as of the last `prepare` (the band reads `active`, `currentLineHighlightEnabled` and `currentLineIndex`). */
-		get visual(): SoTFocusVisualState | null { return visual; },
+		get visual(): FocusVisualState | null { return visual; },
 		get flags(): string { return flags; },
 		counters: () => ({ ...counts }),
 		destroy(): void {
@@ -109,12 +110,12 @@ export function createDisplayVisuals(options: {
 	/** CodeMirror's main selection (source offsets), the selection of record. */
 	selection(): { anchor: number; head: number } | null;
 	/** V's focus state, as decided at the last selection sync (the band's condition). */
-	focus(): SoTFocusVisualState | null;
+	focus(): FocusVisualState | null;
 	state(): SurfaceState;
-	/** A pointer gesture is going on (the surface lends the focus). */
-	isLent(): boolean;
+	/** A pointer gesture is going on (the surface lends the focus). (`this: void` here and in `settings`, 1.6.0 S3: both are handed on to Typewriter and called alone) */
+	isLent(this: void): boolean;
 	affinity(): "head" | "end";
-	settings(): PmModeDisplaySettings;
+	settings(this: void): PmModeDisplaySettings;
 	isEligible(): boolean;
 	/** 1.5.0 A3d R3 (D-A3d-17): the note's own editor has the focus (and the surface and the paragraph plain editing's field do not): the caret and the band are drawn for it, with none of what belongs to the surface. */
 	noteLive?(): boolean;

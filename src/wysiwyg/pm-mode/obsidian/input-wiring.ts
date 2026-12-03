@@ -35,17 +35,17 @@ export interface PmModeInputDeps {
 	rangeDisplay: RangeDisplayMode;
 	/** M3c: what the pseudo caret, the current line band, the visual focus and Typewriter read from the settings (`display-settings.ts`). */
 	displaySettings: PmModeDisplaySettings;
-	/** Put the display selection back in line with CodeMirror's. */
-	resync(): void;
+	/** Put the display selection back in line with CodeMirror's. (`this: void` here, in `onRevealPosition` and `preeditDisplay`, 1.6.0 S3: they are handed on and called alone; the session's are arrow functions) */
+	resync(this: void): void;
 	/** J28: keep the committed caret line at the reveal position through the following chunk resizes. */
-	onRevealPosition?(line: HTMLElement, startOffset: number, scale: number): void;
+	onRevealPosition?(this: void, line: HTMLElement, startOffset: number, scale: number): void;
 	/** 1.5.0 A5 (D-A5-9): the box of the outline list while it is open over the display (the caret is shown to the left of it). */
 	revealObscured?(): DOMRect | null;
 	/** 1.5.0 A5 (D-A5-11): what the button "Discard composition" of a notice runs, or null where the composition cannot be discarded (the view's `PmModeCompositionRecovery.offerFromNotice`); asked when the notice is made. */
 	offerDiscard?(): (() => void) | null;
 	isActive?(): boolean;
 	/** M4b (D-M4-8): the setting "display while composing" (push the following text aside, or draw over it); the surface reads it when a composition starts. */
-	preeditDisplay?(): PreeditDisplay;
+	preeditDisplay?(this: void): PreeditDisplay;
 	record?: SurfaceRecord;
 	/** 1.5.0 A1a: the shared menu's items after Copy, Cut and Paste (the view's commands). */
 	commandMenu?: (menu: Menu) => void;

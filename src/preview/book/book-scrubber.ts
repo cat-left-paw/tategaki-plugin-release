@@ -15,6 +15,7 @@ import {
 	resolveScrubberKeyAction,
 	scrubberAriaProps,
 } from "./scrubber";
+import { windowDomHelpers } from "../../shared/dom-helpers";
 
 export interface BookScrubberHost {
 	writingMode: WritingMode;
@@ -48,18 +49,20 @@ export class BookScrubber {
 
 	constructor(doc: Document, host: BookScrubberHost, text: BookScrubberText) {
 		this.host = host;
-		this.element = doc.createElement("div");
+		this.element = windowDomHelpers(doc).createDiv();
 		this.element.className = SCRUBBER_ZONE_CLASS;
-		this.rail = doc.createElement("div");
+		this.rail = windowDomHelpers(doc).createDiv();
 		this.rail.className = "tategaki-book-scrubber-rail";
 		this.rail.setAttribute("role", "slider");
 		this.rail.setAttribute("aria-orientation", "horizontal");
 		this.rail.setAttribute("aria-label", text.ariaLabel);
+		// (1.6.0 X2, D-X-7: Obsidian shows the label as a tooltip; above the rail, its tail pointing down to it, not below at the window's edge)
+		this.rail.setAttribute("data-tooltip-position", "top");
 		this.rail.tabIndex = 0;
-		this.thumb = doc.createElement("div");
+		this.thumb = windowDomHelpers(doc).createDiv();
 		this.thumb.className = "tategaki-book-scrubber-thumb";
 		this.rail.appendChild(this.thumb);
-		this.label = doc.createElement("div");
+		this.label = windowDomHelpers(doc).createDiv();
 		this.label.className = "tategaki-book-scrubber-label";
 		this.label.setAttribute("aria-hidden", "true");
 		this.element.append(this.rail, this.label);

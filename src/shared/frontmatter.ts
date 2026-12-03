@@ -1,6 +1,8 @@
+import { parseYaml } from "obsidian";
+
 /**
  * フロントマター表示用データ型
- * （sot-wysiwyg-view-frontmatter.ts の FrontmatterData と同一構造）
+ * （執筆モードの parts.ts が使う）
  */
 export interface FrontmatterData {
 	title?: string;
@@ -16,21 +18,16 @@ export interface FrontmatterData {
 const FRONTMATTER_REGEX = /^---\s*\n([\s\S]*?)\n---\s*\n/;
 
 /**
- * Obsidian の parseYaml を動的に取得する。
- * ts-node テスト環境では obsidian モジュールが存在しないため、
- * require に失敗した場合は null を返す。
+ * Obsidian の parseYaml。試験の obsidian の代わり（tests/playwright/support/ の stub）には無いものがあるので、
+ * 関数でなければ null を返す（呼ぶ側は自前の読み方に切り替える）。
+ * （1.6.0 S3, D-S3-3: 前は require で遅れて読んでいた。frontmatter.ts を読む code と試験は、どれも obsidian か
+ * その代わりを読めるので、ふつうの import にした）
  */
 function getObsidianParseYaml(): ((yaml: string) => unknown) | null {
-	try {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires -- obsidian is loaded lazily because the module does not exist in the ts-node test environment
-		const obs = require("obsidian") as Record<string, unknown>;
-		const fn = obs.parseYaml;
-		return typeof fn === "function"
-			? (fn as (yaml: string) => unknown)
-			: null;
-	} catch {
-		return null;
-	}
+	const fn: unknown = parseYaml;
+	return typeof fn === "function"
+		? (fn as (yaml: string) => unknown)
+		: null;
 }
 
 /**
@@ -40,7 +37,7 @@ function getObsidianParseYaml(): ((yaml: string) => unknown) | null {
 function toDisplayString(value: unknown): string | undefined {
 	if (value === null || value === undefined) return undefined;
 	if (typeof value === "string") return value;
-	return String(value as string | number | boolean);
+	return String(value);
 }
 
 /**

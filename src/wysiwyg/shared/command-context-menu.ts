@@ -10,8 +10,6 @@ type SubmenuCapableItem = MenuItem & { setSubmenu?: () => Menu };
 
 export class CommandContextMenu {
 	private adapter: CommandUiAdapter;
-	/** 1.5.0 A1a: the new writing mode puts its own Cut, Copy and Paste first (its clipboard code); the shared menu then adds only the rest. */
-	private ownsClipboardItems: boolean;
 
 	/**
 	 * 1.5.0 A1f (F2): whether the headings may go in a submenu now (asked each time the menu is made; absent: they may). The new writing mode says no in a popout window: the Escape that closes only a submenu
@@ -19,18 +17,9 @@ export class CommandContextMenu {
 	 */
 	private submenusAllowed: () => boolean;
 
-	constructor(adapter: CommandUiAdapter, options: { ownsClipboardItems?: boolean; submenus?: () => boolean } = {}) {
+	constructor(adapter: CommandUiAdapter, options: { submenus?: () => boolean } = {}) {
 		this.adapter = adapter;
-		this.ownsClipboardItems = options.ownsClipboardItems === true;
 		this.submenusAllowed = options.submenus ?? (() => true);
-	}
-
-	show(event: MouseEvent): void {
-		event.preventDefault();
-		event.stopPropagation();
-		const menu = new Menu();
-		this.fill(menu);
-		menu.showAtPosition({ x: event.clientX, y: event.clientY });
 	}
 
 	/** 1.5.0 A1a: the items of the menu, put into a menu the caller made (the new writing mode shows the menu itself, with its own Escape and focus handling). */
@@ -47,7 +36,7 @@ export class CommandContextMenu {
 	}
 
 	private buildMenu(menu: Menu): void {
-		this.addClipboardSection(menu);
+		this.addSelectAll(menu);
 		this.addInlineSection(menu);
 		this.addHeadingSection(menu);
 		this.addBlockSection(menu);
@@ -55,62 +44,24 @@ export class CommandContextMenu {
 		this.addClearSection(menu);
 	}
 
-	private addClipboardSection(menu: Menu): void {
-		let added = false;
-		const hasSelection = this.adapter.hasSelection?.() ?? false;
-		if (this.adapter.cut && !this.ownsClipboardItems) {
-			menu.addItem((item) => {
-				item.setTitle(t("common.cut"))
-					.setIcon("scissors")
-					.setDisabled(!hasSelection)
-					.onClick(() => {
-						void this.adapter.cut?.();
-					});
-			});
-			added = true;
-		}
-		if (this.adapter.copy && !this.ownsClipboardItems) {
-			menu.addItem((item) => {
-				item.setTitle(t("common.copy"))
-					.setIcon("copy")
-					.setDisabled(!hasSelection)
-					.onClick(() => {
-						void this.adapter.copy?.();
-					});
-			});
-			added = true;
-		}
-		if (this.adapter.paste && !this.ownsClipboardItems) {
-			menu.addItem((item) => {
-				item.setTitle(t("common.paste"))
-					.setIcon("clipboard-paste")
-					.onClick(() => {
-						void this.adapter.paste?.();
-					});
-			});
-			added = true;
-		}
-		if (this.adapter.selectAll) {
-			const reason = this.disabledReason("selectAll");
-			menu.addItem((item) => {
-				item.setTitle(t("common.selectAll"))
-					.setIcon("select-all")
-					.setDisabled(reason !== null)
-					.onClick(() => {
-						this.adapter.onCommandInvoked?.("selectAll", "menu");
-						this.adapter.selectAll?.();
-					});
-			});
-			added = true;
-		}
-		if (added) {
-			menu.addSeparator();
-		}
+	/** (Cut, Copy and Paste are the writing mode's own items, put before these: its clipboard code.) */
+	private addSelectAll(menu: Menu): void {
+		if (!this.adapter.selectAll) return;
+		const reason = this.disabledReason("selectAll");
+		menu.addItem((item) => {
+			item.setTitle(t("common.selectAll"))
+				.setIcon("select-all")
+				.setDisabled(reason !== null)
+				.onClick(() => {
+					this.adapter.onCommandInvoked?.("selectAll", "menu");
+					this.adapter.selectAll?.();
+				});
+		});
+		menu.addSeparator();
 	}
 
 	private addInlineSection(menu: Menu): void {
 		const hasSelection = this.adapter.hasSelection?.() ?? false;
-		const inlineAllowed = this.adapter.isInlineSelectionAllowed?.() ?? true;
 		const items = [
 			{
 				id: "bold",
@@ -157,7 +108,7 @@ export class CommandContextMenu {
 				menuItem
 					.setTitle(item.title)
 					.setIcon(item.icon)
-					.setDisabled(!hasSelection || !inlineAllowed || reason !== null)
+					.setDisabled(!hasSelection || reason !== null)
 					.onClick(() => {
 						this.adapter.onCommandInvoked?.(item.id, "menu");
 						item.action?.();
@@ -176,7 +127,7 @@ export class CommandContextMenu {
 	private addHeadingSection(menu: Menu): void {
 		if (!this.adapter.setHeading) return;
 		const currentLevel = this.adapter.getHeadingLevel?.() ?? 0;
-		// 1.5.0 A1c: an adapter that says a command cannot be used now (the new writing mode) has the items disabled; the old writing mode's adapter says nothing
+		// 1.5.0 A1c: an adapter that says a command cannot be used now (the new writing mode) has the items disabled
 		const reason = this.disabledReason("heading");
 		// An item of the submenu closes the whole menu once it has run: Obsidian closes only the submenu for the key (Enter), and the mouse's click leaves the parent to its click-outside check; closing the
 		// parent here makes both the same, and lets the menu's owner (the new writing mode gives the focus back when the menu is closed) know that the choosing is over.
@@ -282,14 +233,12 @@ export class CommandContextMenu {
 		let added = false;
 		if (this.adapter.insertRuby) {
 			const hasSelection = this.adapter.hasSelection?.() ?? false;
-			const inlineAllowed =
-				this.adapter.isInlineSelectionAllowed?.() ?? true;
 			// 1.5.0 A1d: an adapter that says why a command cannot be used (the new writing mode) has it in the item's title
 			const reason = this.disabledReason("ruby");
 			menu.addItem((item) => {
 				item.setTitle(t("toolbar.rubyInsert"))
 					.setIcon("gem")
-					.setDisabled(!hasSelection || !inlineAllowed || reason !== null)
+					.setDisabled(!hasSelection || reason !== null)
 					.onClick(() => {
 						this.adapter.onCommandInvoked?.("ruby", "menu");
 						this.adapter.insertRuby?.();
@@ -297,15 +246,15 @@ export class CommandContextMenu {
 			});
 			added = true;
 		}
-		if (this.adapter.toggleTcy || this.adapter.insertTcy || this.adapter.clearTcy) {
+		if (this.adapter.toggleTcy) {
 			const active = this.isTcyActive(), reason = this.disabledReason("tcy");
 			menu.addItem((item) => {
 				item.setTitle(active ? t("toolbar.tcyClear") : t("toolbar.tcyInsert"))
 					.setIcon("square-arrow-right")
-					.setDisabled(this.isTcyDisabled() || reason !== null)
+					.setDisabled(!(this.adapter.hasSelection?.() ?? false) || reason !== null)
 					.onClick(() => {
 						this.adapter.onCommandInvoked?.("tcy", "menu");
-						this.toggleTcy();
+						this.adapter.toggleTcy?.();
 					});
 				if (active) {
 					item.setChecked(true);
@@ -337,28 +286,4 @@ export class CommandContextMenu {
 	private isTcyActive(): boolean {
 		return this.adapter.isTcyActive?.() ?? false;
 	}
-
-	private toggleTcy(): void {
-		if (this.adapter.toggleTcy) {
-			this.adapter.toggleTcy();
-			return;
-		}
-		if (this.isTcyActive()) {
-			this.adapter.clearTcy?.();
-			return;
-		}
-		this.adapter.insertTcy?.();
-	}
-
-	private isTcyDisabled(): boolean {
-		const hasSelection = this.adapter.hasSelection?.() ?? false;
-		const inlineAllowed = this.adapter.isInlineSelectionAllowed?.() ?? true;
-		if (!hasSelection || !inlineAllowed) return true;
-		if (this.adapter.toggleTcy) return false;
-		if (this.isTcyActive()) {
-			return !this.adapter.clearTcy;
-		}
-		return !this.adapter.insertTcy;
-	}
-
 }

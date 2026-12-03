@@ -6,8 +6,8 @@
 // from V's own collector; the decoration keeps those valid for the current setting.
 // Local changes (M1-7): A definition line (`[^1]: note`, `[注]: text`) shows its `[label]:` (and the blanks before it) as one plain run: none of the readers below looks at it, so
 // `[注]` is not a link, `[^1]` not a footnote reference and no Auto TCY candidate lies in it. Everything after the label is read as before, as if it were a line of its own.
-import type { SoTLineModelState } from "../../sot/sot-line-model";
-import { collectRenderableTcyRangesForLine, type TcyRange } from "../../sot/sot-inline-tcy";
+import type { LineModelState } from "./line-block-kinds";
+import { collectRenderableTcyRangesForLine, type TcyRange } from "./inline-tcy";
 import { computeLineDecoration, definitionLabelRange } from "./line-decoration";
 import { collectLinkRangesForLine } from "./inline-links";
 import { collectInlineMathRangesForLine } from "./inline-math";
@@ -22,7 +22,7 @@ const AUTO_TCY_WIDEST = { minDigits: 1, maxDigits: 4 };
 export interface AutoTcyCandidate { from: number; to: number; text: string }
 export interface LinePresentation { segments: RenderSegment[]; inlineWidgets: InlineWidget[]; autoTcy: AutoTcyCandidate[] }
 
-export function buildLinePresentation(line: SourceLine, model: SoTLineModelState, settings: RenderSettings): LinePresentation {
+export function buildLinePresentation(line: SourceLine, model: LineModelState, settings: RenderSettings): LinePresentation {
 	const { lineFrom: from, lineText: text, lineIndex } = line;
 	const to = from + text.length;
 	const plain: RenderSegment[] = text ? [{ from, to, text, classNames: ["tategaki-sot-run"] }] : [];
@@ -75,6 +75,6 @@ export function buildLinePresentation(line: SourceLine, model: SoTLineModelState
 	return { segments: [...prefix, ...applyTcyRangesToSegments(applyRubyRangesToSegments(applyLinkRangesToSegments(styled, links), rubies), tcys)], inlineWidgets, autoTcy };
 }
 
-export function buildLineSegments(line: SourceLine, model: SoTLineModelState, settings: RenderSettings): RenderSegment[] {
+export function buildLineSegments(line: SourceLine, model: LineModelState, settings: RenderSettings): RenderSegment[] {
 	return buildLinePresentation(line, model, settings).segments;
 }

@@ -1,5 +1,6 @@
 import { Platform, setIcon } from "obsidian";
 import type { ViewHeaderActionDefinition } from "../wysiwyg/shared/view-header-actions";
+import { windowDomHelpers } from "../shared/dom-helpers";
 
 /**
  * B3 (D-B3-2): the page viewer's five operations in one row above the book. They are in Obsidian's view header (`createViewHeaderActions`); this row is for the time the header is not shown
@@ -20,9 +21,9 @@ export const READING_ACTION_ROW_CLASS = "tategaki-reading-toolbar-row";
 
 export function createReadingActionRow(container: HTMLElement, definitions: readonly ViewHeaderActionDefinition[]): ReadingActionRow {
 	const doc = container.ownerDocument;
-	const row = doc.createElement("div");
+	const row = windowDomHelpers(doc).createDiv();
 	row.className = READING_ACTION_ROW_CLASS;
-	const left = doc.createElement("div");
+	const left = windowDomHelpers(doc).createDiv();
 	left.className = "tategaki-reading-toolbar-left contenteditable-toolbar";
 	// a phone's row scrolls sideways instead of wrapping
 	left.classList.add(Platform.isMobile || Platform.isMobileApp ? "tategaki-reading-toolbar-left-mobile" : "tategaki-reading-toolbar-left-desktop");
@@ -32,7 +33,7 @@ export function createReadingActionRow(container: HTMLElement, definitions: read
 
 	interface Entry { readonly def: ViewHeaderActionDefinition; readonly el: HTMLButtonElement; icon: string; label: string; active: boolean }
 	const entries: Entry[] = definitions.map(def => {
-		const el = doc.createElement("button");
+		const el = windowDomHelpers(doc).createEl("button");
 		el.className = "clickable-icon contenteditable-toolbar-button";
 		el.setAttribute("data-command", def.id);
 		const entry: Entry = { def, el, icon: "", label: "", active: false };

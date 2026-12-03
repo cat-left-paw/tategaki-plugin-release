@@ -1,7 +1,7 @@
 /**
  * M1-5 diagnostics: the measurement procedure (M1 design §8). It works on whatever view shows the sample —
- * the new mode, the current SoT mode (V), or none (the paired CodeMirror alone) — through `BenchHost`, so the
- * same procedure measures all three and also runs in headless Chromium.
+ * the writing mode, or none (the paired CodeMirror alone) — through `BenchHost`, so the same procedure measures
+ * both and also runs in headless Chromium.
  *
  * It only observes, except for:
  *  (1) closing and reopening the view, for the open timing;
@@ -20,7 +20,7 @@ import { AbortableWaits, BenchEntryCollector, FrameLoop } from "./observers";
 import { chooseScrollStart, round3, summarize, summarizeFrameTimestamps, summarizeLoaf, type FrameStats, type LoafSummary, type Summary } from "./stats";
 import type { PmModeRebuildTimings, PmModeSessionOpenTimings } from "../obsidian/session";
 
-export type BenchViewMode = "pm" | "sot" | "none";
+export type BenchViewMode = "pm" | "none";
 
 export interface BenchHost {
 	readonly win: Window;
@@ -31,12 +31,12 @@ export interface BenchHost {
 	fileMatches(): boolean;
 	/** The element that scrolls the view (none for "none"). Read again after a reopen. */
 	scrollElement(): HTMLElement | null;
-	/** Closes the view (synchronous). With `open`, for the open timing. */
-	close?(): void;
+	/** Closes the view (synchronous). With `open`, for the open timing. (`this: void` here and in the next two, 1.6.0 S3: they are handed on and called alone; the host's are arrow functions) */
+	close?(this: void): void;
 	/** Opens the view again for the same file; resolves when the open call returns. */
-	open?(): Promise<void>;
+	open?(this: void): Promise<void>;
 	/** The reopened view shows its content (lines drawn, no loading overlay). */
-	ready?(): boolean;
+	ready?(this: void): boolean;
 	/** The new mode's last rebuild stages. */
 	rebuildTimings?(): PmModeRebuildTimings | null;
 	/** The new mode's build stages of the view opened last. */

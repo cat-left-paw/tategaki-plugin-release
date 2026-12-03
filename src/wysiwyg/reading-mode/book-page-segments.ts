@@ -11,6 +11,7 @@
 
 import { parseHtmlToInertContainer } from "../../shared/html-fragment";
 import { htmlHasVisibleContent } from "./visible-content";
+import { windowDomHelpers } from "../../shared/dom-helpers";
 
 export interface BodySegment {
 	kind: "body";
@@ -251,7 +252,7 @@ function rebuildWrapper(
 	outerTemp: HTMLElement
 ): HTMLElement {
 	if (container === outerTemp) {
-		return doc.createElement("div");
+		return windowDomHelpers(doc).createDiv();
 	}
 
 	// container → outerTemp までの祖先チェーンを構築
@@ -266,7 +267,7 @@ function rebuildWrapper(
 	let outerWrapper: HTMLElement | null = null;
 	let innerWrapper: HTMLElement | null = null;
 	for (const ancestor of chain) {
-		const clone = doc.createElement(ancestor.tagName.toLowerCase());
+		const clone = windowDomHelpers(doc).createEl(ancestor.tagName.toLowerCase());
 		// クラスと属性をコピー
 		for (const attr of Array.from(ancestor.attributes)) {
 			clone.setAttribute(attr.name, attr.value);
@@ -280,7 +281,7 @@ function rebuildWrapper(
 		innerWrapper = clone;
 	}
 
-	return innerWrapper ?? doc.createElement("div");
+	return innerWrapper ?? windowDomHelpers(doc).createDiv();
 }
 
 /**
@@ -302,7 +303,7 @@ function getOuterHtml(
 		root = root.parentElement;
 	}
 	// outerTemp 相当のラッパーでさらに包む
-	const outerClone = doc.createElement("div");
+	const outerClone = windowDomHelpers(doc).createDiv();
 	for (const attr of Array.from(outerTemp.attributes)) {
 		outerClone.setAttribute(attr.name, attr.value);
 	}

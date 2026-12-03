@@ -13,9 +13,8 @@
     "strictNullChecks": true,
     "lib": [
       "DOM",
-      "ES5",
-      "ES6",
-      "ES7"
+      "DOM.Iterable",
+      "ES2022"
     ]
   },
   "include": [
@@ -26,7 +25,8 @@
     "legacy/**/*",
     "old/**/*",
     "tests/playwright/**/*",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "tools/**/*"
   ],
   "ts-node": {
     "transpileOnly": true,

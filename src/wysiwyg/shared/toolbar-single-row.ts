@@ -43,7 +43,8 @@ export class ToolbarSingleRow {
 		frame.classList.add(SINGLE_ROW_FRAME_CLASS);
 		const onWheel = (event: WheelEvent): void => {
 			const target = event.target;
-			const row = target instanceof Element ? target.closest<HTMLElement>(TOOLBAR_ROW_SELECTOR) : null;
+			// (1.6.0 Y1, D-Y-1: a popout window is another realm, where `instanceof Element` is false, so look at nodeType, as pm-mode's asElement does; written here, shared/ imports nothing from pm-mode/)
+			const row = target && (target as Node).nodeType === 1 ? (target as Element).closest<HTMLElement>(TOOLBAR_ROW_SELECTOR) : null;
 			if (!row) return;
 			const next = wheelToScrollLeft(row, event);
 			if (next === null) return;

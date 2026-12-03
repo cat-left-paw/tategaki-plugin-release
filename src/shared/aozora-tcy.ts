@@ -107,21 +107,6 @@ export function collectAutoTcyRanges(
 	return ranges;
 }
 
-export function buildAozoraTcyText(text: string): string {
-	return `${TCY_START_MARK}${text}${TCY_END_MARK}`;
-}
-
-export function stripAozoraTcySyntax(text: string): string {
-	if (!text) return text;
-	const regex = createAozoraTcyRegExp();
-	return text.replace(regex, (_match, ...args) => {
-		const groups = args[args.length - 1] as
-			| Record<string, string | undefined>
-			| undefined;
-		return groups?.body ?? _match;
-	});
-}
-
 export function convertAozoraTcySyntaxToHtml(html: string): string {
 	if (!html) return html;
 	const regex = createAozoraTcyRegExp();

@@ -5,6 +5,8 @@
 //   it as the element's own style, which is what is read here). The canvas text properties newer than the repo's DOM typings (`fontStretch`, `letterSpacing`, `wordSpacing`) are typed here.
 //   Comments in English; the repo's style (tabs, semicolons, double quotes).
 
+import { windowDomHelpers } from "../../../shared/dom-helpers";
+
 type TextContext = CanvasRenderingContext2D & { fontStretch: string; letterSpacing: string; wordSpacing: string };
 
 /**
@@ -26,7 +28,8 @@ export function createShortPreeditShadow(element: HTMLElement) {
 			!/[!-~]/.test(text) || !/^[\x20-\x7e\r\n]+$/.test(text)) return false;
 		const size = parseFloat(s.fontSize);
 		if (!(size > 0)) return false;
-		if (context === undefined) context = element.ownerDocument.createElement("canvas").getContext("2d") as TextContext | null;
+		// (1.6.0 S3, D-S3-4: read as unknown: the newer DOM typings the review lints with have the three properties, and an assertion of the context to `TextContext` is unnecessary there; the build's need it)
+		if (context === undefined) { const made: unknown = windowDomHelpers(element.ownerDocument).createEl("canvas").getContext("2d"); context = made as TextContext | null; }
 		if (!context) return false;
 		context.font = `${s.fontStyle || "normal"} ${s.fontWeight || "normal"} ${size}px ${s.fontFamily}`;
 		context.fontStretch = s.fontStretch || "normal";

@@ -75,7 +75,7 @@ export function normalizePointerSelection(state: PmModeDocumentState, anchor: nu
 }
 
 /**
- * 1.5.0 A3d (D-A3d-12). Where a click goes that cannot put a caret where it was made: on a horizontal rule's line, a code fence's line or the frontmatter, which show no text. The legacy writing mode
+ * 1.5.0 A3d (D-A3d-12). Where a click goes that cannot put a caret where it was made: on a horizontal rule's line, a code fence's line or the frontmatter, which show no text. V
  * moves such a click to a visible place near it (`sot-pointer.ts` `normalizeOffsetToVisible`); the same here, with the place the display gives a caret in (a line of text, a blank line included; not a part, a rule, a fence or
  * a folded section's gap). A horizontal rule and a code block's opening fence go to the head of the next such line; a closing fence goes to the end of the nearest one before it (the code's last line); the
  * frontmatter goes to the head of the next. Where there is none in that direction, the other one. `index` is the block the click was on. Null when no line of the note takes a caret (the click then does nothing, as before).

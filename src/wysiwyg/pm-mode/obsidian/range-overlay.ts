@@ -21,11 +21,12 @@ import type { PmModeDisplay } from "../pm/view";
 import type { PMNode } from "../pm/prosemirror";
 import type { PmModeDocumentState } from "../pm/document-state";
 import { HIDDEN_LINE_KINDS } from "../input/model-position";
-import { HUGE_DOC_LENGTH, HUGE_DOC_LINE_COUNT } from "../../sot/sot-selection-policy";
+import { HUGE_DOC_LENGTH, HUGE_DOC_LINE_COUNT } from "./selection-policy";
 import { readCaretRect } from "./display-geometry";
 import { readContentOrigin } from "./content-coordinates";
 import { displayRanges, paintSelection, type SelectionPaint } from "./range-presenter";
 import type { SurfaceRecord } from "./input-surface";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 export type RangeDisplayMode = "custom-highlight" | "rect-layer";
 /** More text rects than this: the rect layer draws nothing. */
@@ -71,7 +72,8 @@ export function newlinesBetween(positions: readonly number[], from: number, to: 
 }
 
 interface Box { left: number; top: number; width: number; height: number }
-type VisibilityCheck = Element & { checkVisibility?: (options: { contentVisibilityAuto: boolean }) => boolean };
+// (1.6.0 S3, D-S3-4: the method alone, not `Element &` it: the newer DOM typings the review lints with have it on `Element`, where the assertion would be unnecessary; the build's have not)
+type VisibilityCheck = { checkVisibility?: (options: { contentVisibilityAuto: boolean }) => boolean };
 /** Whether a node lies in a chunk whose lines are skipped by `content-visibility` (the chunk is not laid out; reading its geometry would lay it out). `memo` keeps one answer per chunk per draw. */
 function inSkippedChunk(node: Node | null, memo: Map<Element, boolean>): boolean {
 	const element = node && node.nodeType === 1 ? node as Element : node?.parentElement ?? null;
@@ -98,7 +100,7 @@ export function createRangeOverlay(options: {
 	const { display, scrollHost } = options, view = display.view;
 	const record: SurfaceRecord = options.record ?? (() => {});
 	const doc0 = scrollHost.ownerDocument;
-	const layer = doc0.createElement("div");
+	const layer = windowDomHelpers(doc0).createDiv();
 	layer.className = "tategaki-pm-range-layer";
 	layer.setAttribute("aria-hidden", "true");
 	scrollHost.appendChild(layer);
@@ -120,7 +122,7 @@ export function createRangeOverlay(options: {
 		const pool = pools[kind], ownerDocument = layer.ownerDocument;
 		for (let index = 0; index < boxes.length; index++) {
 			let element = pool.elements[index];
-			if (!element) { element = ownerDocument.createElement("div"); element.dataset.tategakiRange = kind; pool.elements[index] = element; }
+			if (!element) { element = windowDomHelpers(ownerDocument).createDiv(); element.dataset.tategakiRange = kind; pool.elements[index] = element; }
 			const next = boxes[index], previous = pool.applied[index], styles: Partial<CSSStyleDeclaration> = {};
 			if (!previous || previous.left !== next.left) styles.left = `${next.left}px`;
 			if (!previous || previous.top !== next.top) styles.top = `${next.top}px`;
@@ -175,7 +177,7 @@ export function createRangeOverlay(options: {
 			let space = perRender.spaces.get(font);
 			if (space === undefined) {
 				space = Number.NaN;
-				if (canvas === undefined || canvas?.canvas.ownerDocument !== view.dom.ownerDocument) canvas = view.dom.ownerDocument.createElement("canvas").getContext("2d");
+				if (canvas === undefined || canvas?.canvas.ownerDocument !== view.dom.ownerDocument) canvas = windowDomHelpers(view.dom.ownerDocument).createEl("canvas").getContext("2d");
 				if (canvas) { canvas.font = font; space = canvas.measureText(" ").width; }
 				perRender.spaces.set(font, space);
 			}

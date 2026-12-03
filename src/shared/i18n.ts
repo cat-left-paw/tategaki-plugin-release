@@ -14,11 +14,8 @@ const jaDict = {
 	"common.confirmation": "確認",
 	"common.displaySettings": "表示設定",
 	"common.close": "閉じる",
-	"common.loading": "読み込み中…",
 
 	"command.openView": "縦書きビューを開く",
-	"command.listMoveUp": "旧執筆モード: リスト項目を上へ移動",
-	"command.listMoveDown": "旧執筆モード: リスト項目を下へ移動",
 	"command.headingFoldToggle": "見出しの折りたたみを切り替え（執筆モード）",
 	"command.headingFoldAll": "すべての見出しを折りたたむ（執筆モード）",
 	"command.headingUnfoldAll": "すべての見出しを展開（執筆モード）",
@@ -71,14 +68,12 @@ const jaDict = {
 	"toolbar.source.disable": "段落プレーン編集を終える",
 	"toolbar.outline": "アウトライン",
 	"toolbar.reading.returnTo": "{view}へ戻る",
-	"reading.returnLabel.sot": "旧執筆モード",
 	"reading.returnLabel.pm": "執筆モード",
 	"view.reading.display": "ページビューア",
 	"view.reading.scrubber.label": "読書位置",
 	"view.reading.scrubber.cover": "表紙",
 	"badge.pairedMarkdown.short": "縦",
 	"badge.pairedMarkdown.title": "Tategaki編集中",
-	"badge.legacyTab.title": "Tategaki 旧執筆モード",
 	"outline.title": "アウトライン",
 	"outline.empty": "見出しがありません",
 	"outline.untitledHeading": "（無題）",
@@ -105,11 +100,6 @@ const jaDict = {
 		"同期バックアップの移動に失敗しました。",
 
 	"settings.section.main": "一般",
-	// 1.5.0 A4 (D-A4-6): 「旧執筆モード」の節（設定画面の最後のほう）。執筆モードは設定で入れ切りしない（環境が許す限り使える）
-	"settings.section.legacyWritingMode": "旧執筆モード",
-	"settings.legacyWritingMode.name": "旧執筆モードを使う",
-	"settings.legacyWritingMode.desc": "これまでの執筆・参照モードです。執筆モードで足りないときにお使いください。ゆくゆくなくなる予定です。",
-	"settings.legacyWritingMode.forced": "この環境では執筆モードを使えないため、設定に関係なく旧執筆モードを使います。理由: ",
 	"pm.settings.preeditDisplay.name": "執筆モード: 変換中の表示",
 	"pm.settings.preeditDisplay.desc": "変換中の字を、本文の中に場所を取って表示する（後ろの本文が押し出される）か、本文の上に重ねて表示するかを選びます。変換を始めるときに読むので、変えた設定は次の変換から効きます。範囲を選んだまま始める変換は、いつも重ねて表示します。",
 	"pm.settings.preeditDisplay.inline": "押し出す（既定）",
@@ -157,8 +147,8 @@ const jaDict = {
 	"pm.notice.format.reason.setext": "すぐ下の --- や === と合わせて、Markdownでは見出しに読まれるため",
 	"pm.notice.format.reason.html-start": "HTMLのブロックが始まり、続く行がHTMLとして読まれるため",
 	"pm.notice.format.reason.callout-join": "すぐ下のコールアウトが上の引用とつながり、コールアウトでなくなるため",
-	"pm.notice.unavailable": "この環境では執筆モードを使えないため、旧執筆モードで開きます: ",
-	"pm.notice.cmMissing": "Markdownの編集画面を取得できません。設定の「旧執筆モードを使う」を ON にして、旧執筆モードを使ってください。",
+	"pm.notice.unavailable": "この環境では執筆モードを使えないため、ページビューアで開きます。Obsidian のインストーラーを新しくすると使えることがあります。理由: ",
+	"pm.notice.cmMissing": "Markdownの編集画面を取得できないため、執筆モードを開けません。",
 	"pm.notice.pairClosed": "対応するMarkdownが閉じたか別の文書に変わったため、執筆モードを閉じました。",
 	"pm.notice.keyBlocked": "執筆モード: 編集しませんでした（{reason}）。",
 	"pm.notice.deleted": "執筆モード: {parts}元に戻すには Ctrl/Cmd+Z。",
@@ -197,6 +187,7 @@ const jaDict = {
 	"pm.notice.plainEdit.unavailable.read-only": "執筆モード: このノートは書き込めないため、段落プレーン編集は使えません。",
 	"pm.notice.plainEdit.unavailable.no-block": "執筆モード: ここでは段落プレーン編集を始められません（折りたたまれた行の中など）。",
 	"pm.command.disabled.plainEdit": "段落プレーン編集中は使えません",
+	"pm.command.disabled.plainTextView": "全文プレーン表示の間は使えません",
 	"command.paragraphPlainEdit": "段落プレーン編集の切り替え",
 	"pm.command.discardComposition": "執筆モード: 終わらない変換を捨てる",
 	"pm.command.recordInput": "Tategaki（開発用）: 執筆モードの入力の記録（M2-4）の開始・終了",
@@ -227,9 +218,9 @@ const jaDict = {
 	"settings.statusBarOverlap.name": "ステータスバーとの重なり",
 	"settings.statusBarOverlap.desc":
 		"Obsidianのステータスバー（右下）が縦書きビューのスクロールバーに重なるときの扱いです。「半透明」は、重なっている間ステータスバーを半透明にし、スクロールバーの上にポインタが来たときだけ下のスクロールバーを操作できるようにします。「隠す」は、縦書きビューがアクティブな間ステータスバーを隠します",
-	"settings.statusBarOverlap.translucent": "半透明にしてスクロールバーを操作できるようにする",
-	"settings.statusBarOverlap.hide": "縦書きビューがアクティブな間は隠す",
-	"settings.statusBarOverlap.off": "何もしない（Obsidianのまま）",
+	"settings.statusBarOverlap.translucent": "半透明にする（既定）",
+	"settings.statusBarOverlap.hide": "隠す",
+	"settings.statusBarOverlap.off": "何もしない",
 	"settings.typewriter.section": "タイプライターモード",
 	"settings.value.enabled": "有効",
 	"settings.value.disabled": "無効",
@@ -259,24 +250,14 @@ const jaDict = {
 		"編集ブロック色",
 	"settings.sotTypewriterBlockHighlightOpacity.name":
 		"編集ブロック透明度",
-	"settings.sotTypewriterBlockHighlightOpacity.desc":
-		"編集ブロックのハイライトの濃さです",
 	"settings.sotTypewriterCurrentLineHighlightColor.name":
 		"現在行色",
 	"settings.sotTypewriterCurrentLineHighlightOpacity.name":
 		"現在行透明度",
-	"settings.sotTypewriterCurrentLineHighlightOpacity.desc":
-		"現在行のハイライトの濃さです",
 	"settings.sotTypewriterNonFocusOpacity.name":
 		"非フォーカス透明度",
 	"settings.sotTypewriterNonFocusOpacity.desc":
 		"非フォーカス段落/ブロックの透明度です",
-	"settings.sotTypewriter.unavailable.sourceMode":
-		"段落プレーン編集中はタイプライター機能が一時的に利用できません。通常の表示に戻ると、保存されている設定がそのまま復帰します",
-	"settings.sotTypewriter.unavailable.plainTextView":
-		"プレーンテキスト表示中はタイプライター機能が一時的に利用できません。プレーンテキスト表示を解除すると、保存されている設定がそのまま復帰します",
-	"settings.sotTypewriter.unavailable.plainEdit":
-		"段落プレーン編集中はタイプライター機能が一時的に利用できません。プレーン編集を抜けると、保存されている設定がそのまま復帰します",
 	"settings.syncBackupMove.name": "互換モードの古いバックアップをゴミ箱へ移す",
 	"settings.syncBackupMove.desc":
 		"互換モード（1.4.0 で廃止）が同期の安全策として作っていたバックアップを、ゴミ箱へ移します（復元できなくなるので注意）",
@@ -362,9 +343,6 @@ const jaDict = {
 	"modal.viewMode.pm.title": "執筆モード",
 	"modal.viewMode.pm.desc":
 		"縦書きの画面のまま、文字を入力して編集します。開いたノートへ直接書き込みます。",
-	"modal.viewMode.edit.title": "旧執筆モード",
-	"modal.viewMode.edit.desc":
-		"旧執筆モードで編集・参照を行います。",
 	"modal.viewMode.reading.title": "ページビューア",
 	"modal.viewMode.reading.desc":
 		"縦書き読書モードで、ページめくりスタイルで閲覧します。",
@@ -382,7 +360,7 @@ const jaDict = {
 		"起動方法や一般項目はプラグイン設定から変更できます。",
 	"modal.settingsPanel.openPluginSettings": "プラグイン設定を開く",
 	"settings.headingFontScale": "見出しの文字サイズ",
-	"settings.headingFontScale.desc": "見出しの大きさに掛ける割合です。100% で今までと同じ大きさです。執筆モード・旧執筆モード・ページビューアに効きます。",
+	"settings.headingFontScale.desc": "見出しの大きさに掛ける割合です。100% で今までと同じ大きさです。執筆モード・ページビューアに効きます。",
 	"settings.headingMarginAfter": "見出し後マージン",
 	"settings.headingMarginAfter.desc": "見出しの後（縦書き：左側、横書き：下側）のマージン（em）",
 	"settings.headingDividerLevels": "見出し区切り線",
@@ -430,17 +408,12 @@ const jaDict = {
 
 
 	"link.defaultText": "リンクテキスト",
-	"widget.math.parseFailed": "数式ブロックの解析に失敗しました。",
 	"widget.math.rendering": "数式をレンダリング中…",
-	"widget.math.rangeInvalid": "数式ブロック範囲が不正です。",
 	"widget.math.renderFailed": "数式のレンダリングに失敗しました。",
-	"widget.callout.parseFailed": "コールアウトの解析に失敗しました。",
 	"widget.callout.rendering": "コールアウトをレンダリング中…",
 	"widget.callout.renderFailed": "コールアウトのレンダリングに失敗しました。",
-	"widget.table.parseFailed": "テーブルの解析に失敗しました。",
 	"widget.table.rendering": "テーブルをレンダリング中…",
 	"widget.table.renderFailed": "テーブルのレンダリングに失敗しました。",
-	"widget.deflist.parseFailed": "定義リストの解析に失敗しました。",
 	"widget.deflist.rendering": "定義リストをレンダリング中…",
 	"widget.deflist.renderFailed": "定義リストのレンダリングに失敗しました。",
 	"widget.embed.loading": "埋め込みを読み込み中…",
@@ -450,10 +423,11 @@ const jaDict = {
 	"widget.embed.headingNotFound": "見出しが見つかりません: {heading}",
 	"widget.embed.blockNotFound": "ブロックが見つかりません: {blockId}",
 	"widget.embed.renderFailed": "埋め込みのレンダリングに失敗しました。",
-	"notice.compatMode.retired":
-		"互換モードは 1.4.0 で廃止しました。執筆モードで開きます。",
-	"notice.writingModeDefault":
-		"1.5.0 から、執筆モード（これまでの新執筆モード）が既定になりました。これまでの執筆・参照モードは「旧執筆モード」として、設定の「旧執筆モードを使う」から使えます。",
+	// 1.6.0 S1 (D-S1-4): 旧執筆モードの廃止の知らせ（1度だけ）。.viewer は執筆モードを使えない環境のとき
+	"notice.legacyModeRetired":
+		"旧執筆モード（これまでの執筆・参照モード）は 1.6.0 で廃止しました。これからは執筆モードで開きます。詳しくは、GitHub の tategaki-plugin-release リポジトリにある MANUAL.md をご覧ください（設定の「リリースノート」から行けます）。",
+	"notice.legacyModeRetired.viewer":
+		"旧執筆モード（これまでの執筆・参照モード）は 1.6.0 で廃止しました。詳しくは、GitHub の tategaki-plugin-release リポジトリにある MANUAL.md をご覧ください（設定の「リリースノート」から行けます）。",
 	"notice.writingMode.toggleFailed": "書字方向の切り替えに失敗しました。",
 	"notice.targetFileNotFound": "対象ファイルが見つかりません。",
 	"notice.targetFileNotFoundAlt": "対象のファイルが見つかりません。",
@@ -464,36 +438,16 @@ const jaDict = {
 	"notice.invalidFolderName": "フォルダ名が不正です。",
 	"notice.createNoteFailed": "新規ノートの作成に失敗しました。",
 	"notice.fileAlreadyDisplayed": "既に表示中のファイルです。",
-	"notice.markdownViewMissingClose":
-		"Markdown ビューが見つからないため閉じます。",
 	"notice.markdownViewMissingExecute":
 		"Markdown ビューが見つからないため実行できません。",
-	"notice.markdownPairMissingSwitch":
-		"ペアの Markdown ビューが見つからないため切り替えできません。",
-	"notice.sotReadingViewInputRetained": "書き込みませんでした（Markdownの編集画面が閲覧表示のため）。入力欄の文は残しています。",
-	"notice.sotPlainTargetChangedRetained": "本文が外で変わったため、書き込みませんでした。入力欄の文は残しています。必要ならコピーしてから入力欄を閉じてください。",
-	"notice.sotPlainTargetChanged": "本文が外で変わったため、書き込みませんでした。",
-	"notice.sotPlainTargetChangedClosed": "本文が外で変わったため、入力欄の文を書かずに閉じました。入力は保存されていません。",
 	"notice.sotEditingModeFailed": "Markdownの画面を編集の表示に切り替えられなかったため、開けませんでした。",
-	"notice.sotReadingViewWriteBlocked": "書き込みませんでした（Markdownの編集画面が閲覧表示のため）。入力は保存されていません。",
 	"notice.fileSwitchFailed": "ファイル切り替えに失敗しました。",
-	"notice.markdownPairMismatchClose":
-		"ペアの Markdown ビューが対象ファイルと一致しないため閉じます。",
 	"notice.ruby.enabled": "ルビ表示をオンにしました。",
 	"notice.ruby.disabled": "ルビ表示をオフにしました。",
 	"notice.ruby.toggleFailed": "ルビ表示の切り替えに失敗しました。",
-	"notice.ruby.singleLineOnly": "ルビは1行内の選択のみ対応しています。",
 	"notice.customEmphasis.saveFailed": "傍点候補の保存に失敗しました。",
 	"notice.bookMode.opened": "ページビューアを開きました。",
 	"notice.bookMode.closed": "ページビューアを閉じました。",
-	"notice.outline.openFailed": "アウトラインを開けませんでした。",
-	"notice.sourceEdit.unavailableInPlainText":
-		"全文プレーン表示中は段落プレーン編集を使えません。",
-	"notice.ceIme.suspended":
-		"CE補助モードを一時停止しました ({reason})",
-	"notice.ceIme.reason.selectionRestoreFailed": "選択の復元に失敗",
-	"notice.ceIme.reason.externalUpdated": "外部更新を検知",
-	"notice.ceIme.reason.caretVerification": "キャレット整合性チェック",
 	"notice.tcy.invalidSelection":
 		"縦中横は半角英数字/!? の1〜4文字のみ対応です。",
 } as const;
@@ -514,11 +468,8 @@ const enDict: Record<I18nKey, string> = {
 	"common.confirmation": "Confirmation",
 	"common.displaySettings": "Display settings",
 	"common.close": "Close",
-	"common.loading": "Loading...",
 
 	"command.openView": "Open vertical writing view",
-	"command.listMoveUp": "Legacy writing mode: move list item up",
-	"command.listMoveDown": "Legacy writing mode: move list item down",
 	"command.headingFoldToggle": "Toggle heading fold (writing mode)",
 	"command.headingFoldAll": "Fold all headings (writing mode)",
 	"command.headingUnfoldAll": "Unfold all headings (writing mode)",
@@ -571,14 +522,12 @@ const enDict: Record<I18nKey, string> = {
 	"toolbar.source.disable": "End paragraph plain editing",
 	"toolbar.outline": "Outline",
 	"toolbar.reading.returnTo": "Back to {view}",
-	"reading.returnLabel.sot": "Legacy writing mode",
 	"reading.returnLabel.pm": "Writing mode",
 	"view.reading.display": "Page viewer",
 	"view.reading.scrubber.label": "Reading position",
 	"view.reading.scrubber.cover": "Cover",
 	"badge.pairedMarkdown.short": "V",
 	"badge.pairedMarkdown.title": "Editing in Tategaki",
-	"badge.legacyTab.title": "Tategaki legacy writing mode",
 	"outline.title": "Outline",
 	"outline.empty": "No headings found",
 	"outline.untitledHeading": "(Untitled)",
@@ -604,11 +553,6 @@ const enDict: Record<I18nKey, string> = {
 	"plugin.notice.syncBackup.moveFailed": "Failed to move sync backups.",
 
 	"settings.section.main": "General",
-	// 1.5.0 A4 (D-A4-6): the "Legacy writing mode" section (near the end of the settings). The writing mode has no on/off setting (it is available wherever the environment allows)
-	"settings.section.legacyWritingMode": "Legacy writing mode",
-	"settings.legacyWritingMode.name": "Use the legacy writing mode",
-	"settings.legacyWritingMode.desc": "This is the writing and reading mode of the earlier versions. Use it when the writing mode is not enough. It is planned to go away.",
-	"settings.legacyWritingMode.forced": "The writing mode cannot be used in this environment, so the legacy writing mode is used whatever this setting says. Reason: ",
 	"pm.settings.preeditDisplay.name": "Writing mode: display while composing",
 	"pm.settings.preeditDisplay.desc": "Choose whether the text being composed takes room in the line (the text after it is pushed aside) or is drawn over the text. The setting is read when a composition starts, so a change applies from the next one. A composition that starts over a selected range is always drawn over.",
 	"pm.settings.preeditDisplay.inline": "Push aside (default)",
@@ -656,8 +600,8 @@ const enDict: Record<I18nKey, string> = {
 	"pm.notice.format.reason.setext": "with the --- or === line right below, Markdown would read it as a heading",
 	"pm.notice.format.reason.html-start": "it would start an HTML block, and the lines after it would be read as HTML",
 	"pm.notice.format.reason.callout-join": "the callout right below would join the quote above and stop being a callout",
-	"pm.notice.unavailable": "The writing mode cannot be used in this environment, so the legacy writing mode opens: ",
-	"pm.notice.cmMissing": "The Markdown editor is unavailable. Turn on \"Use the legacy writing mode\" in the settings and use the legacy writing mode.",
+	"pm.notice.unavailable": "The writing mode cannot be used in this environment, so the page viewer opens. Updating the Obsidian installer may make it available. Reason: ",
+	"pm.notice.cmMissing": "The Markdown editor is unavailable, so the writing mode cannot open.",
 	"pm.notice.pairClosed": "Writing mode closed because its paired Markdown closed or changed files.",
 	"pm.notice.keyBlocked": "Writing mode: the edit was not applied ({reason}).",
 	"pm.notice.deleted": "Writing mode: {parts}To undo, press Ctrl/Cmd+Z.",
@@ -696,6 +640,7 @@ const enDict: Record<I18nKey, string> = {
 	"pm.notice.plainEdit.unavailable.read-only": "Writing mode: this note cannot be written, so paragraph plain editing is not available.",
 	"pm.notice.plainEdit.unavailable.no-block": "Writing mode: paragraph plain editing cannot be started here (for example inside a folded section).",
 	"pm.command.disabled.plainEdit": "Not available during paragraph plain editing",
+	"pm.command.disabled.plainTextView": "Not available in the plain text view",
 	"command.paragraphPlainEdit": "Toggle paragraph plain editing",
 	"pm.command.discardComposition": "Writing mode: discard a stuck composition",
 	"pm.command.recordInput": "Tategaki (development): Start/stop writing mode input recording (M2-4)",
@@ -726,10 +671,9 @@ const enDict: Record<I18nKey, string> = {
 	"settings.statusBarOverlap.name": "Status bar overlap",
 	"settings.statusBarOverlap.desc":
 		"How to handle Obsidian's status bar (bottom right) when it covers the scroll bar of the vertical writing view. \"Translucent\" makes the status bar translucent while it covers the view, and lets you use the scroll bar underneath when the pointer is over it. \"Hide\" hides the status bar while the vertical writing view is active.",
-	"settings.statusBarOverlap.translucent":
-		"Translucent, with the scroll bar usable underneath",
-	"settings.statusBarOverlap.hide": "Hide while the vertical writing view is active",
-	"settings.statusBarOverlap.off": "Do nothing (Obsidian default)",
+	"settings.statusBarOverlap.translucent": "Translucent (default)",
+	"settings.statusBarOverlap.hide": "Hide",
+	"settings.statusBarOverlap.off": "Do nothing",
 	"settings.typewriter.section": "Typewriter mode",
 	"settings.value.enabled": "Enabled",
 	"settings.value.disabled": "Disabled",
@@ -758,23 +702,13 @@ const enDict: Record<I18nKey, string> = {
 	"settings.sotTypewriterBlockHighlightColor.name": "Edit block color",
 	"settings.sotTypewriterBlockHighlightOpacity.name":
 		"Edit block opacity",
-	"settings.sotTypewriterBlockHighlightOpacity.desc":
-		"Strength of the editing block highlight.",
 	"settings.sotTypewriterCurrentLineHighlightColor.name":
 		"Current line color",
 	"settings.sotTypewriterCurrentLineHighlightOpacity.name":
 		"Current line opacity",
-	"settings.sotTypewriterCurrentLineHighlightOpacity.desc":
-		"Strength of the current line highlight.",
 	"settings.sotTypewriterNonFocusOpacity.name": "Non-focus opacity",
 	"settings.sotTypewriterNonFocusOpacity.desc":
 		"Opacity applied to non-focused paragraphs and blocks.",
-	"settings.sotTypewriter.unavailable.sourceMode":
-		"Typewriter features are temporarily unavailable during paragraph plain editing. Returning to the regular view restores the saved settings.",
-	"settings.sotTypewriter.unavailable.plainTextView":
-		"Typewriter features are temporarily unavailable while plain text view is on. Disabling plain text view restores the saved settings.",
-	"settings.sotTypewriter.unavailable.plainEdit":
-		"Typewriter features are temporarily unavailable while editing a paragraph in plain mode. Exiting plain edit restores the saved settings.",
 	"settings.syncBackupMove.name": "Move old compatibility-mode backups to trash",
 	"settings.syncBackupMove.desc":
 		"Move the backups that compatibility mode (retired in 1.4.0) made as a sync safety net to the trash (cannot be restored afterward).",
@@ -860,9 +794,6 @@ const enDict: Record<I18nKey, string> = {
 	"modal.viewMode.pm.title": "Writing mode",
 	"modal.viewMode.pm.desc":
 		"Type and edit in the vertical layout itself. Edits are written directly to the open note.",
-	"modal.viewMode.edit.title": "Legacy writing mode",
-	"modal.viewMode.edit.desc":
-		"Edit and read in the legacy writing mode.",
 	"modal.viewMode.reading.title": "Page viewer",
 	"modal.viewMode.reading.desc":
 		"Browse in vertical reading mode with page-turn style navigation.",
@@ -880,7 +811,7 @@ const enDict: Record<I18nKey, string> = {
 		"Startup and general options can be changed in the plugin settings.",
 	"modal.settingsPanel.openPluginSettings": "Open plugin settings",
 	"settings.headingFontScale": "Heading font size",
-	"settings.headingFontScale.desc": "Scales the existing heading sizes. At 100%, headings keep their usual size. Applies to Writing mode, Legacy writing mode, and the Page viewer.",
+	"settings.headingFontScale.desc": "Scales the existing heading sizes. At 100%, headings keep their usual size. Applies to the writing mode and the page viewer.",
 	"settings.headingMarginAfter": "Heading after-margin",
 	"settings.headingMarginAfter.desc": "Margin after headings (vertical: left side, horizontal: bottom) in em",
 	"settings.headingDividerLevels": "Heading divider lines",
@@ -930,17 +861,12 @@ const enDict: Record<I18nKey, string> = {
 
 
 	"link.defaultText": "Link text",
-	"widget.math.parseFailed": "Failed to parse math block.",
 	"widget.math.rendering": "Rendering math...",
-	"widget.math.rangeInvalid": "Invalid math block range.",
 	"widget.math.renderFailed": "Failed to render math.",
-	"widget.callout.parseFailed": "Failed to parse callout.",
 	"widget.callout.rendering": "Rendering callout...",
 	"widget.callout.renderFailed": "Failed to render callout.",
-	"widget.table.parseFailed": "Failed to parse table.",
 	"widget.table.rendering": "Rendering table...",
 	"widget.table.renderFailed": "Failed to render table.",
-	"widget.deflist.parseFailed": "Failed to parse definition list.",
 	"widget.deflist.rendering": "Rendering definition list...",
 	"widget.deflist.renderFailed": "Failed to render definition list.",
 	"widget.embed.loading": "Loading embed...",
@@ -950,10 +876,11 @@ const enDict: Record<I18nKey, string> = {
 	"widget.embed.headingNotFound": "Heading not found: {heading}",
 	"widget.embed.blockNotFound": "Block not found: {blockId}",
 	"widget.embed.renderFailed": "Failed to render embed.",
-	"notice.compatMode.retired":
-		"Compatibility mode was retired in 1.4.0. Opening in the writing mode instead.",
-	"notice.writingModeDefault":
-		"From 1.5.0, the writing mode (the earlier new writing mode) is the default. The earlier writing and reading mode is now the \"legacy writing mode\": turn it on with \"Use the legacy writing mode\" in the settings.",
+	// 1.6.0 S1 (D-S1-4): the one notice that the legacy writing mode is gone. .viewer: where the writing mode cannot run
+	"notice.legacyModeRetired":
+		"The legacy writing mode (the earlier writing and reading mode) was removed in 1.6.0. Notes open in the writing mode from now on. For details, see MANUAL.md in the tategaki-plugin-release repository on GitHub (the Release notes link in the settings goes there).",
+	"notice.legacyModeRetired.viewer":
+		"The legacy writing mode (the earlier writing and reading mode) was removed in 1.6.0. For details, see MANUAL.md in the tategaki-plugin-release repository on GitHub (the Release notes link in the settings goes there).",
 	"notice.writingMode.toggleFailed":
 		"Failed to toggle writing direction.",
 	"notice.targetFileNotFound": "Target file was not found.",
@@ -965,41 +892,17 @@ const enDict: Record<I18nKey, string> = {
 	"notice.invalidFolderName": "Invalid folder name.",
 	"notice.createNoteFailed": "Failed to create new note.",
 	"notice.fileAlreadyDisplayed": "This file is already displayed.",
-	"notice.markdownViewMissingClose":
-		"Closing because no Markdown view was found.",
 	"notice.markdownViewMissingExecute":
 		"Cannot run because no Markdown view was found.",
-	"notice.markdownPairMissingSwitch":
-		"Cannot switch because the paired Markdown view was not found.",
-	"notice.sotReadingViewInputRetained": "Not written: the paired Markdown pane is in reading view. The text remains in the input field.",
-	"notice.sotPlainTargetChangedRetained": "Not written because the source changed outside this field. The text remains in the input field. If needed, copy it before closing the field.",
-	"notice.sotPlainTargetChanged": "Not written because the source changed outside this field.",
-	"notice.sotPlainTargetChangedClosed": "The source changed outside this field. The field was closed without writing its text. This input has not been saved.",
 	"notice.sotEditingModeFailed": "Could not open: the paired Markdown pane could not switch to editing view.",
-	"notice.sotReadingViewWriteBlocked": "Not written: the paired Markdown pane is in reading view. Your input has not been saved.",
 	"notice.fileSwitchFailed": "Failed to switch file.",
-	"notice.markdownPairMismatchClose":
-		"Closing because the paired Markdown view does not match the target file.",
 	"notice.ruby.enabled": "Ruby display enabled.",
 	"notice.ruby.disabled": "Ruby display disabled.",
 	"notice.ruby.toggleFailed": "Failed to toggle ruby display.",
-	"notice.ruby.singleLineOnly":
-		"Ruby is only supported for selections within a single line.",
 	"notice.customEmphasis.saveFailed":
 		"Failed to save emphasis mark candidates.",
 	"notice.bookMode.opened": "Opened page viewer.",
 	"notice.bookMode.closed": "Closed page viewer.",
-	"notice.outline.openFailed": "Could not open outline.",
-	"notice.sourceEdit.unavailableInPlainText":
-		"Paragraph plain editing cannot be used in full plain-text view.",
-	"notice.ceIme.suspended":
-		"CE assist mode was temporarily suspended ({reason})",
-	"notice.ceIme.reason.selectionRestoreFailed":
-		"failed to restore selection",
-	"notice.ceIme.reason.externalUpdated":
-		"external update detected",
-	"notice.ceIme.reason.caretVerification":
-		"caret consistency check",
 	"notice.tcy.invalidSelection":
 		"TCY supports only 1-4 half-width alphanumeric/!? characters.",
 };

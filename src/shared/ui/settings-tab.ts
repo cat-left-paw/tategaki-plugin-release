@@ -5,6 +5,7 @@ import { openExternalUrl } from "../open-external-url";
 import { hasSyncBackups } from "../sync-backup";
 import { t } from "../i18n";
 import { writingModeKeyRows } from "../writing-mode-keys";
+import { attachSettingInfo } from "./setting-info";
 
 const RELEASE_URL =
 	"https://github.com/cat-left-paw/tategaki-plugin-release/releases";
@@ -41,32 +42,23 @@ export class TategakiV2SettingTab extends PluginSettingTab {
 
 		this.addSectionHeading(containerEl, t("settings.section.main"));
 
-		// 1.5.0 A5 (D-A5-14): the general settings, the writing mode's keys, the support and the legacy writing mode. The typewriter and the themes are in the display settings panel only.
+		// 1.5.0 A5 (D-A5-14): the general settings, the writing mode's keys and the support. The typewriter and the themes are in the display settings panel only.
 		this.addModeSettings(this.plugin.settings);
 		this.addWritingModeKeysSection();
 		this.addSupportSection();
-		this.addLegacyWritingModeSettings(this.plugin.settings);
 	}
 
 	/**
-	 * 1.5.0 A4 (D-A4-6): the legacy writing mode (what was the writing and reading mode until 1.4.x), a section near the end. Its only setting is the switch that turns it on: the rows that only it reads
-	 * (the selection mode, the IME offsets) are in the display settings panel, which shows them only for a view of the legacy writing mode. Where the writing mode cannot run, the legacy writing mode is used
-	 * whatever the switch says (the switch is shown on and cannot be changed, with the reason).
+	 * 1.6.0 S1 round 1 (D-S1R-4): a row whose description is behind the info icon after its name (`attachSettingInfo`). The rows that keep theirs in sight: moving the old backups to the trash (it cannot be undone),
+	 * the keys of the writing mode (the description is the keys) and their lead-in, the two forms, the Release page.
+	 * The row has `tategaki-setting-with-info` (the author's check of round 1): its name is a size larger, and the name and the control are centred on each other (Obsidian's rows put both at the top, which
+	 * leaves the control lower than a name with no description under it).
 	 */
-	private addLegacyWritingModeSettings(settings: TategakiV2Settings): void {
-		const { containerEl } = this;
-		this.addSectionHeading(containerEl, t("settings.section.legacyWritingMode"));
-		const capabilities = this.plugin.pmModeCapabilities;
-		const forced = !capabilities.available;
-		new Setting(containerEl)
-			.setName(t("settings.legacyWritingMode.name"))
-			.setDesc(forced ? t("settings.legacyWritingMode.forced") + (capabilities.unavailableReason ?? "") : t("settings.legacyWritingMode.desc"))
-			.addToggle(toggle => {
-				toggle.setValue(forced ? true : settings.enableLegacyWritingMode === true).setDisabled(forced).onChange(async value => {
-					await this.plugin.updateSettings({ enableLegacyWritingMode: value });
-					this.display();
-				});
-			});
+	private infoSetting(name: string, desc: string): Setting {
+		const setting = new Setting(this.containerEl).setName(name).setDesc(desc);
+		setting.settingEl.addClass("tategaki-setting-with-info");
+		attachSettingInfo(setting.nameEl, setting.descEl, desc);
+		return setting;
 	}
 
 	private addSectionHeading(containerEl: HTMLElement, title: string): void {
@@ -77,9 +69,7 @@ export class TategakiV2SettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 
 		// M4b (D-M4-8): how the text being composed is shown. Read when a composition starts. (1.5.0 A4: the writing mode has no on/off setting any more; the row is always here.)
-		new Setting(containerEl)
-			.setName(t("pm.settings.preeditDisplay.name"))
-			.setDesc(t("pm.settings.preeditDisplay.desc"))
+		this.infoSetting(t("pm.settings.preeditDisplay.name"), t("pm.settings.preeditDisplay.desc"))
 			.addDropdown(dropdown => {
 				dropdown
 					.addOption("inline", t("pm.settings.preeditDisplay.inline"))
@@ -91,9 +81,7 @@ export class TategakiV2SettingTab extends PluginSettingTab {
 					});
 			});
 
-		new Setting(containerEl)
-			.setName(t("settings.showModeDialog.name"))
-			.setDesc(t("settings.showModeDialog.desc"))
+		this.infoSetting(t("settings.showModeDialog.name"), t("settings.showModeDialog.desc"))
 			.addToggle((toggle) => {
 				toggle
 					.setValue(!!settings.showModeDialog)
@@ -104,9 +92,7 @@ export class TategakiV2SettingTab extends PluginSettingTab {
 					});
 			});
 
-		new Setting(containerEl)
-			.setName(t("settings.statusBarOverlap.name"))
-			.setDesc(t("settings.statusBarOverlap.desc"))
+		this.infoSetting(t("settings.statusBarOverlap.name"), t("settings.statusBarOverlap.desc"))
 			.addDropdown((dropdown) => {
 				dropdown
 					.addOption(
@@ -124,10 +110,8 @@ export class TategakiV2SettingTab extends PluginSettingTab {
 					});
 			});
 
-		// 1.5.0 A1a: ツールバーを自動で隠す（執筆・参照モードと新執筆モードの両方）
-		new Setting(containerEl)
-			.setName(t("settings.autoHideToolbar.name"))
-			.setDesc(t("settings.autoHideToolbar.desc"))
+		// 1.5.0 A1a: ツールバーを自動で隠す
+		this.infoSetting(t("settings.autoHideToolbar.name"), t("settings.autoHideToolbar.desc"))
 			.addToggle((toggle) => {
 				this.autoHideToolbarToggle = toggle;
 				toggle
@@ -140,10 +124,8 @@ export class TategakiV2SettingTab extends PluginSettingTab {
 					});
 			});
 
-		// 1.5.0 A5 (D-A5-7): ツールバーを 1 行にする（執筆モードと旧執筆モードの両方）
-		new Setting(containerEl)
-			.setName(t("settings.toolbarSingleRow.name"))
-			.setDesc(t("settings.toolbarSingleRow.desc"))
+		// 1.5.0 A5 (D-A5-7): ツールバーを 1 行にする
+		this.infoSetting(t("settings.toolbarSingleRow.name"), t("settings.toolbarSingleRow.desc"))
 			.addToggle((toggle) => {
 				this.singleRowToolbarToggle = toggle;
 				toggle

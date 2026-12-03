@@ -73,6 +73,7 @@ import { surfaceBlockPlacement, surfaceFollowStart, surfacePlacement } from "./s
 import { createSurfaceTypography } from "./surface-typography";
 import { selectionOf, type ViewRoot } from "./composed-tree";
 import type { DisplayCaret } from "./display-geometry";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 export type SurfaceRecord = (kind: string, detail?: Record<string, unknown>) => void;
 /** Why a composition no typed key began is not written (Nyoze `unmirrored-range` / `keyless-after-input`). */
@@ -142,7 +143,7 @@ export function createInputSurface(options: {
 	const record: SurfaceRecord = options.record ?? (() => {});
 	// M3b: the document and the window are read where they are used (`host.ownerDocument`): the element can go into another window (a popout move).
 	if (!host.ownerDocument.defaultView) throw new Error("PM mode: no window for the input surface");
-	const element = host.ownerDocument.createElement("div");
+	const element = windowDomHelpers(host.ownerDocument).createDiv();
 	element.className = "tategaki-pm-input-surface";
 	element.dataset.tategakiPmInputSurface = "true";
 	element.setAttribute("contenteditable", "plaintext-only");

@@ -22,40 +22,6 @@
 	}
 }
 
-/* ペアMarkdownViewのタブバッジ */
-.tategaki-paired-tab-badge,
-.tategaki-sot-tab-badge {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	margin-right: 6px;
-	padding: 2px 6px;
-	border-radius: 999px;
-	border: 1px solid var(--background-modifier-border);
-	font-size: 12px;
-	line-height: 1.1;
-	color: var(--text-accent);
-	background: var(--background-modifier-hover);
-	vertical-align: middle;
-	flex-shrink: 0;
-}
-
-.tategaki-paired-tab-badge-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.tategaki-paired-tab-badge-icon svg {
-	width: 14px;
-	height: 14px;
-}
-
-.tategaki-paired-tab-badge-text {
-	font-size: 11px;
-	line-height: 1.1;
-}
-
 /*
  * Obsidian のステータスバー（main window の右下）が縦書きビューのスクロールバーに重なるときの扱い
  * （設定「ステータスバーとの重なり」、src/shared/ui/status-bar-overlap.ts）。
@@ -82,347 +48,10 @@ body.tategaki-status-bar-hidden .status-bar {
 	display: none;
 }
 
-/* スクロールコンテナ */
-.tategaki-scroll-container {
-	width: 100%;
-	height: 100%;
-	overflow: auto;
-	position: relative;
-	box-sizing: border-box;
-	/* 固定ツールバー分の余白を確保 */
-	padding-top: 36px;
-}
-
 .tategaki-hidden-probe {
 	position: absolute;
 	visibility: hidden;
 	pointer-events: none;
-}
-
-/* 編集・プレビュー共通の本文レイアウト */
-.tategaki-editor,
-.tategaki-wysiwyg-editor,
-.tategaki-preview {
-	writing-mode: var(--tategaki-writing-mode, vertical-rl);
-	text-orientation: mixed;
-	font-family: var(
-		--tategaki-font-family,
-		"Yu Mincho",
-		"Hiragino Mincho ProN",
-		serif
-	);
-	font-size: var(--tategaki-font-size, 18px);
-	line-height: var(--tategaki-line-height, 1.8);
-	color: var(--tategaki-text-color, var(--text-normal));
-	background-color: var(
-		--tategaki-background-color,
-		var(--background-primary)
-	);
-	padding: var(--tategaki-content-padding, 1em);
-	box-sizing: border-box;
-	white-space: pre-wrap;
-	position: relative;
-	min-width: 100%;
-	height: 100%;
-	outline: none;
-	border: 0;
-	border-radius: 0;
-	line-break: strict;
-	word-break: normal;
-	text-wrap: pretty;
-}
-
-.tategaki-editor,
-.tategaki-wysiwyg-editor,
-.tategaki-preview,
-.tategaki-sot-derived-root {
-	--tategaki-app-text-normal: var(--text-normal);
-	--tategaki-app-text-muted: var(--text-muted);
-	--tategaki-app-background-primary: var(--background-primary);
-	--tategaki-app-background-secondary: var(--background-secondary);
-	--tategaki-app-background-secondary-alt: var(--background-secondary-alt);
-	--tategaki-app-background-modifier-border: var(
-		--background-modifier-border
-	);
-	--tategaki-surface-bg: color-mix(
-		in srgb,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			88%,
-		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 12%
-	);
-	--tategaki-surface-bg-alt: color-mix(
-		in srgb,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			82%,
-		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 18%
-	);
-	--tategaki-surface-emphasis-bg: color-mix(
-		in srgb,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			74%,
-		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 26%
-	);
-	--tategaki-surface-border: color-mix(
-		in srgb,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			72%,
-		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 28%
-	);
-	--tategaki-muted-text: color-mix(
-		in srgb,
-		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 68%,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			32%
-	);
-	--tategaki-code-bg: color-mix(
-		in srgb,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			84%,
-		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 16%
-	);
-	--tategaki-code-text: var(
-		--tategaki-text-color,
-		var(--tategaki-app-text-normal)
-	);
-	--background-primary: var(
-		--tategaki-background-color,
-		var(--tategaki-app-background-primary)
-	);
-	--background-primary-alt: var(--tategaki-surface-bg-alt);
-	--background-secondary: var(--tategaki-surface-bg);
-	--background-secondary-alt: var(--tategaki-surface-bg-alt);
-	--background-modifier-border: var(--tategaki-surface-border);
-	--background-modifier-hover: color-mix(
-		in srgb,
-		var(--background-secondary) 82%,
-		var(--text-normal) 18%
-	);
-	--text-normal: var(--tategaki-text-color, var(--tategaki-app-text-normal));
-	--text-muted: var(--tategaki-muted-text);
-	--code-normal: var(--tategaki-code-text);
-	--code-comment: var(--tategaki-muted-text);
-	--code-punctuation: color-mix(
-		in srgb,
-		var(--tategaki-code-text) 72%,
-		var(
-				--tategaki-background-color,
-				var(--tategaki-app-background-primary)
-			)
-			28%
-	);
-}
-
-.tategaki-wysiwyg-editor .ProseMirror,
-.tategaki-preview p,
-.tategaki-preview div.markdown-preview-section > div {
-	line-break: strict;
-	word-break: normal;
-	text-wrap: pretty;
-}
-
-/* エディタ本体 */
-.tategaki-editor {
-	/* 縦方向のオーバーフローを防ぐ */
-	overflow-y: hidden;
-	overflow-x: visible;
-	/* ネイティブキャレットを使用 */
-	caret-color: auto;
-}
-
-/* WYSIWYGエディタホスト */
-.tategaki-wysiwyg-editor {
-	width: 100%;
-	height: 100%;
-	overflow: auto;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"] {
-	text-orientation: initial;
-}
-
-
-.tategaki-wysiwyg-editor .ProseMirror {
-	writing-mode: inherit;
-	text-orientation: inherit;
-	font-family: var(
-		--tategaki-font-family,
-		"Yu Mincho",
-		"Hiragino Mincho ProN",
-		serif
-	);
-	font-size: var(--tategaki-font-size, 18px);
-	line-height: var(--tategaki-line-height, 1.8);
-	color: inherit;
-	background-color: transparent;
-	min-height: 100%;
-	caret-color: var(
-		--tategaki-caret-color,
-		var(--tategaki-text-color, var(--text-normal))
-	) !important;
-	outline: none;
-	white-space: pre-wrap;
-	padding: 1em;
-	box-sizing: border-box;
-}
-
-/* 横書きモード: 画面幅に合わせて折り返し */
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"] .ProseMirror {
-	width: 100%;
-	max-width: 100%;
-	text-align: justify;
-	text-align-last: auto;
-}
-
-/* 縦書きモード: コンテンツ幅に合わせる */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror {
-	width: max-content;
-	height: 100%;
-	text-align: justify;
-	text-align-last: auto;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror {
-	width: max-content;
-	height: 100%;
-	text-align: justify;
-	text-align-last: auto;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror p,
-.tategaki-wysiwyg-editor .ProseMirror h1,
-.tategaki-wysiwyg-editor .ProseMirror h2,
-.tategaki-wysiwyg-editor .ProseMirror h3,
-.tategaki-wysiwyg-editor .ProseMirror h4,
-.tategaki-wysiwyg-editor .ProseMirror h5,
-.tategaki-wysiwyg-editor .ProseMirror h6,
-.tategaki-wysiwyg-editor .ProseMirror blockquote,
-.tategaki-wysiwyg-editor .ProseMirror ul,
-.tategaki-wysiwyg-editor .ProseMirror ol,
-.tategaki-wysiwyg-editor .ProseMirror pre {
-	margin: 0;
-}
-
-/* 画像（TipTap） */
-.tategaki-wysiwyg-editor .ProseMirror img {
-	display: inline-block;
-	max-width: 100%;
-	height: auto;
-	vertical-align: middle;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror img,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror img {
-	/* 縦書きでも画像自体は横書きで表示 */
-	writing-mode: horizontal-tb;
-	/* 大きな画像が画面からはみ出さないように収める */
-	max-height: 80vh;
-	max-width: 70vw;
-	object-fit: contain;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror ul,
-.tategaki-wysiwyg-editor .ProseMirror ol {
-	padding-inline-start: 1.5em;
-	list-style-position: outside;
-}
-
-/* 縦書き時のリストスタイル */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror ul,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror ol,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror ul,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror ol {
-	/* 縦書きでは inline 方向が垂直（上下）なので、padding-inline-start でインデント */
-	padding-inline-start: 1.5em;
-	padding-block-start: 0;
-	writing-mode: inherit;
-	text-orientation: inherit;
-	list-style-position: outside;
-}
-
-/* 縦書き時のリスト項目 */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror li,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror li {
-	writing-mode: inherit;
-	text-orientation: inherit;
-	display: list-item;
-}
-
-/* 縦書き時のリスト項目内の段落: マーカーとテキストが同じ行に並ぶように */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror li > p,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror li > p {
-	display: inline;
-}
-
-/* 縦書き時のネストされたリスト: 追加のインデント */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror li > ul,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .ProseMirror li > ol,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror li > ul,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .ProseMirror li > ol {
-	padding-inline-start: 1.5em;
-	margin-inline-start: 0;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror h1,
-.tategaki-wysiwyg-editor .ProseMirror h2,
-.tategaki-wysiwyg-editor .ProseMirror h3,
-.tategaki-wysiwyg-editor .ProseMirror h4,
-.tategaki-wysiwyg-editor .ProseMirror h5,
-.tategaki-wysiwyg-editor .ProseMirror h6,
-.tategaki-preview h1,
-.tategaki-preview h2,
-.tategaki-preview h3,
-.tategaki-preview h4,
-.tategaki-preview h5,
-.tategaki-preview h6 {
-	line-height: var(--tategaki-line-height, 1.8);
-	font-family: var(
-		--tategaki-heading-font-family,
-		var(--tategaki-font-family, inherit)
-	);
-	color: var(
-		--tategaki-heading-text-color,
-		var(--tategaki-text-color, inherit)
-	);
-	margin-block-end: var(--tategaki-heading-margin-after, 0.45em);
-	text-align: var(--tategaki-heading-align, start);
-}
-
-/* TipTap 互換モード: Obsidian テーマの見出し色・行間上書き */
-.tategaki-wysiwyg-editor .ProseMirror h1,
-.tategaki-wysiwyg-editor .ProseMirror h2,
-.tategaki-wysiwyg-editor .ProseMirror h3,
-.tategaki-wysiwyg-editor .ProseMirror h4,
-.tategaki-wysiwyg-editor .ProseMirror h5,
-.tategaki-wysiwyg-editor .ProseMirror h6 {
-	color: var(
-		--tategaki-heading-text-color,
-		var(--tategaki-text-color, inherit)
-	) !important;
-	line-height: var(--tategaki-line-height, 1.8) !important;
-}
-
-/* TipTap 互換モード: Obsidian テーマの段落色・行間上書き */
-.tategaki-wysiwyg-editor .ProseMirror p {
-	color: var(--tategaki-text-color, inherit) !important;
-	line-height: var(--tategaki-line-height, 1.8) !important;
 }
 
 /* 見出し区切り線（TipTap ProseMirror / preview） */
@@ -475,410 +104,10 @@ body.tategaki-status-bar-hidden .status-bar {
 	padding-block-end: 0.15em;
 }
 
-.tategaki-wysiwyg-editor .ProseMirror blockquote {
-	writing-mode: inherit;
-	text-orientation: inherit;
-	border-inline-start: 4px solid var(--interactive-accent);
-	padding-inline-start: 1em;
-	margin-block: 0.5em;
-	font-style: italic;
-	text-indent: 0;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	.ProseMirror
-	blockquote {
-	border-inline-start: none;
-	border-block-start: 4px solid var(--interactive-accent);
-	padding-inline-start: 0;
-	padding-block-start: 1em;
-	text-indent: 0;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror rt {
-	user-select: none;
-}
-
-.tategaki-wysiwyg-editor.text-justify-enabled {
-	text-align: justify;
-	text-align-last: auto;
-}
-
-.tategaki-wysiwyg-editor.text-justify-enabled .ProseMirror {
-	text-align: inherit;
-	text-align-last: auto;
-}
-
-/* Inter-ideograph justification for the writing and reference (SoT) view.
- * Was an inline style; moved here for Obsidian's community review
- * (obsidianmd/no-static-styles-assignment). */
-.tategaki-sot-content-wrapper.text-justify-enabled,
-.tategaki-sot-derived-root.text-justify-enabled {
-	text-align: justify;
-	text-align-last: auto;
-	text-justify: inter-ideograph;
-}
-
-/* Showing and hiding by class (src/shared/element-visibility.ts), not by an inline `display`: as important as the inline `display: none` was. */
-.tategaki-is-hidden {
-	display: none !important;
-}
-
-/* Replaces the former inline `touch-action: none` on the writing and reference view's root for vertical text on mobile (sot-wysiwyg-view.ts). */
-.tategaki-sot-derived-root.tategaki-sot-touch-none {
-	touch-action: none;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror em {
-	font-style: italic !important;
-	background: none !important;
-	color: inherit !important;
-	padding: 0 !important;
-	border: none !important;
-	text-decoration: none !important;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror strong {
-	font-weight: 600 !important;
-	background: none !important;
-	color: inherit !important;
-	padding: 0 !important;
-	border: none !important;
-	text-decoration: none !important;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror em strong,
-.tategaki-wysiwyg-editor .ProseMirror strong em {
-	font-style: italic !important;
-	font-weight: 600 !important;
-	background: none !important;
-	color: inherit !important;
-	padding: 0 !important;
-	border: none !important;
-	text-decoration: none !important;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror mark,
-.tategaki-wysiwyg-editor .ProseMirror .tategaki-highlight {
-	background-color: var(--tategaki-highlight-color, rgba(255, 235, 59, 0.6));
-	padding: 0.05em 0.1em;
-	border-radius: 2px;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror code {
-	background-color: var(--background-secondary);
-	padding: 0.1em 0.3em;
-	border-radius: 3px;
-	font-family: var(--font-monospace);
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block {
-	writing-mode: horizontal-tb;
-	text-orientation: mixed;
-	background-color: var(--background-secondary);
-	color: var(--text-normal);
-	padding: 0.6em 0.75em;
-	border-radius: 4px;
-	border: 1px solid var(--background-modifier-border);
-	overflow: auto;
-	margin: 0.5em 0;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .tategaki-code-block,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] .tategaki-code-block {
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	.tategaki-code-block
-	code,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"]
-	.tategaki-code-block
-	code,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	.tategaki-code-block
-	.hljs,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"]
-	.tategaki-code-block
-	.hljs {
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block code {
-	background: transparent;
-	padding: 0;
-	border-radius: 0;
-	font-family: var(--font-monospace);
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs {
-	color: var(--code-normal, var(--text-normal));
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-comment,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-quote {
-	color: var(--code-comment, var(--text-muted));
-	font-style: italic;
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-keyword,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-selector-tag,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-literal,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-symbol,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-type {
-	color: var(--code-keyword, var(--interactive-accent, #81a1c1));
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-function .hljs-title,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-title.function_,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-built_in,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-class .hljs-title,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-title.class_ {
-	color: var(--code-function, var(--interactive-accent, #88c0d0));
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-string,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-meta .hljs-string,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-template-tag,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-template-variable {
-	color: var(--code-string, #a3be8c);
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-number,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-attr,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-attribute,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-property,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-variable,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-variable.language_ {
-	color: var(--code-number, #b48ead);
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-meta,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-meta .hljs-keyword,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-tag,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-name,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-title,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-section {
-	color: var(--code-tag, #d08770);
-}
-
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-punctuation,
-.tategaki-wysiwyg-editor .tategaki-code-block .hljs-operator {
-	color: var(--code-punctuation, var(--text-muted, #616e88));
-}
-
-.tategaki-wysiwyg-editor .tategaki-task-list {
-	list-style: none;
-	margin: 0 0 0 1.5em;
-	padding: 0;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .tategaki-task-list {
-	margin: 0 1.5em 0 0;
-}
-
-.tategaki-wysiwyg-editor .tategaki-task-item {
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .tategaki-task-item {
-	flex-direction: row-reverse;
-}
-
-.tategaki-wysiwyg-editor .tategaki-task-item input[type="checkbox"] {
-	margin: 0;
-	width: 1.1em;
-	height: 1.1em;
-}
-
-.tategaki-wysiwyg-editor .tategaki-task-item-content {
-	flex: 1;
-}
-
-/* tiptapの編集可能時にキャレットが消える場合の対策（WebKit系） */
-.tategaki-wysiwyg-editor .ProseMirror[contenteditable="true"] {
-	-webkit-user-modify: read-write-plaintext-only;
-}
-
-.tategaki-editor:focus,
-.tategaki-wysiwyg-editor:focus,
-.tategaki-preview:focus {
-	outline: 2px solid var(--interactive-accent);
-}
-
-/* ネイティブキャレット使用時 */
-.tategaki-editor.native-caret {
-	caret-color: var(--tategaki-text-color, var(--text-normal)) !important;
-}
-
-/* ネイティブキャレット使用時はカスタムキャレットを非表示 */
-.tategaki-editor.native-caret ~ .tategaki-caret {
-	display: none;
-}
-
-/* カスタムキャレット */
-.tategaki-caret {
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: var(--tategaki-caret-width, 3px);
-	height: var(--tategaki-caret-height, 24px);
-	background-color: var(--tategaki-caret-color, var(--text-normal));
-	border-radius: 1px;
-	pointer-events: none;
-	user-select: none;
-	animation: tategakiCaretBlink 1s step-start infinite;
-	z-index: 10;
-	display: block; /* 確実に表示するため */
-	/* 縦書き時の横線キャレット対応 */
-	transform-origin: center;
-}
-
-/* キャレットの実線表示 */
-.tategaki-caret--solid {
-	animation: none;
-	opacity: 1;
-}
-
-@keyframes tategakiCaretBlink {
-	0% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0;
-	}
-	100% {
-		opacity: 1;
-	}
-}
-
-/* 縦書き時のスクロールバーのスタイル調整（編集 / プレビュー共通） */
-.tategaki-editor,
-.tategaki-wysiwyg-editor,
-.tategaki-preview {
-	scrollbar-width: thin;
-	scrollbar-color: var(--scrollbar-thumb-bg) var(--background-secondary);
-}
-
-.tategaki-editor::-webkit-scrollbar,
-.tategaki-wysiwyg-editor::-webkit-scrollbar,
-.tategaki-preview::-webkit-scrollbar {
-	width: 8px !important;
-	height: 8px !important;
-	display: block !important;
-}
-
-.tategaki-editor::-webkit-scrollbar:horizontal,
-.tategaki-wysiwyg-editor::-webkit-scrollbar:horizontal,
-.tategaki-preview::-webkit-scrollbar:horizontal {
-	height: 8px !important;
-	display: block !important;
-}
-
-.tategaki-editor::-webkit-scrollbar:vertical,
-.tategaki-wysiwyg-editor::-webkit-scrollbar:vertical,
-.tategaki-preview::-webkit-scrollbar:vertical {
-	width: 8px !important;
-	display: block !important;
-}
-
-.tategaki-editor::-webkit-scrollbar-track,
-.tategaki-wysiwyg-editor::-webkit-scrollbar-track,
-.tategaki-preview::-webkit-scrollbar-track {
-	background: var(--background-secondary);
-}
-
-.tategaki-editor::-webkit-scrollbar-thumb,
-.tategaki-wysiwyg-editor::-webkit-scrollbar-thumb,
-.tategaki-preview::-webkit-scrollbar-thumb {
-	background: var(--scrollbar-thumb-bg);
-	border-radius: 4px;
-}
-
-.tategaki-editor::-webkit-scrollbar-thumb:hover,
-.tategaki-wysiwyg-editor::-webkit-scrollbar-thumb:hover,
-.tategaki-preview::-webkit-scrollbar-thumb:hover {
-	background: var(--scrollbar-thumb-bg-hover);
-}
-
-/* 太いカスタムキャレット（コンテナ直下に配置されるためスコープはクラスのみ） */
-
-.tategaki-caret {
-	position: absolute;
-	left: 0;
-	top: 0;
-	/* 横線の長さと太さ */
-	width: var(--tategaki-caret-length, 1.2em);
-	height: var(--tategaki-caret-thickness, 3px);
-	background: var(--text-normal);
-	border-radius: 1px;
-	pointer-events: none;
-	user-select: none;
-	animation: tategakiCaretBlink 1s steps(1, end) infinite;
-	z-index: 10;
-}
-
-/* 点滅を止めて常時表示させたい場合に付与するクラス */
-.tategaki-caret--solid {
-	animation: none;
-	opacity: 1;
-}
-
-@keyframes tategakiCaretBlink {
-	0% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0;
-	}
-	100% {
-		opacity: 1;
-	}
-}
-
-
-
-
-
-
-
-
-/* ページをまたぐ折り返し行の両端揃えを実現するための非表示文字 */
-/* 通常のフローで折り返させるため、position: absolute は使わない */
-.tategaki-hidden-justify-char {
-	opacity: 0;
-	pointer-events: none;
-	user-select: none;
-	/* フォントサイズを継承して、正常に折り返しを発生させる */
-	/* width/height を制限せず、自然な折り返しを許可 */
-}
-
 /* 厳密な改行：空行表示用（旧実装と同じクラス名） */
 .empty-line {
 	pointer-events: none;
 }
-
-
-
-/* レンダリングエラー表示 */
-.tategaki-render-error {
-	color: var(--text-error);
-	background-color: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	padding: 1em;
-	margin: 1em 0;
-	writing-mode: horizontal-tb;
-	text-orientation: mixed;
-}
-
-
 
 /* カーソルインジケーター（旧実装準拠） */
 .cursor-indicator {
@@ -891,40 +120,6 @@ body.tategaki-status-bar-hidden .status-bar {
 	position: relative;
 	vertical-align: baseline;
 }
-
-/* TipTap等: 外部キャレットは常時表示＆アクセント色 */
-.tategaki-external-caret {
-	background-color: var(
-		--tategaki-text-color,
-		var(--interactive-accent)
-	) !important;
-	animation: none;
-	opacity: 0.9;
-	box-shadow: 0 0 0 1px var(--tategaki-text-color, var(--interactive-accent));
-}
-
-
-
-/* TipTap（開発版）縦書き時の外部カーソル */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .cursor-indicator {
-	width: 1em;
-	height: 2px;
-	display: inline-block;
-}
-
-/* TipTap検索ハイライト */
-.tategaki-search-match {
-	background: rgba(255, 215, 0, 0.35);
-	border-radius: 2px;
-}
-
-.tategaki-search-match-active {
-	background: rgba(255, 120, 0, 0.45);
-	border-radius: 2px;
-	outline: 1px solid rgba(255, 120, 0, 0.65);
-}
-
-
 
 @keyframes cursor-blink {
 	0% {
@@ -946,379 +141,6 @@ ruby {
 	ruby-align: center;
 }
 
-/* 編集モード用のルビサイズ（標準的な0.5emに修正） */
-.tategaki-editor-root,
-.tategaki-wysiwyg-editor,
-.tategaki-preview-content,
-.tategaki-preview {
-	--tategaki-ruby-size: 0.5;
-	--ruby-size: 0.5;
-}
-
-.tategaki-editor-root:not(.tategaki-ruby-plugin-active) rt,
-.tategaki-wysiwyg-editor:not(.tategaki-ruby-plugin-active) rt {
-	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em) !important;
-	line-height: 1.2;
-}
-
-.tategaki-editor-root.tategaki-ruby-plugin-active rt,
-.tategaki-wysiwyg-editor.tategaki-ruby-plugin-active rt {
-	/* JapaneseNovelRuby 有効時も Tategaki 側の設定値を優先する */
-	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em) !important;
-	line-height: 1.2;
-}
-
-
-
-/* 縦書き時のルビ調整 */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] ruby {
-	ruby-position: over;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] rt {
-	writing-mode: vertical-rl;
-	text-orientation: upright;
-}
-
-/* 横書き時のルビ調整 */
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"] ruby {
-	ruby-position: over;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"] rt {
-	writing-mode: horizontal-tb;
-}
-
-/* TipTap編集時の疑似ルビ（ネイティブ<ruby>/<rt>を使わない） */
-.tategaki-wysiwyg-editor .ProseMirror .tategaki-aozora-ruby {
-	position: relative;
-	display: inline-block;
-	line-height: 1;
-	letter-spacing: 0 !important;
-	writing-mode: inherit;
-	text-orientation: inherit;
-	--tategaki-ruby-offset: 0em;
-	--tategaki-ruby-side-gap: var(--tategaki-ruby-gap-vertical, 2em);
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"]
-	.ProseMirror
-	.tategaki-aozora-ruby {
-	height: 1em;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	.ProseMirror
-	.tategaki-aozora-ruby {
-	height: auto;
-	--tategaki-ruby-side-gap: var(--tategaki-ruby-gap-vertical, 2em);
-}
-
-.tategaki-wysiwyg-editor .ProseMirror .tategaki-aozora-ruby-rt {
-	position: absolute;
-	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em) !important;
-	line-height: 1.2;
-	letter-spacing: 0 !important;
-	white-space: nowrap;
-	user-select: none;
-	z-index: 1;
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"]
-	.ProseMirror
-	.tategaki-aozora-ruby-rt {
-	top: 0;
-	left: 50%;
-	transform: translate(-50%, var(--tategaki-ruby-gap-horizontal, 0em));
-	writing-mode: horizontal-tb;
-	text-orientation: initial;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	.ProseMirror
-	.tategaki-aozora-ruby-rt {
-	top: 50%;
-	left: 100%;
-	right: auto;
-	transform: translate(
-		calc(var(--tategaki-ruby-side-gap, 0em) + var(--tategaki-ruby-offset)),
-		-50%
-	);
-	writing-mode: vertical-rl;
-	text-orientation: upright;
-}
-
-/* SoT派生ビュー: 疑似ルビ + 直後の対象約物を不可分単位として扱う wrapper。
-   ブラウザに「ルビ付き親文字 + 句読点・閉じ括弧」を改行・justify の単位として認識させるための表示専用 span。
-   wrapper 自体は data-from / data-to を持たないため、内部の .tategaki-sot-run が caret / click / 選択補助の参照対象となる。 */
-.tategaki-sot-derived-root .tategaki-ruby-run {
-	display: inline-block;
-	white-space: nowrap;
-	text-align: initial;
-	text-align-last: auto;
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-/* SoT派生ビューの疑似ルビ（data-ruby を使う） */
-.tategaki-sot-derived-root .tategaki-aozora-ruby {
-	position: relative;
-	display: inline-block;
-	line-height: 1;
-	letter-spacing: 0 !important;
-	writing-mode: inherit;
-	text-orientation: inherit;
-	--tategaki-ruby-offset: 0em;
-	--tategaki-ruby-side-gap: var(--tategaki-ruby-gap-vertical, 2em);
-}
-
-.tategaki-sot-derived-root .tategaki-aozora-ruby::after {
-	content: attr(data-ruby);
-	position: absolute;
-	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em) !important;
-	line-height: 1.2;
-	letter-spacing: 0 !important;
-	white-space: nowrap;
-	user-select: none;
-	pointer-events: none;
-	z-index: 1;
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-aozora-ruby {
-	height: 1em;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-aozora-ruby::after {
-	top: 0;
-	left: 50%;
-	transform: translate(-50%, var(--tategaki-ruby-gap-horizontal, 0em));
-	writing-mode: horizontal-tb;
-	text-orientation: initial;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="vertical-rl"]
-	.tategaki-aozora-ruby::after,
-.tategaki-sot-derived-root[data-writing-mode="vertical-lr"]
-	.tategaki-aozora-ruby::after,
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-aozora-ruby::after {
-	top: 50%;
-	left: 100%;
-	right: auto;
-	transform: translate(
-		calc(var(--tategaki-ruby-side-gap, 0em) + var(--tategaki-ruby-offset)),
-		-50%
-	);
-	writing-mode: vertical-rl;
-	text-orientation: upright;
-}
-
-/* モバイル用のルビ補正は無効化（ズレ防止のため共通値を使用） */
-
-/* 編集ビューの区切り線 */
-.tategaki-wysiwyg-editor hr {
-	position: relative;
-	border: none;
-	margin: 1em 0;
-	height: 1.6em;
-	min-height: 1.6em;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] hr {
-	margin: 1em;
-	margin-top: 0.2em;
-	width: 1.6em;
-	min-width: 1.6em;
-	height: calc(100% - 0.5em);
-	min-height: calc(100% - 0.5em);
-	max-height: calc(100% - 0.5em);
-}
-
-/* 縦書きの区切り線は画面高さいっぱいに伸ばす */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] hr {
-	margin: 1em;
-	margin-top: 0.2em;
-	width: 1.6em;
-	min-width: 1.6em;
-	height: calc(100% - 0.5em);
-	min-height: calc(100% - 0.5em);
-	max-height: calc(100% - 0.5em);
-}
-
-.tategaki-wysiwyg-editor hr::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 50%;
-	border-top: 2px solid var(--background-modifier-border);
-	transform: translateY(-50%);
-	pointer-events: none;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] hr::before,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] hr::before {
-	left: 50%;
-	right: auto;
-	top: 0;
-	bottom: 0;
-	border-top: none;
-	border-right: 2px solid var(--background-modifier-border);
-	transform: translateX(-50%);
-}
-
-.tategaki-wysiwyg-editor hr.ProseMirror-selectednode {
-	border-color: var(--interactive-accent);
-	box-shadow: inset 0 0 0 2px var(--interactive-accent);
-}
-
-.tategaki-wysiwyg-editor hr.ProseMirror-selectednode::before {
-	border-color: var(--interactive-accent);
-}
-
-/* 選択時も下線を表示 - border-bottomを使用した確実な方法 */
-/* uタグをinline-blockにしてborder-bottomで下線を表現 */
-.tategaki-wysiwyg-editor u,
-.tategaki-preview u {
-	/* text-decorationの代わりにborder-bottomを使用 */
-	text-decoration: none !important;
-	border-bottom: 1px solid currentColor;
-	display: inline;
-	padding-bottom: 1px;
-}
-
-/* 縦書き時は右側に下線（border-right）を使用 */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] u,
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"] u {
-	border-bottom: none;
-	border-right: 1px solid currentColor;
-	padding-bottom: 0;
-	padding-right: 1px;
-}
-
-/* 選択時の背景色を調整して下線が見えやすくする */
-.tategaki-wysiwyg-editor u::selection,
-.tategaki-preview u::selection {
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-}
-
-.tategaki-wysiwyg-editor u::-moz-selection,
-.tategaki-preview u::-moz-selection {
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-}
-
-/* TipTap プレーン編集モードのオーバーレイ */
-.tategaki-wysiwyg-editor .ProseMirror .tategaki-plain-overlay-target,
-.tategaki-sot-derived-root .tategaki-plain-overlay-target {
-	color: transparent !important;
-	background: transparent !important;
-	text-shadow: none !important;
-	caret-color: transparent;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror .tategaki-plain-overlay-target *,
-.tategaki-sot-derived-root .tategaki-plain-overlay-target * {
-	color: transparent !important;
-	background: transparent !important;
-	text-decoration: none !important;
-	text-shadow: none !important;
-}
-
-.tategaki-plain-overlay {
-	position: absolute;
-	z-index: 2;
-	border: none;
-	padding: 0;
-	margin: 0;
-	background-color: transparent;
-	color: inherit;
-	caret-color: currentColor;
-	font-family: inherit;
-	font-size: inherit;
-	font-weight: inherit;
-	font-style: inherit;
-	line-height: inherit;
-	letter-spacing: inherit;
-	text-align: inherit;
-	writing-mode: inherit;
-	box-sizing: border-box;
-	resize: none;
-	outline: none;
-	white-space: pre-wrap;
-	word-break: break-word;
-	overflow: auto;
-}
-
-.tategaki-plain-overlay:focus {
-	background-color: color-mix(
-		in srgb,
-		var(--tategaki-background-color, var(--background-primary)) 85%,
-		var(--background-primary-alt) 15%
-	);
-}
-
-/* TipTap プレーン編集モード用テキストエリア */
-.tategaki-plain-edit-textarea {
-	width: 100%;
-	height: 100%;
-	min-height: 300px;
-	padding: 16px;
-	font-family: var(--font-monospace);
-	font-size: var(--font-text-size);
-	line-height: var(--line-height-normal);
-	background-color: var(--background-primary-alt);
-	border: 1px dashed var(--interactive-accent);
-	border-radius: 4px;
-	resize: vertical;
-	white-space: pre-wrap;
-	word-wrap: break-word;
-	box-sizing: border-box;
-	color: var(--text-normal);
-}
-
-.tategaki-plain-edit-textarea:focus {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 1px;
-	border-color: var(--interactive-accent);
-}
-
-.tategaki-external-caret {
-	border-radius: 1px;
-	background: var(--interactive-accent, #1e90ff);
-	opacity: 0.85;
-}
-
-.tategaki-external-caret[data-orientation="vertical"] {
-	transform: translateX(-1px);
-}
-
-.tategaki-external-caret[data-orientation="horizontal"] {
-	transform: translateY(-1px);
-}
-
-/* リンクのexternal-linkアイコンを非表示 */
-.tategaki-preview a.external-link,
-.tategaki-preview a.external-link:visited,
-.tategaki-preview a.external-link:hover,
-.tategaki-preview a.external-link.external-link {
-	background-image: none !important;
-	padding-inline-end: 0 !important;
-	padding-inline-start: 0 !important;
-}
-
-
-
-.tategaki-preview a.external-link::after {
-	display: none !important;
-	content: none !important;
-}
-
 /* ====================
    フロントマター表示
    ==================== */
@@ -1332,19 +154,11 @@ ruby {
 	margin-bottom: 3em;
 }
 
-.tategaki-tiptap-compat-editor-host .tategaki-frontmatter {
-	margin: 0;
-	padding: 1em;
-	box-sizing: border-box;
-}
-
 .tategaki-frontmatter[data-tategaki-writing-mode="vertical-rl"] {
 	margin-bottom: 0;
 	margin-left: 3em;
 	margin-right: 0;
 }
-
-
 
 /* 書籍モードでのフロントマター余白 */
 .tategaki-page .tategaki-frontmatter {
@@ -1452,176 +266,11 @@ ruby {
 	);
 }
 
-
-
-.tategaki-empty-line {
-	display: block;
-	height: calc(var(--tategaki-line-height, 1.8) * 1em);
-	min-height: calc(var(--tategaki-line-height, 1.8) * 1em);
-	width: 100%;
-	margin: 0;
-	padding: 0;
-	line-height: inherit;
-}
-
-/* 補助入力パネル */
-.tategaki-auxiliary-input {
-	display: flex;
-	background-color: var(--background-primary);
-	border: 1px solid var(--background-modifier-border);
-	padding: 8px;
-	gap: 8px;
-	z-index: 100; /* キャレットより上 */
-	opacity: 0.95;
-	box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-}
-
-/* 横書き時（下部配置） */
-.tategaki-auxiliary-input.is-horizontal {
-	flex-direction: row;
-	align-items: flex-start;
-	width: 100%;
-	height: 100px; /* 初期高さ */
-	min-height: 60px;
-	overflow: hidden;
-	position: absolute;
-	bottom: 0;
-	left: 0;
-	border-bottom: none;
-	border-left: none;
-	border-right: none;
-}
-
-/* 縦書き時（左側配置） */
-.tategaki-auxiliary-input.is-vertical {
-	flex-direction: column;
-	align-items: stretch;
-	height: 100%;
-	width: 125px; /* 初期幅（元の半分） */
-	min-width: 80px;
-	overflow: hidden;
-	position: absolute;
-	top: 0;
-	left: 0;
-	border-top: none;
-	border-left: none;
-	border-bottom: none;
-}
-
-.tategaki-auxiliary-textarea {
-	flex: 1;
-	resize: none !important;
-	height: 100%;
-	width: 100%;
-	font-family: var(--tategaki-font-family, var(--font-text)) !important;
-	font-size: var(--tategaki-font-size, 18px) !important;
-	line-height: var(--tategaki-line-height, 1.6) !important;
-	background-color: var(
-		--tategaki-background-color,
-		var(--background-primary)
-	) !important;
-	color: var(--tategaki-text-color, var(--text-normal)) !important;
-	border: 1px solid var(--background-modifier-border);
-	padding: 8px;
-	box-sizing: border-box;
-}
-
-.tategaki-auxiliary-textarea::selection {
-	background-color: var(
-		--tategaki-accent-color,
-		var(--text-accent)
-	) !important;
-	color: var(
-		--tategaki-background-color,
-		var(--background-primary)
-	) !important;
-}
-
-.tategaki-auxiliary-buttons {
-	display: flex;
-	gap: 8px;
-}
-
-.tategaki-auxiliary-input.is-horizontal .tategaki-auxiliary-buttons {
-	flex-direction: column;
-}
-
-.tategaki-auxiliary-input.is-vertical .tategaki-auxiliary-buttons {
-	flex-direction: row;
-	justify-content: flex-end;
-	margin-bottom: 8px;
-	order: -1; /* ボタンを上に */
-}
-
-.tategaki-auxiliary-input.is-vertical .tategaki-auxiliary-textarea {
-	writing-mode: vertical-rl;
-	text-orientation: mixed;
-}
-
-.tategaki-auxiliary-input.is-horizontal .tategaki-auxiliary-textarea {
-	writing-mode: horizontal-tb;
-	text-orientation: mixed;
-}
-
-/* 補助入力用擬似キャレット */
-.tategaki-auxiliary-caret {
-	position: absolute;
-	background: var(--tategaki-text-color, var(--text-normal));
-	opacity: 0.9;
-	pointer-events: none;
-	user-select: none;
-	z-index: 1200;
-	width: 2px;
-	height: 1.4em;
-	animation: tategakiAuxCaretBlink 1s step-start infinite;
-	border-radius: 1px;
-}
-
-.tategaki-auxiliary-caret.vertical {
-	width: 1.4em;
-	height: 3px;
-}
-
-@keyframes tategakiAuxCaretBlink {
-	0% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0;
-	}
-	100% {
-		opacity: 1;
-	}
-}
-
-/* リサイズバー */
-.tategaki-auxiliary-resize-bar {
-	position: absolute;
-	background: transparent;
-	z-index: 1201;
-}
-
-.tategaki-auxiliary-resize-bar.vertical {
-	top: 0;
-	right: 0;
-	width: 8px;
-	height: 100%;
-	cursor: ew-resize;
-}
-
-.tategaki-auxiliary-resize-bar.horizontal {
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 8px;
-	cursor: ns-resize;
-}
-
-.tategaki-auxiliary-resize-bar:not(.visible) {
-	display: none;
-}
-
-/* 設定モーダルの背景マスクを薄くする */
+/*
+ * 設定モーダルの背景マスクを薄くする。このファイルで `!important` を使うのはここだけ（1.6.0 S4 ラウンド 1、D-S4-7）: Obsidian の `Modal` は開くときに覆いへ inline の `opacity: 0.85`
+ * を書き、inline の値に勝てるのは `!important` だけ。色で薄くすると（`color-mix`）、テーマが `.modal-bg` に直接書く色（Typewriter の `body .modal-bg { background-color }`）が消える。
+ * `filter: opacity()` はテーマの色を残すが、テーマが覆いに書く `backdrop-filter` のぼかしを強くする（このパネルは開いたまま後ろの本文の変化を見るためのもの）。
+ */
 .tategaki-settings-modal-container .modal-bg {
 	opacity: 0.15 !important;
 }
@@ -1772,6 +421,49 @@ ruby {
 	color: var(--text-muted);
 }
 
+/* 1.6.0 S1 round 1 (D-S1R-3): the info icon after a setting's name (the settings tab and the display settings) and the description it opens. `.setting-item` before it outweighs Obsidian's own rules for a button.
+   `vertical-align: -0.14em` puts the icon's middle on the middle of the Japanese glyphs of the name (`middle` left it about 1px low: measured in Obsidian 1.15.1). */
+.setting-item button.tategaki-setting-info {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	vertical-align: -0.14em;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	margin: 0 0 0 0.35em;
+	padding: 2px;
+	border: none;
+	border-radius: var(--radius-s);
+	background: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.setting-item button.tategaki-setting-info:hover,
+.setting-item button.tategaki-setting-info:focus-visible {
+	color: var(--text-normal);
+}
+
+.setting-item button.tategaki-setting-info svg {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
+}
+
+.tategaki-setting-info-desc:not(.is-open) {
+	display: none;
+}
+
+/* The settings tab's rows with the icon: the name a size larger, and the name and the control centred on each other (Obsidian's rows are aligned at the top; with the description hidden, a select or a toggle stood lower than the name). */
+.setting-item.tategaki-setting-with-info {
+	align-items: center;
+}
+
+.setting-item.tategaki-setting-with-info .setting-item-name {
+	font-size: var(--font-ui-medium);
+}
+
 .tategaki-settings-item-disabled-reason {
 	display: inline-block;
 	margin-top: 4px;
@@ -1830,12 +522,6 @@ ruby {
 	color: var(--text-normal);
 }
 
-.tategaki-settings-action-button-danger {
-	border-color: var(--text-accent);
-	background: var(--text-accent);
-	color: var(--text-on-accent);
-}
-
 .tategaki-settings-color-button {
 	width: 60px;
 	height: 30px;
@@ -1845,11 +531,17 @@ ruby {
 	border-radius: var(--radius-s);
 	cursor: pointer;
 	overflow: hidden;
+}
+
+/* The background only (it had `!important`; 1.6.0 S4, D-S4-1 (c) and round 1 R3): (0,2,1), above Obsidian's `button:not(.clickable-icon) { background-color }` and `button:hover` (0,1,1), and
+   level with its `.mobile-tap` (0,2,1, before this file). The size, the padding and the cursor stay in the rule above (0,1,0), below Obsidian's `.is-tablet button:not(.clickable-icon) { padding }`,
+   its phone's buttons in a modal's setting and `button[disabled] { cursor }`, as they were. */
+button.tategaki-settings-color-button:not(.clickable-icon) {
 	background-color: var(
 		--tategaki-color-swatch,
 		var(--background-primary)
-	) !important;
-	background-image: none !important;
+	);
+	background-image: none;
 }
 
 .tategaki-settings-color-swatch {
@@ -2035,89 +727,6 @@ ruby {
 	font-size: 12px;
 }
 
-.tategaki-donation-link {
-	display: inline-flex;
-}
-
-.tategaki-theme-list-container {
-	margin: 16px 0;
-	padding: 16px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	background: var(--background-secondary);
-}
-
-.tategaki-theme-list-title {
-	margin: 0 0 12px;
-}
-
-.tategaki-theme-items {
-	max-height: min(360px, 50vh);
-	overflow-y: auto;
-	padding-right: 6px;
-}
-
-.tategaki-theme-item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin: 8px 0;
-	padding: 12px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	background: var(--background-primary);
-}
-
-.tategaki-theme-item.is-active {
-	border-color: var(--interactive-accent);
-	background: var(--background-secondary-alt);
-}
-
-.tategaki-theme-info {
-	flex: 1;
-}
-
-.tategaki-theme-name {
-	margin-bottom: 4px;
-	font-weight: 500;
-}
-
-.tategaki-theme-desc {
-	font-size: 12px;
-	color: var(--text-muted);
-}
-
-.tategaki-theme-preview {
-	margin-top: 4px;
-	font-size: 11px;
-	color: var(--text-muted);
-}
-
-.tategaki-theme-preview-heading {
-	margin-top: 2px;
-}
-
-.tategaki-theme-buttons {
-	display: flex;
-	gap: 8px;
-	align-items: center;
-}
-
-.tategaki-theme-action-button {
-	padding: 4px 8px;
-	font-size: 11px;
-}
-
-.tategaki-theme-current {
-	font-size: 11px;
-	font-weight: 500;
-	color: var(--interactive-accent);
-}
-
-.tategaki-theme-action-delete {
-	color: var(--text-error);
-}
-
 .tategaki-new-note-desc {
 	margin-bottom: 8px;
 	color: var(--text-muted);
@@ -2152,101 +761,6 @@ ruby {
 	padding-top: 8px;
 	border-top: 1px solid var(--background-modifier-border);
 	margin-top: 8px;
-}
-
-.tategaki-file-switch-modal .modal-content {
-	max-width: 550px;
-}
-
-.tategaki-file-switch-warning {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 16px;
-	margin-bottom: 16px;
-	background: var(--background-modifier-error);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-}
-
-.tategaki-file-switch-warning-icon {
-	color: var(--text-error);
-	flex-shrink: 0;
-	font-size: 20px;
-	line-height: 1;
-}
-
-.tategaki-file-switch-warning-detail {
-	margin-top: 4px;
-	color: var(--text-muted);
-	font-size: 0.9em;
-}
-
-.tategaki-file-switch-info {
-	margin-bottom: 24px;
-	padding: 12px;
-	background: var(--background-secondary);
-	border-radius: 4px;
-}
-
-.tategaki-file-switch-current {
-	margin-bottom: 8px;
-}
-
-.tategaki-file-switch-unsaved {
-	margin-left: 8px;
-	color: var(--text-error);
-}
-
-.tategaki-file-switch-options {
-	margin-bottom: 20px;
-	color: var(--text-muted);
-	font-size: 0.95em;
-}
-
-.tategaki-file-switch-options-list {
-	margin: 8px 0;
-	padding-left: 20px;
-	list-style-type: disc;
-}
-
-.tategaki-file-switch-options-list li {
-	margin: 4px 0;
-}
-
-.tategaki-file-switch-buttons {
-	display: flex;
-	gap: 8px;
-	justify-content: flex-end;
-	padding-top: 16px;
-	border-top: 1px solid var(--background-modifier-border);
-}
-
-.tategaki-file-switch-buttons button {
-	padding: 8px 16px;
-	margin: 0 4px;
-	min-width: 100px;
-	border-radius: 4px;
-	border: 1px solid var(--background-modifier-border);
-	background: var(--background-primary);
-	color: var(--text-normal);
-	cursor: pointer;
-}
-
-.tategaki-file-switch-buttons button:hover {
-	background: var(--background-modifier-hover);
-}
-
-.tategaki-file-switch-buttons button.mod-cta {
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
-	border-color: var(--interactive-accent);
-}
-
-.tategaki-file-switch-buttons button.mod-warning {
-	background: var(--color-orange);
-	color: var(--text-on-accent);
-	border-color: var(--color-orange);
 }
 
 .tategaki-link-url-container,
@@ -2284,42 +798,6 @@ ruby {
 	display: flex;
 	justify-content: flex-end;
 	margin-top: 16px;
-}
-
-.tategaki-conflict-description {
-	margin-bottom: 1em;
-	padding: 0.75em;
-	background: var(--background-secondary);
-	border-radius: 4px;
-}
-
-.tategaki-conflict-buttons {
-	display: flex;
-	gap: 0.5em;
-	justify-content: flex-end;
-	margin-top: 1em;
-	padding-top: 1em;
-	border-top: 1px solid var(--background-modifier-border);
-	flex-wrap: wrap;
-}
-
-.tategaki-conflict-buttons .clickable-icon {
-	padding: 0.5em 1em;
-	margin: 0;
-}
-
-.tategaki-unsupported-html-tag-list {
-	margin-top: 8px;
-	margin-bottom: 8px;
-}
-
-.tategaki-unsupported-html-buttons,
-.tategaki-unsaved-changes-buttons {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-	margin-top: 16px;
-	flex-wrap: wrap;
 }
 
 .tategaki-view-mode-options {
@@ -2508,21 +986,16 @@ ruby {
 	box-sizing: border-box;
 	margin: 0;
 	padding: 0;
-	padding-inline-start: 0 !important;
-	padding-inline-end: 0 !important;
-	padding-left: 0 !important;
-	padding-right: 0 !important;
 }
 
 /*
- * Replaces the former inline `paddingTop = "0px"` / `paddingBottom = "0px"` (reading-view.ts `onOpen`). Obsidian's own
- * `.workspace-leaf-content .view-content { padding: 12px 12px 32px; padding-bottom: max(safe-area, 32px) }` has specificity (0,2,0), above this container's
- * `padding: 0` (0,1,0) (the left and the right have `!important`), so the book got a band of 12px above and 32px below it. The class is repeated to reach (0,3,0), as the new writing mode's
- * content element does (`.tategaki-pm-content`).
+ * Obsidian's own `.workspace-leaf-content .view-content { padding: 12px 12px 32px; padding-bottom: max(safe-area, 32px) }` has specificity (0,2,0), above this container's
+ * `padding: 0` (0,1,0): the book got a band of 12px above, 32px below and 12px at each side. The class is repeated to reach (0,3,0), as the new writing mode's content element
+ * does (`.tategaki-pm-content`). The top and the bottom are here since 1.3.4 (they were the inline `paddingTop = "0px"` / `paddingBottom = "0px"` of reading-view.ts `onOpen`),
+ * the left and the right since 1.6.0 S4 (D-S4-1 (a); they had `!important` in the rule above).
  */
 .tategaki-reading-view-container.tategaki-reading-view-container.tategaki-reading-view-container {
-	padding-top: 0;
-	padding-bottom: 0;
+	padding: 0;
 }
 
 /*
@@ -2565,7 +1038,6 @@ ruby {
 	overflow-x: auto;
 	overflow-y: hidden;
 	-webkit-overflow-scrolling: touch;
-	scrollbar-width: none;
 	touch-action: pan-x;
 	overscroll-behavior-x: contain;
 }
@@ -2613,11 +1085,12 @@ ruby {
 	overflow-x: auto;
 	overflow-y: hidden;
 	-webkit-overflow-scrolling: touch;
-	scrollbar-width: none;
 	touch-action: pan-x;
 	overscroll-behavior-x: contain;
 }
 
+/* 帯は出さない（電話の横に流れるツールバー: 読む・書くの両方の行が `tiptap-toolbar-mobile` を持つ）。Chromium は `scrollbar-width` が auto のときこれを使う
+   （1.6.0 S4: `scrollbar-width: none` は審査が部分的な対応に数えるので書かない） */
 .tiptap-toolbar-mobile::-webkit-scrollbar {
 	display: none;
 }
@@ -2693,7 +1166,7 @@ ruby {
 	flex-direction: column;
 	/* (A5: the width is the view's: a frame that a theme makes vertical from outside would otherwise be as wide as its content, and the outline's list, a percentage of it, with it) */
 	width: 100%;
-	/* 1.5.0 A5 (D-A5-5): the page's colour (the legacy writing mode's frame has it), so that the place of the hidden toolbar is not Obsidian's bare background */
+	/* 1.5.0 A5 (D-A5-5): the page's colour, so that the place of the hidden toolbar is not Obsidian's bare background */
 	background: var(--tategaki-pm-frame-background, var(--background-primary));
 }
 
@@ -2775,7 +1248,7 @@ ruby {
 
 /*
  * 1.5.0 A3e (D-A3e-1), A5 (D-A5-9: over the text and translucent again, as A3e had it; A3c round 2's R12 put it beside the text): the new writing mode's own outline (outline-panel.ts). A list at the right side of the view, below the toolbar
- * (its top edge is the body's, written as a custom property by the panel), with the look of the legacy writing mode's and the page viewer's lists (a line on its left, its own scroll, 80% of the page colour and a blur; the header 90%).
+ * (its top edge is the body's, written as a custom property by the panel), with the look of the page viewer's list (a line on its left, its own scroll, 80% of the page colour and a blur; the header 90%).
  * It lies over the display: opening and closing it does not change the display's width (nothing is laid out again). A caret that is revealed (the jump from the list is one) is shown to the left of it (caret-reveal.ts, `obscuredRight`);
  * the scroll cannot pass the start of the document, so a heading in the first column of the vertical layout can stay under the (translucent) list. The width is `min(280px, 40%)` of the frame. Its text is horizontal whatever the
  * note's direction is. It is a child of the frame, not of the body that holds the display: the body's focus safety net sends a focus that lands inside it back to the input surface.
@@ -2794,7 +1267,7 @@ ruby {
 	width: var(--tategaki-pm-outline-width);
 	overflow: hidden;
 	border-left: 1px solid var(--background-modifier-border);
-	/* 1.5.0 A5 (D-A5-9): over the text and translucent, as the legacy writing mode's and the page viewer's lists are (the same values: 80% and a blur) */
+	/* 1.5.0 A5 (D-A5-9): over the text and translucent, as the page viewer's list is (the same values: 80% and a blur) */
 	background: color-mix(in srgb, var(--background-primary) 80%, transparent);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
@@ -2957,63 +1430,6 @@ ruby {
 	display: none;
 }
 
-.contenteditable-toolbar-status {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin-left: 8px;
-	font-size: 12px;
-	color: var(--text-muted);
-}
-
-.contenteditable-toolbar-status.tategaki-toolbar-status-sync {
-	gap: 4px;
-	margin-left: auto;
-}
-
-.contenteditable-toolbar-status.is-read-only {
-	opacity: 0.6;
-}
-
-.contenteditable-toolbar-mode-button.is-toggleable {
-	opacity: 0.85;
-	cursor: pointer;
-}
-
-.contenteditable-toolbar-mode-button.is-static {
-	opacity: 0.7;
-	cursor: default;
-}
-
-.contenteditable-toolbar-status-button {
-	opacity: 1;
-	cursor: default;
-}
-
-.contenteditable-toolbar-status-button.is-success {
-	color: var(--text-success);
-}
-
-.contenteditable-toolbar-status-button.is-accent {
-	color: var(--text-accent);
-}
-
-.contenteditable-toolbar-status-button.is-error {
-	color: var(--text-error);
-}
-
-.contenteditable-toolbar-status-button.is-warning {
-	color: var(--text-warning);
-}
-
-.contenteditable-toolbar-save-button.is-dirty {
-	color: var(--text-accent);
-}
-
-.contenteditable-toolbar-save-button.is-clean {
-	opacity: 0.5;
-}
-
 .tategaki-reading-outline-panel {
 	position: absolute;
 	top: 0;
@@ -3088,307 +1504,21 @@ ruby {
 /*
  * Replaces the former inline `text-align: end !important` and
  * `text-align-last: end !important` on the frontmatter author / translator
- * lines (SoT and TipTap compat views). Inline style cannot carry priority via
- * setCssStyles, so the class carries it. The compound selector repeats the
- * class to reach specificity (0,4,0), above every other `!important`
- * text-align / text-align-last rule in this file (highest: (0,3,0)), which keeps
- * the old "inline !important wins" cascade result.
+ * lines of the writing mode (parts.ts). The compound selector repeats the
+ * class to reach specificity (0,4,0), above every other text-align /
+ * text-align-last rule in this file that reaches these lines (highest: (0,2,0)),
+ * which keeps the old "inline !important wins" cascade result (1.6.0 S4:
+ * without `!important`; the rules of the page viewer that are as heavy do not
+ * reach the writing mode).
  */
 .tategaki-frontmatter-inline-end-forced.tategaki-frontmatter-inline-end-forced.tategaki-frontmatter-inline-end-forced.tategaki-frontmatter-inline-end-forced {
-	text-align: end !important;
-	text-align-last: end !important;
-}
-
-/*
- * Replaces the former inline `border: none !important` and
- * `outline: none !important` on the page border wrapper (SoT and TipTap compat
- * views). No other `!important` border / outline rule in this file matches
- * these wrappers. As with the frontmatter rule above, the class is repeated to
- * reach specificity (0,4,0), so that it keeps winning like the inline
- * declaration did, also against an outside `!important` rule of moderate strength.
- */
-.tategaki-sot-border-wrapper.tategaki-border-wrapper-flat.tategaki-border-wrapper-flat.tategaki-border-wrapper-flat,
-.tategaki-tiptap-border-wrapper.tategaki-border-wrapper-flat.tategaki-border-wrapper-flat.tategaki-border-wrapper-flat {
-	border: none !important;
-	outline: none !important;
-}
-
-.tategaki-sot-view-container {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	width: 100%;
-	height: 100%;
-	min-height: 0;
-	overflow: hidden;
-	box-sizing: border-box;
-	margin: 0;
-	padding: 0;
-	padding-inline-start: 0 !important;
-	padding-inline-end: 0 !important;
-	padding-left: 0 !important;
-	padding-right: 0 !important;
-}
-
-.tategaki-sot-toolbar-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex: 0 0 auto;
-	padding: 0;
-	background: var(--background-secondary);
-	border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.tategaki-sot-toolbar-left {
-	display: flex;
-	align-items: center;
-	flex: 1;
-	min-width: 0;
-}
-
-.tategaki-sot-content {
-	position: relative;
-	display: flex;
-	flex: 1 1 auto;
-	flex-direction: column;
-	min-height: 0;
-	overflow: hidden;
-}
-
-.tategaki-sot-page-container {
-	display: flex;
-	flex: 1 1 auto;
-	align-items: center;
-	justify-content: center;
-	min-width: 0;
-	min-height: 0;
-	padding: 40px 32px 22px;
-	box-sizing: border-box;
-	overflow: visible;
-	background: transparent;
-}
-
-.tategaki-sot-border-wrapper {
-	position: relative;
-	width: 100%;
-	height: 100%;
-	min-width: 0;
-	min-height: 0;
-	border: none;
-	outline: none;
-	border-radius: 0;
-	background: var(
-		--tategaki-sot-runtime-bg,
-		var(--tategaki-background-color, var(--background-primary))
-	);
-	box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
-	box-sizing: border-box;
-	overflow: hidden;
-	transform-origin: center center;
-	transform: scale(1);
-}
-
-.tategaki-sot-content-wrapper {
-	position: absolute;
-	top: 0;
-	left: 0;
-	display: flex;
-	flex-direction: column;
-	width: 100%;
-	height: 100%;
-	border: none;
-	outline: none;
-	background: var(
-		--tategaki-sot-runtime-bg,
-		var(--tategaki-background-color, var(--background-primary))
-	);
-	color: var(--text-normal);
-	overflow: hidden;
-}
-
-.tategaki-tiptap-view-container {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	width: 100%;
-	height: 100%;
-	min-height: 0;
-	overflow: hidden;
-	box-sizing: border-box;
-	margin: 0;
-	padding: 0;
-	padding-inline-start: 0 !important;
-	padding-inline-end: 0 !important;
-	padding-left: 0 !important;
-	padding-right: 0 !important;
-}
-
-.tategaki-tiptap-compat-toolbar-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex: 0 0 auto;
-	padding: 0;
-	background: var(--background-secondary);
-	border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.tategaki-tiptap-compat-toolbar-left {
-	display: flex;
-	align-items: center;
-	flex: 1;
-	min-width: 0;
-}
-
-.tategaki-tiptap-compat-toolbar-right {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 0 8px;
-	flex-shrink: 0;
-}
-
-.tategaki-tiptap-mode-badge {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 2px 8px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 999px;
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
-	font-size: 11px;
-	white-space: nowrap;
-}
-
-.tategaki-tiptap-compat-editor-area {
-	position: relative;
-	display: flex;
-	flex: 1 1 auto;
-	width: 100%;
-	min-height: 0;
-	overflow: hidden;
-}
-
-.tategaki-tiptap-page-container {
-	display: flex;
-	flex: 1 1 auto;
-	align-items: center;
-	justify-content: center;
-	min-width: 0;
-	min-height: 0;
-	padding: 40px 32px 22px;
-	box-sizing: border-box;
-	overflow: visible;
-	background: transparent;
-}
-
-.tategaki-tiptap-border-wrapper {
-	position: relative;
-	width: 100%;
-	height: 100%;
-	min-width: 0;
-	min-height: 0;
-	border: none;
-	outline: none;
-	border-radius: 0;
-	background: var(
-		--tategaki-background-color,
-		var(--background-primary)
-	);
-	box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
-	box-sizing: border-box;
-	overflow: hidden;
-	transform-origin: center center;
-	transform: scale(1);
-}
-
-.tategaki-tiptap-content-wrapper {
-	position: absolute;
-	top: 0;
-	left: 0;
-	display: flex;
-	flex-direction: column;
-	width: 100%;
-	height: 100%;
-	border: none;
-	outline: none;
-	background: var(--tategaki-background-color, var(--background-primary));
-	color: var(--text-normal);
-	overflow: hidden;
-}
-
-.tategaki-tiptap-compat-editor-host {
-	position: relative;
-	flex: 1 1 auto;
-	width: 100%;
-	min-width: 0;
-	min-height: 0;
-	box-sizing: border-box;
-	overflow: auto;
-	scrollbar-gutter: stable;
-}
-
-.tategaki-tiptap-outline-panel {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	width: 280px;
-	padding: 8px 0;
-	overflow: auto;
-	border-left: 1px solid var(--background-modifier-border);
-	background: color-mix(
-		in srgb,
-		var(--background-primary) 80%,
-		transparent
-	);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
-	z-index: 900;
-}
-
-.tategaki-tiptap-outline-header {
-	position: sticky;
-	top: 0;
-	z-index: 1;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 8px 12px;
-	border-bottom: 1px solid var(--background-modifier-border);
-	font-weight: 600;
-	background: color-mix(
-		in srgb,
-		var(--background-primary) 90%,
-		transparent
-	);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
-}
-
-.tategaki-tiptap-outline-list {
-	padding: 6px 0;
-}
-
-.tategaki-tiptap-outline-empty {
-	padding: 8px 12px;
-	color: var(--text-muted);
-}
-
-.tategaki-tiptap-outline-row {
-	padding: 6px 12px;
-	padding-left: var(--tategaki-tiptap-outline-indent, 12px);
-	cursor: pointer;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	text-align: end;
+	text-align-last: end;
 }
 
 /* ========================================
    書籍モード（ページビューア）: CSS Columns で 1 つの flow を組み、transform でページを送る
-   根 > stage > frame（1 ページの可視の箱）> flow（multicol）。section ごとの frame は重ね、active でない frame は clip-path で隠す
+   根 > stage > frame（1 ページの可視の箱）> flow（multicol）。section ごとの frame は重ね、active でない frame は clip で隠す
    （display: none にすると測れない）。flow の値（幅・高さ・column・padding・transform）は pager が inline の style で渡す（src/preview/book/）。
    Origin: Nyoze src/ui/page-viewer/PageViewerWindowRoot.css（frame・flow・両端揃え・VLB1・break-before・画像・見出しの orphans/widows）@ 8cfd2dbd
    ======================================== */
@@ -3444,12 +1574,13 @@ ruby {
 	left: var(--tategaki-book-inset-left, 0);
 	overflow: clip;
 	/* 見せていない frame は切り抜いて隠す（描かれず、クリックも当たらない）。visibility・pointer-events は子へ引き継がれるので、切り替えのたびに
-	   本文全部の style を計算し直す（表紙と本文の行き来で約 1 秒）。読み上げからは aria-hidden（pager が付ける）で外す。 */
-	clip-path: inset(50%);
+	   本文全部の style を計算し直す（表紙と本文の行き来で約 1 秒）。読み上げからは aria-hidden（pager が付ける）で外す。
+	   `clip` は position: absolute の箱に効き、子へ引き継がれない（1.6.0 S4: 1.5.1 R10 の `clip-path: inset(50%)` から。審査が clip-path を部分的な対応に数える） */
+	clip: rect(0 0 0 0);
 }
 
 .tategaki-book-frame[data-active="true"] {
-	clip-path: none;
+	clip: auto;
 }
 
 /* 見せていない frame の中で focus を取れるもの（Tab の順に入らないように）。切り替えで style を計算し直すのは、これらの要素とその中だけ。
@@ -3511,13 +1642,12 @@ ruby {
 
 /* flow: column-fill: auto は必須（1 column = 1 ページ）。orphans / widows は 1（既定の 2 だとページの末尾に 1 行以上の空きが出る）。
    大きさ・column・padding・transform は pager が inline の style で渡す（column-layout.ts。CSS 変数にしないのは、よその `::highlight()` の `var()` があると、
-   変数を変えるたびに本文全部の style を計算し直すため）。ここの値は測る前の初期値。 */
+   変数を変えるたびに本文全部の style を計算し直すため）。ここの値は測る前の初期値。column-width・column-gap はここに書かない（column-layout.ts が大きさを読む前に
+   必ず inline で書く。1.6.0 S4: 審査が部分的な対応に数える）。hanging-punctuation も書かない（Chromium は対応していない。1.6.0 S4）。 */
 .tategaki-page.tategaki-book-flow {
 	box-sizing: border-box;
 	width: 100%;
 	height: 100%;
-	column-width: auto;
-	column-gap: 0;
 	column-fill: auto;
 	padding: 0;
 	transform: none;
@@ -3528,7 +1658,6 @@ ruby {
 	line-break: strict;
 	word-break: normal;
 	overflow-wrap: break-word;
-	hanging-punctuation: first allow-end;
 	text-wrap: pretty;
 	text-orientation: mixed;
 	text-align: justify;
@@ -3592,9 +1721,13 @@ ruby {
 	letter-spacing: inherit;
 	color: inherit;
 	background-color: transparent;
-	padding: 0 !important;
-	margin: 0 !important;
 	white-space: normal;
+}
+
+/* `.tategaki-book-root` (0,3,0): above a theme's or another plugin's `.ProseMirror { padding; margin }` (1.6.0 S4: these two had `!important`; round 1 R5: the others stay in the rule above) */
+.tategaki-book-root .tategaki-page .ProseMirror {
+	padding: 0;
+	margin: 0;
 }
 
 .tategaki-page h1,
@@ -3653,21 +1786,26 @@ ruby {
 .tategaki-book-root .tategaki-page ruby {
 	ruby-align: center;
 	ruby-position: over;
-	font-size: inherit !important; /* Japanese-novel-ruby の影響を受けないようにする */
+	font-size: inherit; /* Japanese-novel-ruby の影響を受けないようにする */
 }
 
 .tategaki-book-root .tategaki-page ruby rb,
 .tategaki-book-root .tategaki-page ruby > :not(rt) {
-	font-size: 1em !important;
+	font-size: 1em;
 }
 
-/* 書籍モードのルビサイズ - Japanese-novel-ruby プラグインの設定よりも優先 */
+/* 書籍モードのルビサイズ - Japanese-novel-ruby プラグインの設定よりも優先（0,2,1 は `ruby > rt`〔0,0,2〕などより重い）。
+   1.6.0 S4 (D-S4-1 (d)): `all: revert !important` の代わりに、よその規則が変える 2 つを戻す: `box-sizing`（Obsidian の `*` の border-box）と
+   `zoom`（このプラグインは `--ruby-size` にもルビの大きさを書くので、`zoom: var(--ruby-size)` があるとルビが半分の半分になる）。 */
 .tategaki-book-root .tategaki-page rt {
-	all: revert !important; /* ブラウザのデフォルトスタイルに戻す */
-	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em) !important;
-	line-height: 1.2 !important;
-	writing-mode: inherit !important;
-	text-orientation: inherit !important;
+	box-sizing: content-box;
+	zoom: 1;
+	font-size: calc(var(--tategaki-ruby-size, 0.5) * 1em);
+	/* 1.6.0 Y2 (D-Y-4): the ruby offset (the display settings' one value), as the writing mode's rt has it: the rt's font size × the value; 0 by default */
+	padding-block-end: calc(var(--tategaki-book-ruby-gap, 0) * 1em);
+	line-height: 1.2;
+	writing-mode: inherit;
+	text-orientation: inherit;
 }
 
 /* 画像: inline の上限は column の幅（pitch ではない。gap/2 の padding に食い込む）、block の上限は frame の block 長。回転せず、小さい画像は拡大しない。 */
@@ -3726,10 +1864,15 @@ ruby {
 	color: var(--tategaki-text-color, var(--text-muted));
 	background: var(--tategaki-background-color, var(--background-primary));
 	opacity: 0.7;
-	writing-mode: horizontal-tb !important;
-	text-orientation: mixed !important;
 	pointer-events: none;
 	z-index: 3;
+}
+
+/* 帯の字は本の向きによらず横書き（1.6.0 S4: `!important` の代わりに根の class で重くする） */
+.tategaki-book-root .tategaki-book-header,
+.tategaki-book-root .tategaki-book-footer {
+	writing-mode: horizontal-tb;
+	text-orientation: mixed;
 }
 
 /* 表紙（ページ番号 0）では header・footer を出さない（本文のページではない）。 */
@@ -3774,9 +1917,13 @@ ruby {
 	display: flex;
 	align-items: center;
 	padding: 0 20px;
-	writing-mode: horizontal-tb !important;
-	text-orientation: mixed !important;
 	direction: ltr;
+}
+
+/* scrubber は本の向きによらず横書き（1.6.0 S4: `!important` の代わりに根の class で重くする） */
+.tategaki-book-root .tategaki-book-scrubber-zone {
+	writing-mode: horizontal-tb;
+	text-orientation: mixed;
 }
 
 /* 位置を復元している間（まだページが決まっていない）は出さない。 */
@@ -4001,71 +2148,73 @@ ruby {
 	}
 }
 
-/* 段落・見出しのマージンリセット */
-.tategaki-page .ProseMirror p,
-.tategaki-page p,
-.tategaki-page .ProseMirror div,
-.tategaki-page div,
-.tategaki-page .ProseMirror h1,
-.tategaki-page h1,
-.tategaki-page .ProseMirror h2,
-.tategaki-page h2,
-.tategaki-page .ProseMirror h3,
-.tategaki-page h3,
-.tategaki-page .ProseMirror h4,
-.tategaki-page h4,
-.tategaki-page .ProseMirror h5,
-.tategaki-page h5,
-.tategaki-page .ProseMirror h6,
-.tategaki-page h6 {
-	margin: 0 !important;
-	padding: 0 !important;
+/* 段落・見出しのマージンリセット。
+   1.6.0 S4 (D-S4-1 (d)): ここから「空の段落を非表示」の前までの規則は `!important` を持っていた。代わりに全部の選択子の頭に `.tategaki-book-root` を足して
+   (0,1,0) ずつ重くした（互いの順は前と同じ。テーマの `:root h1 { margin: 0 }`〔0,1,1〕などのよくある書き方に勝つ）。 */
+.tategaki-book-root .tategaki-page .ProseMirror p,
+.tategaki-book-root .tategaki-page p,
+.tategaki-book-root .tategaki-page .ProseMirror div,
+.tategaki-book-root .tategaki-page div,
+.tategaki-book-root .tategaki-page .ProseMirror h1,
+.tategaki-book-root .tategaki-page h1,
+.tategaki-book-root .tategaki-page .ProseMirror h2,
+.tategaki-book-root .tategaki-page h2,
+.tategaki-book-root .tategaki-page .ProseMirror h3,
+.tategaki-book-root .tategaki-page h3,
+.tategaki-book-root .tategaki-page .ProseMirror h4,
+.tategaki-book-root .tategaki-page h4,
+.tategaki-book-root .tategaki-page .ProseMirror h5,
+.tategaki-book-root .tategaki-page h5,
+.tategaki-book-root .tategaki-page .ProseMirror h6,
+.tategaki-book-root .tategaki-page h6 {
+	margin: 0;
+	padding: 0;
 }
 
 /* 書籍モード：見出し後マージンを復元（段落マージンリセットより後に配置） */
-.tategaki-page .ProseMirror h1,
-.tategaki-page h1,
-.tategaki-page .ProseMirror h2,
-.tategaki-page h2,
-.tategaki-page .ProseMirror h3,
-.tategaki-page h3,
-.tategaki-page .ProseMirror h4,
-.tategaki-page h4,
-.tategaki-page .ProseMirror h5,
-.tategaki-page h5,
-.tategaki-page .ProseMirror h6,
-.tategaki-page h6 {
-	margin-block-end: var(--tategaki-heading-margin-after, 0.45em) !important;
-	text-align: var(--tategaki-heading-align, start) !important;
-	text-align-last: auto !important;
+.tategaki-book-root .tategaki-page .ProseMirror h1,
+.tategaki-book-root .tategaki-page h1,
+.tategaki-book-root .tategaki-page .ProseMirror h2,
+.tategaki-book-root .tategaki-page h2,
+.tategaki-book-root .tategaki-page .ProseMirror h3,
+.tategaki-book-root .tategaki-page h3,
+.tategaki-book-root .tategaki-page .ProseMirror h4,
+.tategaki-book-root .tategaki-page h4,
+.tategaki-book-root .tategaki-page .ProseMirror h5,
+.tategaki-book-root .tategaki-page h5,
+.tategaki-book-root .tategaki-page .ProseMirror h6,
+.tategaki-book-root .tategaki-page h6 {
+	margin-block-end: var(--tategaki-heading-margin-after, 0.45em);
+	text-align: var(--tategaki-heading-align, start);
+	text-align-last: auto;
 }
 
 /* 書籍モード：フロントマターは見出し配置・マージン設定の影響を受けない */
-.tategaki-page .tategaki-frontmatter-title,
-.tategaki-page .tategaki-frontmatter-subtitle,
-.tategaki-page .tategaki-frontmatter-original-title {
-	text-align: start !important;
-	text-align-last: start !important;
-	margin-block-end: unset !important;
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-title,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-subtitle,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-original-title {
+	text-align: start;
+	text-align-last: start;
+	margin-block-end: unset;
 }
-.tategaki-page .tategaki-frontmatter-author,
-.tategaki-page .tategaki-frontmatter-co-author,
-.tategaki-page .tategaki-frontmatter-translator,
-.tategaki-page .tategaki-frontmatter-co-translator {
-	text-align: end !important;
-	text-align-last: end !important;
-	margin-block-end: unset !important;
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-author,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-co-author,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-translator,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-co-translator {
+	text-align: end;
+	text-align-last: end;
+	margin-block-end: unset;
 }
 /* 中央配置レイアウト時は書籍モードのtext-alignを上書きしない */
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-title,
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-subtitle,
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-original-title,
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-author,
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-co-author,
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-translator,
-.tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-co-translator {
-	text-align: center !important;
-	text-align-last: center !important;
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-title,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-subtitle,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-original-title,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-author,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-co-author,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-translator,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter-layout-center .tategaki-frontmatter-co-translator {
+	text-align: center;
+	text-align-last: center;
 }
 
 /* 書籍モード：見出し区切り線 */
@@ -4075,7 +2224,7 @@ ruby {
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
-	padding-block-end: 0.15em !important;
+	padding-block-end: 0.15em;
 }
 .tategaki-book-root.tategaki-heading-divider-h2 .tategaki-page h2,
 .tategaki-book-root.tategaki-heading-divider-h2 .tategaki-page .ProseMirror h2 {
@@ -4083,7 +2232,7 @@ ruby {
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
-	padding-block-end: 0.15em !important;
+	padding-block-end: 0.15em;
 }
 .tategaki-book-root.tategaki-heading-divider-h3 .tategaki-page h3,
 .tategaki-book-root.tategaki-heading-divider-h3 .tategaki-page .ProseMirror h3 {
@@ -4091,7 +2240,7 @@ ruby {
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
-	padding-block-end: 0.15em !important;
+	padding-block-end: 0.15em;
 }
 .tategaki-book-root.tategaki-heading-divider-h4 .tategaki-page h4,
 .tategaki-book-root.tategaki-heading-divider-h4 .tategaki-page .ProseMirror h4 {
@@ -4099,7 +2248,7 @@ ruby {
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
-	padding-block-end: 0.15em !important;
+	padding-block-end: 0.15em;
 }
 .tategaki-book-root.tategaki-heading-divider-h5 .tategaki-page h5,
 .tategaki-book-root.tategaki-heading-divider-h5 .tategaki-page .ProseMirror h5 {
@@ -4107,7 +2256,7 @@ ruby {
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
-	padding-block-end: 0.15em !important;
+	padding-block-end: 0.15em;
 }
 .tategaki-book-root.tategaki-heading-divider-h6 .tategaki-page h6,
 .tategaki-book-root.tategaki-heading-divider-h6 .tategaki-page .ProseMirror h6 {
@@ -4115,100 +2264,36 @@ ruby {
 		--tategaki-heading-text-color,
 		var(--tategaki-text-color, currentColor)
 	);
-	padding-block-end: 0.15em !important;
+	padding-block-end: 0.15em;
 }
 
-/* 書籍モード：フロントマターには区切り線を付加しない */
-.tategaki-page .tategaki-frontmatter-title,
-.tategaki-page .tategaki-frontmatter-subtitle,
-.tategaki-page .tategaki-frontmatter-original-title,
-.tategaki-page .tategaki-frontmatter-author,
-.tategaki-page .tategaki-frontmatter-co-author,
-.tategaki-page .tategaki-frontmatter-translator,
-.tategaki-page .tategaki-frontmatter-co-translator {
-	border-block-end: none !important;
-	padding-block-end: 0 !important;
+/* 書籍モード：フロントマターには区切り線を付加しない。区切り線の規則（0,3,1）より重く（0,4,0）。padding-block-end は書かない: 区切り線があれば区切り線の 0.15em、
+   なければ上のリセットの 0（1.6.0 S4 の前から。`0 !important` はここ〔0,2,0〕にあったが、区切り線の `0.15em !important`〔0,3,1〕に負けていた） */
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-title,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-subtitle,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-original-title,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-author,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-co-author,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-translator,
+.tategaki-book-root .tategaki-page .tategaki-frontmatter .tategaki-frontmatter-co-translator {
+	border-block-end: none;
 }
 
 /* 書籍モード内のフロントマター余白を復元 */
-.tategaki-page .tategaki-frontmatter {
-	margin-bottom: 3em !important;
+.tategaki-book-root .tategaki-page .tategaki-frontmatter {
+	margin-bottom: 3em;
 }
 
-.tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter {
-	margin-bottom: 0 !important;
-	margin-left: 3em !important;
-	margin-right: 0 !important;
+.tategaki-book-root .tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter {
+	margin-bottom: 0;
+	margin-left: 3em;
+	margin-right: 0;
 }
 
 /* 空の段落を非表示 */
 .tategaki-page .page-content > p:empty,
 .tategaki-page .page-content > div:empty {
 	display: none;
-}
-
-/* SoT派生編集ビュー（v1.2.0 実験） */
-.tategaki-sot-derived-root {
-	position: relative;
-	width: 100%;
-	height: 100%;
-	overflow: auto;
-	overflow-anchor: none;
-	scroll-behavior: auto;
-	box-sizing: border-box;
-	padding: 16px;
-	background-color: var(
-		--tategaki-background-color,
-		var(--background-primary)
-	);
-	color: var(--tategaki-text-color, var(--text-normal));
-	font-family: var(--tategaki-font-family, var(--font-text));
-	font-size: var(--tategaki-font-size, 18px);
-	line-height: var(--tategaki-line-height, 1.8);
-	writing-mode: var(--tategaki-writing-mode, vertical-rl);
-	text-orientation: mixed;
-	word-break: break-word;
-	overflow-wrap: anywhere;
-	text-wrap: pretty;
-}
-
-.tategaki-sot-loading-overlay {
-	position: absolute;
-	inset: 0;
-	display: none;
-	align-items: center;
-	justify-content: center;
-	background: var(--background-primary);
-	color: var(--text-muted);
-	z-index: 1200;
-	pointer-events: all;
-	opacity: 0.9;
-}
-
-.tategaki-sot-loading-message {
-	font-size: 0.95em;
-	letter-spacing: 0.08em;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"] {
-	text-orientation: initial;
-	padding-inline-start: 28px;
-}
-
-.tategaki-sot-derived-content {
-	position: relative;
-	min-height: 100%;
-	overflow-anchor: none;
-}
-
-.tategaki-sot-selection-layer {
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	pointer-events: none;
-	z-index: 1095;
 }
 
 .tategaki-sot-focus-current-line-overlay {
@@ -4218,299 +2303,21 @@ ruby {
 	z-index: 1094;
 }
 
-.tategaki-sot-selection-rect {
-	position: absolute;
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-	border-radius: 2px;
-}
-
-.tategaki-sot-outline-panel {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	width: 280px;
-	background: color-mix(in srgb, var(--background-primary) 80%, transparent);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
-	border-left: 1px solid var(--background-modifier-border);
-	z-index: 1204;
-	overflow: auto;
-	padding: 8px 0;
-}
-
-.tategaki-sot-outline-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 8px 12px;
-	border-bottom: 1px solid var(--background-modifier-border);
-	font-weight: 600;
-	position: sticky;
-	top: 0;
-	background: color-mix(in srgb, var(--background-primary) 90%, transparent);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
-	z-index: 1;
-}
-
-.tategaki-sot-outline-title {
-	font-size: 12px;
-	font-weight: 600;
-}
-
-.tategaki-sot-outline-close {
-	border: none;
-	background: transparent;
-	color: var(--text-muted);
-	cursor: pointer;
-	font-size: 14px;
-	padding: 2px 4px;
-	border-radius: 4px;
-}
-
-.tategaki-sot-outline-close:hover {
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
-}
-
-.tategaki-sot-outline-list {
-	padding: 6px 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.tategaki-sot-outline-item {
-	padding: 6px 12px;
-	cursor: pointer;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	font-size: 12px;
-}
-
-.tategaki-sot-outline-item:hover {
-	background: var(--background-modifier-hover);
-}
-
-.tategaki-sot-outline-empty {
-	padding: 8px 12px;
-	color: var(--text-muted);
-	font-size: 12px;
-}
-
 .tategaki-sot-run {
 	white-space: pre-wrap;
 	word-break: break-word;
 	overflow-wrap: anywhere;
 }
 
-.tategaki-sot-toolbar-button {
-	font-size: 12px;
-	padding: 2px 8px;
-	border-radius: 6px;
-	border: 1px solid var(--background-modifier-border);
-	background: var(--background-secondary);
-	color: var(--text-normal);
-	cursor: pointer;
-}
-
-.tategaki-sot-toolbar-button.is-active {
-	background: var(--interactive-accent);
-	border-color: var(--interactive-accent);
-	color: var(--text-on-accent);
-}
-
-.tategaki-md-strong {
-	font-weight: 700;
-}
-
-.tategaki-md-em {
-	font-style: italic;
-}
-
-.tategaki-md-code {
-	font-family: var(--font-monospace);
-	background-color: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 3px;
-	padding: 0 0.15em;
-}
-
-/* 縦書き時：インラインコード内も文字を横倒しにして統一感を出す */
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-md-code {
-	text-orientation: sideways;
-}
-
-.tategaki-md-strike {
-	text-decoration: line-through;
-}
-
-.tategaki-md-highlight {
-	background-color: rgba(255, 221, 0, 0.25);
-}
-
+/* 執筆モードの行内の印（太字・リンク・脚注・行内の数式の枠・見出しの折りたたみ・タスクの箱など）は shadow root の中でだけ作られ、見た目は shadow root の
+   stylesheet（src/wysiwyg/pm-mode/obsidian/styles/copied-lines.ts・stylesheet.ts）が持つ。styles.css は shadow root に届かないので、ここには書かない
+   （1.6.0 S4、D-S4-3: 届かない規則を消した）。縦中横（ページビューアと参照）と部品の中身（`tategaki-md-*-widget-*`、light DOM）の規則は残す。 */
 .tategaki-md-tcy {
 	display: inline-block;
 	text-combine-upright: all;
 	-webkit-text-combine: horizontal;
 	text-orientation: mixed;
 	line-height: 1;
-}
-
-.tategaki-md-underline {
-	text-decoration: underline;
-	text-decoration-color: color-mix(
-		in srgb,
-		var(--text-normal) 70%,
-		transparent
-	);
-	text-underline-offset: 0.12em;
-	text-decoration-thickness: 0.08em;
-}
-
-.tategaki-md-inline-widget {
-	display: inline-block;
-	vertical-align: middle;
-}
-
-.tategaki-md-math-inline-widget {
-	color: var(--text-normal);
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 70%,
-		transparent
-	);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	padding: 0.05em 0.35em;
-	/* 数式は常に横書きでレンダリング */
-	writing-mode: horizontal-tb;
-	text-orientation: mixed;
-	white-space: normal;
-}
-
-.tategaki-md-math-inline-widget.is-fallback {
-	font-family: var(--font-monospace);
-	font-style: italic;
-}
-
-.tategaki-md-link {
-	color: var(--link-color);
-	text-decoration: underline;
-	text-decoration-color: color-mix(
-		in srgb,
-		var(--link-color) 60%,
-		transparent
-	);
-	text-underline-offset: 0.12em;
-	text-decoration-thickness: 0.08em;
-	cursor: pointer;
-}
-
-.tategaki-md-link:hover {
-	text-decoration-color: var(--link-color);
-}
-
-.tategaki-md-image,
-.tategaki-md-embed {
-	display: inline-block;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	padding: 0 0.35em;
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 75%,
-		transparent
-	);
-	color: var(--text-normal);
-	cursor: pointer;
-}
-
-.tategaki-md-image::before {
-	content: "IMG";
-	font-family: var(--font-monospace);
-	font-size: 0.75em;
-	color: var(--text-muted);
-	letter-spacing: 0.02em;
-	margin-inline-end: 0.35em;
-}
-
-.tategaki-md-embed::before {
-	content: "EMB";
-	font-family: var(--font-monospace);
-	font-size: 0.75em;
-	color: var(--text-muted);
-	letter-spacing: 0.02em;
-	margin-inline-end: 0.35em;
-}
-
-.tategaki-md-footnote-ref {
-	position: relative;
-	display: inline-block;
-	font-size: 0.75em;
-	color: transparent;
-	text-decoration: none;
-	vertical-align: super;
-}
-
-.tategaki-md-footnote-ref::after {
-	content: attr(data-footnote-number);
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 0;
-	color: var(--text-muted);
-	text-align: center;
-	text-decoration: underline;
-	text-decoration-color: color-mix(
-		in srgb,
-		var(--text-muted) 60%,
-		transparent
-	);
-	text-underline-offset: 0.12em;
-	text-decoration-thickness: 0.08em;
-}
-
-.tategaki-md-footnote-inline {
-	display: inline-block;
-	font-size: 0.75em;
-	color: var(--text-muted);
-	border: none;
-	padding: 0;
-	background: transparent;
-	text-decoration: underline;
-	text-decoration-color: color-mix(
-		in srgb,
-		var(--text-muted) 60%,
-		transparent
-	);
-	text-underline-offset: 0.12em;
-	text-decoration-thickness: 0.08em;
-}
-
-.tategaki-md-footnote-inline::before {
-	content: "^[";
-}
-
-.tategaki-md-footnote-inline::after {
-	content: "]";
-}
-
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-md-footnote-inline {
-	vertical-align: super;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-md-footnote-inline {
-	text-align: right;
-}
-
-.tategaki-sot-line.tategaki-md-image-widget {
-	padding: 0.2em 0.4em;
 }
 
 .tategaki-md-image-widget-inner {
@@ -4545,10 +2352,6 @@ ruby {
 	color: var(--text-muted);
 }
 
-.tategaki-sot-line.tategaki-md-embed-widget {
-	padding: 0.2em 0.4em;
-}
-
 .tategaki-md-embed-widget-inner {
 	display: block;
 	border: 1px solid var(--background-modifier-border);
@@ -4575,14 +2378,6 @@ ruby {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	word-break: break-word;
-}
-
-.tategaki-sot-line.tategaki-md-math-hidden {
-	display: none;
-}
-
-.tategaki-sot-line.tategaki-md-math-widget {
-	padding: 0.2em 0.4em;
 }
 
 .tategaki-md-math-widget-inner {
@@ -4613,206 +2408,6 @@ ruby {
 	white-space: normal;
 }
 
-.tategaki-sot-line {
-	display: block;
-	width: 100%;
-}
-
-.tategaki-sot-derived-root {
-	--tategaki-sot-typewriter-block-highlight-color: #1e90ff;
-	--tategaki-sot-typewriter-block-highlight-opacity: 0.16;
-	--tategaki-sot-typewriter-current-line-highlight-color: #1e90ff;
-	--tategaki-sot-typewriter-current-line-highlight-opacity: 0.28;
-	--tategaki-sot-typewriter-nonfocus-opacity: 0.42;
-}
-
-.tategaki-sot-derived-root.tategaki-sot-focus-visual-active.tategaki-sot-focus-visual-dim-enabled
-	.tategaki-sot-line:not(.tategaki-sot-line-virtual):not(
-		.tategaki-md-heading-hidden
-	):not(.tategaki-sot-focus-block-line) {
-	opacity: var(--tategaki-sot-typewriter-nonfocus-opacity);
-}
-
-.tategaki-sot-derived-root.tategaki-sot-focus-visual-active.tategaki-sot-focus-visual-dim-enabled
-	.tategaki-sot-line.tategaki-sot-focus-block-line {
-	opacity: 1;
-}
-
-.tategaki-sot-derived-root.tategaki-sot-focus-visual-active.tategaki-sot-focus-block-highlight-enabled
-	.tategaki-sot-line.tategaki-sot-focus-block-line {
-	background: color-mix(
-		in srgb,
-		var(--tategaki-sot-typewriter-block-highlight-color)
-			calc(var(--tategaki-sot-typewriter-block-highlight-opacity) * 100%),
-		transparent
-	);
-	border-radius: 12px;
-}
-
-.tategaki-sot-derived-root.tategaki-sot-focus-visual-active
-	.tategaki-sot-focus-current-line-overlay.tategaki-sot-focus-current-line {
-	opacity: 1;
-	background: color-mix(
-		in srgb,
-		var(--tategaki-sot-typewriter-current-line-highlight-color)
-			calc(
-				var(--tategaki-sot-typewriter-current-line-highlight-opacity) *
-					100%
-			),
-		transparent
-	);
-	border-radius: 4px;
-}
-
-.tategaki-sot-collapsed-gap {
-	display: block;
-	inline-size: 0;
-	block-size: 0;
-	min-inline-size: 0;
-	min-block-size: 0;
-	margin: 0;
-	padding: 0;
-	border: 0;
-	overflow: hidden;
-	pointer-events: none;
-	user-select: none;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line {
-	width: fit-content;
-	min-width: calc(var(--tategaki-line-height, 1.8) * 1em);
-}
-
-.tategaki-sot-line.tategaki-md-heading {
-	position: relative;
-	font-weight: 700;
-	font-family: var(
-		--tategaki-heading-font-family,
-		var(--tategaki-font-family, inherit)
-	);
-	color: var(
-		--tategaki-heading-text-color,
-		var(--tategaki-text-color, inherit)
-	);
-	overflow: visible;
-	margin-block-end: var(--tategaki-heading-margin-after, 0.45em);
-	text-align: var(--tategaki-heading-align, start);
-}
-
-/* 見出し区切り線（SoT） */
-.tategaki-heading-divider-h1 .tategaki-sot-line.tategaki-md-heading-1,
-.tategaki-heading-divider-h2 .tategaki-sot-line.tategaki-md-heading-2,
-.tategaki-heading-divider-h3 .tategaki-sot-line.tategaki-md-heading-3,
-.tategaki-heading-divider-h4 .tategaki-sot-line.tategaki-md-heading-4,
-.tategaki-heading-divider-h5 .tategaki-sot-line.tategaki-md-heading-5,
-.tategaki-heading-divider-h6 .tategaki-sot-line.tategaki-md-heading-6 {
-	border-block-end: 1px solid var(
-		--tategaki-heading-text-color,
-		var(--tategaki-text-color, currentColor)
-	);
-	padding-block-end: 0.15em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-hidden {
-	display: none;
-}
-
-.tategaki-md-heading-toggle {
-	position: absolute;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 0.9em;
-	height: 0.9em;
-	color: var(--tategaki-text-color, var(--text-normal));
-	font-size: 1em;
-	line-height: 1;
-	cursor: pointer;
-	pointer-events: auto;
-	user-select: none;
-	opacity: 0;
-	transform: scale(0.9);
-	transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
-	z-index: 2;
-}
-
-/* アイコンのサイズ調整 */
-.tategaki-md-heading-toggle svg {
-	width: 0.85em;
-	height: 0.85em;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2;
-}
-
-/* ホバー時・フォーカス時の表示 */
-.tategaki-sot-line[data-heading-foldable="1"]:hover .tategaki-md-heading-toggle,
-.tategaki-sot-line[data-heading-foldable="1"] .tategaki-md-heading-toggle:hover,
-.tategaki-sot-line[data-heading-foldable="1"]
-	.tategaki-md-heading-toggle:focus-visible,
-.tategaki-wysiwyg-editor [data-heading-foldable="1"]:hover > .tategaki-md-heading-toggle,
-.tategaki-wysiwyg-editor
-	[data-heading-foldable="1"]
-	> .tategaki-md-heading-toggle:hover,
-.tategaki-wysiwyg-editor
-	[data-heading-foldable="1"]
-	> .tategaki-md-heading-toggle:focus-visible {
-	opacity: 0.8;
-	transform: scale(1);
-	color: var(--tategaki-text-color, var(--text-normal));
-}
-
-/* 折りたたまれている見出しには常にトグルを表示 */
-.tategaki-sot-line[data-heading-collapsed="1"][data-heading-foldable="1"]
-	.tategaki-md-heading-toggle,
-.tategaki-wysiwyg-editor
-	[data-heading-collapsed="1"][data-heading-foldable="1"]
-	> .tategaki-md-heading-toggle {
-	opacity: 0.5;
-	transform: scale(0.95);
-}
-
-/* 折りたたまれている見出しのellipsisインジケーター */
-.tategaki-md-heading-ellipsis {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1em;
-	height: 1em;
-	margin-inline-start: 0.3em;
-	color: var(--tategaki-text-color, var(--text-normal));
-	opacity: 0.8;
-	pointer-events: auto;
-	user-select: none;
-	cursor: help;
-	position: relative;
-	transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.tategaki-md-heading-ellipsis svg {
-	width: 0.9em;
-	height: 0.9em;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2;
-}
-
-.tategaki-md-heading-ellipsis:hover {
-	opacity: 1;
-	color: var(--tategaki-text-color, var(--text-normal));
-}
-
-/* 縦書き時にSVGアイコンのみを90度回転（ツールチップに影響しないように） */
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-md-heading-ellipsis
-	svg,
-.tategaki-wysiwyg-editor:not([data-writing-mode="horizontal-tb"])
-	.tategaki-md-heading-ellipsis
-	svg {
-	transform: rotate(90deg);
-}
-
 /* 折りたたみプレビューのツールチップ */
 .tategaki-collapse-preview-tooltip {
 	position: fixed;
@@ -4834,162 +2429,6 @@ ruby {
 	writing-mode: horizontal-tb;
 	text-orientation: mixed;
 	text-align: left;
-}
-
-/* 横書き: トグルは左側 */
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-md-heading-toggle {
-	left: -1.2em;
-	top: 0.1em;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"]
-	[data-heading-foldable="1"] {
-	position: relative;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="horizontal-tb"]
-	[data-heading-foldable="1"]
-	> .tategaki-md-heading-toggle {
-	left: -1.2em;
-	top: 0.1em;
-}
-
-/* 縦書き（右から左）: トグルは右側 */
-.tategaki-sot-derived-root[data-writing-mode="vertical-rl"]
-	.tategaki-md-heading-toggle {
-	right: -0.1em;
-	top: -0.6em;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	[data-heading-foldable="1"] {
-	position: relative;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"]
-	[data-heading-foldable="1"]
-	> .tategaki-md-heading-toggle {
-	right: -0.1em;
-	top: -0.6em;
-}
-
-/* 縦書き（左から右）: トグルは左側 */
-.tategaki-sot-derived-root[data-writing-mode="vertical-lr"]
-	.tategaki-md-heading-toggle {
-	left: -0.1em;
-	top: -0.6em;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"]
-	[data-heading-foldable="1"] {
-	position: relative;
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-lr"]
-	[data-heading-foldable="1"]
-	> .tategaki-md-heading-toggle {
-	left: -0.1em;
-	top: -0.6em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-1 {
-	font-size: 1.6em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-2 {
-	font-size: 1.45em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-3 {
-	font-size: 1.3em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-4 {
-	font-size: 1.2em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-5 {
-	font-size: 1.1em;
-}
-
-.tategaki-sot-line.tategaki-md-heading-6 {
-	font-size: 1.05em;
-}
-
-/* 見出しのフォントが「Obsidian の見出しフォントに合わせる」のとき: 見出しの階層ごとに Obsidian の --hN-font を使う（Obsidian に変数がなければ本文のフォント） */
-.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-1 {
-	font-family: var(--h1-font, var(--tategaki-font-family, inherit));
-}
-
-.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-2 {
-	font-family: var(--h2-font, var(--tategaki-font-family, inherit));
-}
-
-.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-3 {
-	font-family: var(--h3-font, var(--tategaki-font-family, inherit));
-}
-
-.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-4 {
-	font-family: var(--h4-font, var(--tategaki-font-family, inherit));
-}
-
-.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-5 {
-	font-family: var(--h5-font, var(--tategaki-font-family, inherit));
-}
-
-.tategaki-heading-font-obsidian .tategaki-sot-line.tategaki-md-heading-6 {
-	font-family: var(--h6-font, var(--tategaki-font-family, inherit));
-}
-
-.tategaki-sot-line.tategaki-md-blockquote {
-	background-color: var(--background-secondary);
-	border-radius: 6px;
-	padding: 0.15em 0.35em;
-	padding-inline-start: calc(
-		var(--tategaki-sot-blockquote-indent, 1em) *
-			var(--tategaki-sot-blockquote-depth, 0)
-	);
-}
-
-.tategaki-sot-line.tategaki-md-callout {
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 80%,
-		transparent
-	);
-	border: 1px solid var(--background-modifier-border);
-	border-inline-start: 3px solid var(--interactive-accent);
-	border-radius: 10px;
-	padding: 0.25em 0.6em;
-	color: var(--text-normal);
-}
-
-.tategaki-sot-line.tategaki-md-callout-title {
-	font-weight: 700;
-	color: var(--text-normal);
-}
-
-.tategaki-sot-line.tategaki-md-callout-title::before {
-	content: attr(data-callout-type);
-	display: inline-block;
-	font-family: var(--font-monospace);
-	font-size: 0.8em;
-	color: var(--text-muted);
-	opacity: 0.9;
-	margin-inline-end: 0.6em;
-}
-
-.tategaki-sot-line.tategaki-md-callout-hidden {
-	display: none;
-}
-
-.tategaki-sot-line.tategaki-md-callout-widget {
-	padding: 0;
-	background: transparent;
-	border: 0;
-	border-inline-start: 0;
-	border-radius: 0;
 }
 
 .tategaki-md-callout-widget-inner {
@@ -5016,19 +2455,16 @@ ruby {
 	white-space: normal;
 }
 
-.tategaki-sot-line.tategaki-md-callout-widget > .tategaki-sot-eol {
-	width: 0;
-	height: 0;
-	overflow: hidden;
-	pointer-events: none;
-}
-
 .tategaki-md-callout-widget-content,
 .tategaki-md-callout-widget-content.markdown-rendered {
 	color: var(--tategaki-text-color, var(--tategaki-app-text-normal));
 }
 
-/* 1.5.0 A5 (D-A5-28): the accent is the callout's colour as it is. Obsidian 1.15 defines `--callout-color` as a colour ("#086ddd"), so `rgb(var(--callout-color))` was an invalid colour there and every `color-mix` below (the background, the
+/* 1.6.0 S4 (D-S4-1 (e), round 1 R1 R2): only the declarations that had `!important` (the callout's colour and blend, the text's, the fold's and the icon's) are in rules made heavier. They carry
+   `.tategaki-pm-host > .tategaki-pm-part` (the part is there only, D-S4-2) and `:not(#tategaki-no-such-id)`, an id no element has: (1,4,0) and more, so that they win, as the `!important` did,
+   over a theme's callout rules however many classes these have (Prism's rule of the icon is (0,7,1), of the title (0,5,1)); a theme's `!important` and its id selectors win over them.
+   The other declarations (the accent, the background, the border, the shadow) stay in the rules of before, (0,2,0) and the channels' (0,3,0), below a theme's callout rules as they were.
+   1.5.0 A5 (D-A5-28): the accent is the callout's colour as it is. Obsidian 1.15 defines `--callout-color` as a colour ("#086ddd"), so `rgb(var(--callout-color))` was an invalid colour there and every `color-mix` below (the background, the
    border, the icon) was dropped. The versions before 1.15 and the themes that follow them define it as the three numbers of an RGB colour ("8, 109, 221"): the view's root has the mark `data-tategaki-callout-channels`
    (callout-colors.ts; both writing modes) and the next rule puts the numbers in `rgb()`. */
 .tategaki-md-callout-widget-content .callout {
@@ -5048,12 +2484,15 @@ ruby {
 			var(--tategaki-surface-border) 55%,
 			var(--tategaki-callout-accent) 45%
 		);
+	box-shadow: none;
+}
+
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout:not(#tategaki-no-such-id) {
 	color: var(
 		--tategaki-text-color,
 		var(--tategaki-app-text-normal)
-	) !important;
-	box-shadow: none;
-	mix-blend-mode: normal !important;
+	);
+	mix-blend-mode: normal;
 }
 
 [data-tategaki-callout-channels] .tategaki-md-callout-widget-content .callout {
@@ -5065,37 +2504,37 @@ ruby {
 	cursor: pointer;
 }
 
-.tategaki-md-callout-widget-content .callout-title,
-.tategaki-md-callout-widget-content .callout-title-inner,
-.tategaki-md-callout-widget-content .callout-title-inner p,
-.tategaki-md-callout-widget-content .callout-content,
-.tategaki-md-callout-widget-content .callout-content p,
-.tategaki-md-callout-widget-content .callout-title-inner *,
-.tategaki-md-callout-widget-content .callout-content * {
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-title:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-title-inner:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-title-inner p:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-content:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-content p:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-title-inner *:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-content *:not(#tategaki-no-such-id) {
 	color: var(
 		--tategaki-text-color,
 		var(--tategaki-app-text-normal)
-	) !important;
+	);
 	-webkit-text-fill-color: var(
 		--tategaki-text-color,
 		var(--tategaki-app-text-normal)
-	) !important;
-	opacity: 1 !important;
-	filter: none !important;
-	mix-blend-mode: normal !important;
-	text-shadow: none !important;
+	);
+	opacity: 1;
+	filter: none;
+	mix-blend-mode: normal;
+	text-shadow: none;
 }
 
-.tategaki-md-callout-widget-content .callout-fold,
-.tategaki-md-callout-widget-content .callout-fold *,
-.tategaki-md-callout-widget-content .callout-icon,
-.tategaki-md-callout-widget-content .callout-icon * {
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold *:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-icon:not(#tategaki-no-such-id),
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-icon *:not(#tategaki-no-such-id) {
 	color: color-mix(
 		in srgb,
 		var(--tategaki-callout-accent) 82%,
 		var(--tategaki-text-color, var(--tategaki-app-text-normal)) 18%
-	) !important;
-	-webkit-text-fill-color: currentColor !important;
+	);
+	-webkit-text-fill-color: currentColor;
 }
 
 .tategaki-md-callout-widget-content .callout.is-collapsed .callout-content {
@@ -5104,22 +2543,23 @@ ruby {
 
 /*
  * 1.5.0 A5 (D-A5-29, D-A5-30; the parts' rules of the new writing mode). A part (a callout, a table, a math block) is not in the display's shadow tree: it is drawn in the host's light DOM, in a `tategaki-pm-part` that is a
- * child of the `tategaki-pm-host` element, and shown through a slot (pm/slot-parts.ts), so the rules for it are here (the stylesheet of the shadow tree does not reach it) and carry `tategaki-pm-host > tategaki-pm-part`, which the
- * legacy writing mode's lines do not have. The values that are inherited (the writing mode, the variables) come to a part through its slot from the display's root.
+ * child of the `tategaki-pm-host` element, and shown through a slot (pm/slot-parts.ts), so the rules for it are here (the stylesheet of the shadow tree does not reach it) and carry `.tategaki-pm-host > .tategaki-pm-part`
+ * (1.6.0 S4, D-S4-2: the two elements have these classes, mount.ts and pm/slot-parts.ts; a selector of their tags is an unknown element name to the community review).
+ * The values that are inherited (the writing mode, the variables) come to a part through its slot from the display's root.
  *
- * A callout in a vertical document is vertical (the host has `data-tategaki-pm-vertical`, mount.ts): the inner box takes the display's writing mode instead of the legacy mode's horizontal one, has no height limit and no scroll
+ * A callout in a vertical document is vertical (the host has `data-tategaki-pm-vertical`, mount.ts): the inner box takes the display's writing mode instead of the horizontal one of the rules above, has no height limit and no scroll
  * of its own (a long callout is columns that go on, as the text does), and Obsidian's physical margin and padding (written for the horizontal layout: the 24px of the callout's start side is on the left) are written again
  * in logical terms. A table, a code block and a math block inside stay horizontal boxes (as they are in the text), and the content box scrolls (Obsidian's `overflow-x: auto`), so a box longer than the column is not cut by the
  * callout's `overflow: hidden`. The fold's arrow points along the columns (to the left in `vertical-rl`) while the callout is open, and down while it is collapsed.
  */
-tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-inner {
+.tategaki-pm-host[data-tategaki-pm-vertical] > .tategaki-pm-part .tategaki-md-callout-widget-inner {
 	writing-mode: inherit;
 	text-orientation: inherit;
 	max-block-size: none;
 	overflow: visible;
 }
 
-tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout {
+.tategaki-pm-host[data-tategaki-pm-vertical] > .tategaki-pm-part .tategaki-md-callout-widget-content .callout {
 	margin: 0;
 	margin-block: 1em;
 	padding: 0;
@@ -5127,303 +2567,21 @@ tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-call
 	padding-inline: var(--size-4-6, 24px) var(--size-4-3, 12px);
 }
 
-tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-content .callout {
+.tategaki-pm-host[data-tategaki-pm-vertical] > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-content .callout {
 	margin-block-start: 20px;
 }
 
-tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold .svg-icon {
+.tategaki-pm-host[data-tategaki-pm-vertical] > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold .svg-icon {
 	transform: rotate(90deg);
 }
 
-tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold.is-collapsed .svg-icon {
+.tategaki-pm-host[data-tategaki-pm-vertical] > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-fold.is-collapsed .svg-icon {
 	transform: none;
 }
 
-tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-callout-widget-content .callout-content :is(table, pre, .math-block) {
+.tategaki-pm-host[data-tategaki-pm-vertical] > .tategaki-pm-part .tategaki-md-callout-widget-content .callout-content :is(table, pre, .math-block) {
 	writing-mode: horizontal-tb;
 	text-orientation: mixed;
-}
-
-.tategaki-sot-line.tategaki-md-footnote-def {
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 70%,
-		transparent
-	);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	padding: 0.15em 0.5em;
-}
-
-.tategaki-sot-line.tategaki-md-footnote-def::before {
-	content: "[^" attr(data-footnote-id) "]" attr(data-footnote-number);
-	display: inline-block;
-	font-family: var(--font-monospace);
-	font-size: 0.8em;
-	color: var(--text-muted);
-	opacity: 0.9;
-	margin-inline-end: 0.6em;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock {
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 85%,
-		transparent
-	);
-	border-left: 1px solid var(--background-modifier-border);
-	border-right: 1px solid var(--background-modifier-border);
-	padding-inline: 0.5em;
-	padding-block: 0;
-	border-radius: 0;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .tategaki-sot-run {
-	font-family: var(--font-monospace);
-	font-size: 0.95em;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock-part-single {
-	border-top: 1px solid var(--background-modifier-border);
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	padding-block: 0.25em;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock-part-start {
-	border-top: 1px solid var(--background-modifier-border);
-	border-radius: 8px 8px 0 0;
-	padding-block-start: 0.25em;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock-part-middle {
-	border-top: 0;
-	border-bottom: 0;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock-part-end {
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-radius: 0 0 8px 8px;
-	padding-block-end: 0.25em;
-}
-
-/* 縦書き時：コードブロック内は文字を横倒しにして「横書きっぽく」見せる */
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-codeblock {
-	text-orientation: sideways;
-	border-top: 1px solid var(--background-modifier-border);
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-left: 0;
-	border-right: 0;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-codeblock-part-single {
-	border-left: 1px solid var(--background-modifier-border);
-	border-right: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-codeblock-part-start {
-	border-top: 1px solid var(--background-modifier-border);
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-right: 1px solid var(--background-modifier-border);
-	border-left: 0;
-	border-radius: 0 8px 8px 0;
-	padding-block: 0.25em;
-	padding-inline: 0.5em;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-codeblock-part-middle {
-	border-top: 1px solid var(--background-modifier-border);
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-left: 0;
-	border-right: 0;
-	padding-block: 0;
-	padding-inline: 0.5em;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-codeblock-part-end {
-	border-top: 1px solid var(--background-modifier-border);
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-left: 1px solid var(--background-modifier-border);
-	border-right: 0;
-	border-radius: 8px 0 0 8px;
-	padding-block: 0.25em;
-	padding-inline: 0.5em;
-}
-
-/* 縦書き（vertical-lr）は左右が逆になるため、開始/終了の角丸を入れ替える */
-.tategaki-sot-derived-root[data-writing-mode="vertical-lr"]
-	.tategaki-sot-line.tategaki-md-codeblock-part-start {
-	border-right: 0;
-	border-left: 1px solid var(--background-modifier-border);
-	border-radius: 8px 0 0 8px;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="vertical-lr"]
-	.tategaki-sot-line.tategaki-md-codeblock-part-end {
-	border-left: 0;
-	border-right: 1px solid var(--background-modifier-border);
-	border-radius: 0 8px 8px 0;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock.hljs {
-	color: var(--code-normal, var(--text-normal));
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-comment,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-quote {
-	color: var(--code-comment, var(--text-muted));
-	font-style: italic;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-keyword,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-selector-tag,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-literal,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-symbol,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-type {
-	color: var(--code-keyword, var(--interactive-accent, #81a1c1));
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-function .hljs-title,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-title.function_,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-built_in,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-class .hljs-title,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-title.class_ {
-	color: var(--code-function, var(--interactive-accent, #88c0d0));
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-string,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-meta .hljs-string,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-template-tag,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-template-variable {
-	color: var(--code-string, #a3be8c);
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-number,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-attr,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-attribute,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-property,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-variable,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-variable.language_ {
-	color: var(--code-number, #b48ead);
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-meta,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-meta .hljs-keyword,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-tag,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-name,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-title,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-section {
-	color: var(--code-tag, #d08770);
-}
-
-.tategaki-sot-line.tategaki-md-codeblock .hljs-punctuation,
-.tategaki-sot-line.tategaki-md-codeblock .hljs-operator {
-	color: var(--code-punctuation, var(--text-muted, #616e88));
-}
-
-.tategaki-sot-line.tategaki-md-codeblock-fence {
-	min-height: 1em;
-}
-
-.tategaki-sot-line.tategaki-md-codeblock-fence::before {
-	content: attr(data-code-info);
-	display: inline-block;
-	font-family: var(--font-monospace);
-	font-size: 0.8em;
-	color: var(--text-muted);
-	opacity: 0.9;
-}
-
-.tategaki-sot-line.tategaki-md-frontmatter {
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 70%,
-		transparent
-	);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	padding: 0.15em 0.5em;
-}
-
-.tategaki-sot-line.tategaki-md-frontmatter .tategaki-sot-run {
-	font-family: var(--font-monospace);
-	font-size: 0.9em;
-}
-
-.tategaki-sot-line.tategaki-md-frontmatter-fence {
-	min-height: 1em;
-}
-
-.tategaki-sot-line.tategaki-md-frontmatter-fence::before {
-	content: "frontmatter";
-	display: inline-block;
-	font-family: var(--font-monospace);
-	font-size: 0.8em;
-	color: var(--text-muted);
-	opacity: 0.9;
-}
-
-.tategaki-sot-line.tategaki-md-frontmatter-hidden {
-	display: none;
-}
-
-.tategaki-sot-line.tategaki-md-table {
-	background: color-mix(
-		in srgb,
-		var(--background-secondary) 70%,
-		transparent
-	);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 10px;
-	padding: 0.2em 0.5em;
-}
-
-.tategaki-md-table-row-container {
-	display: inline-flex;
-	gap: 0.35em;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-md-table-row-container {
-	flex-direction: column;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-md-table-row-container {
-	flex-direction: row;
-}
-
-.tategaki-md-table-cell {
-	display: inline-block;
-	padding: 0.12em 0.45em;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	background: color-mix(in srgb, var(--background-primary) 80%, transparent);
-	color: var(--text-normal);
-}
-
-.tategaki-sot-line.tategaki-md-table-header .tategaki-md-table-cell {
-	font-weight: 700;
-	background: var(--tategaki-surface-emphasis-bg);
-	color: var(--text-normal);
-}
-
-.tategaki-sot-line.tategaki-md-table-sep {
-	min-block-size: 0.6em;
-}
-
-.tategaki-sot-line.tategaki-md-table-hidden {
-	display: none;
-}
-
-.tategaki-sot-line.tategaki-md-table-widget {
-	padding: 0.2em 0.4em;
 }
 
 .tategaki-md-table-widget-inner {
@@ -5462,7 +2620,7 @@ tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-call
 }
 
 /*
- * 1.5.0 A6 (D-A6-31): the whole header row is filled (both writing modes). Obsidian 1.15.1 paints every second header cell with
+ * 1.5.0 A6 (D-A6-31): the whole header row is filled. Obsidian 1.15.1 paints every second header cell with
  * `--table-column-alt-background` (`.markdown-rendered thead tr>th:nth-child(2n+2)`, (0,2,3); the table's own background, transparent, by default),
  * which won over the rule above (0,1,1) and left the header filled in every other column. Two classes and four elements (0,2,4) win over it.
  */
@@ -5474,25 +2632,29 @@ tategaki-pm-host[data-tategaki-pm-vertical] > tategaki-pm-part .tategaki-md-call
 /*
  * 1.5.0 A5 (D-A5-30): a table of the new writing mode is its cells' rules, not a frame around the whole (the widget's own box, with its border, radius and background, made a second frame outside the table's own outer rules), and the
  * rules are the display's table colour (`--tategaki-table-border`: the text colour at 40%, defined in the display's stylesheet and inherited here through the slot; the theme's `--background-modifier-border` is the 28% mix and is faint).
- * The legacy writing mode's table is as it was (these rules carry `tategaki-pm-part`, which its lines do not have). The cells' rule is 1px all round and has to win over Obsidian's `.markdown-rendered td / th`
- * (0,1,1), `thead tr>th` (0,1,3) and its first/last-child width rules (0,2,3), and over the rule above (0,1,1): two classes and four elements (0,2,4).
+ * The cells' rule is 1px all round and has to win over Obsidian's `.markdown-rendered td / th`
+ * (0,1,1), `thead tr>th` (0,1,3) and its first/last-child width rules (0,2,3), and over the rule above (0,1,1): four classes and two elements (0,4,2; two classes and four elements before 1.6.0 S4 selected the host and the part by their tags).
  */
-tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-inner {
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-table-widget-inner {
 	border: 0;
 	border-radius: 0;
 	background: none;
 }
 
-tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-rendered table :is(th, td) {
+.tategaki-pm-host > .tategaki-pm-part .tategaki-md-table-widget-content.markdown-rendered table :is(th, td) {
 	border: 1px solid var(--tategaki-table-border, var(--background-modifier-border));
 }
 
-.tategaki-sot-line.tategaki-md-deflist-hidden {
-	display: none;
-}
-
-.tategaki-sot-line.tategaki-md-deflist-widget {
-	padding: 0.2em 0.4em;
+/* 1.6.0 Z1 (D-Z-1): a popout window's document has no doctype (quirks mode), where the browser's own sheet does not let a table inherit these from its parent; :where() keeps the weight of `table` alone, so only that sheet is beaten (a theme's or another rule's table styles still win), and in the main window (standards mode) each is what inheritance gives anyway */
+:where(.tategaki-pm-host, .tategaki-book-root) table {
+	color: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	font-style: inherit;
+	font-variant: inherit;
+	line-height: inherit;
+	white-space: inherit;
+	text-align: inherit;
 }
 
 .tategaki-md-deflist-widget-inner {
@@ -5520,552 +2682,6 @@ tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-r
 
 .tategaki-md-deflist-widget-content {
 	white-space: normal;
-}
-
-.tategaki-md-table-sep-line {
-	display: block;
-	inline-size: 100%;
-	block-size: 1px;
-	background: var(--background-modifier-border);
-	opacity: 0.9;
-}
-
-.tategaki-sot-line.tategaki-md-list {
-	position: relative;
-	/* 縦書きではインライン方向（上下）に字下げする */
-	padding-inline-start: calc(
-		var(--tategaki-sot-list-indent, 1.2em) *
-			var(--tategaki-sot-list-depth, 0)
-	);
-}
-
-.tategaki-sot-line.tategaki-md-list::before {
-	content: "";
-	display: inline-block;
-	opacity: 1;
-	color: currentColor;
-	margin-inline-end: 0.35em;
-}
-
-.tategaki-sot-line.tategaki-md-list[data-md-kind="olist"]::before {
-	content: attr(data-list-marker);
-	width: auto;
-	height: auto;
-	background: none;
-	border: 0;
-	opacity: 1;
-}
-
-.tategaki-sot-line.tategaki-md-list[data-md-kind="list"]::before {
-	width: 0.42em;
-	height: 0.42em;
-	border-radius: 999px;
-	opacity: 0.95;
-	transform: translateY(0.05em);
-}
-
-.tategaki-sot-line.tategaki-md-list[data-md-kind="list"][data-list-bullet="0"]::before {
-	background: currentColor;
-	border: 0;
-}
-
-.tategaki-sot-line.tategaki-md-list[data-md-kind="list"][data-list-bullet="1"]::before {
-	background: transparent;
-	border: 2px solid currentColor;
-}
-
-/* タスクリストはクリック可能な実DOMで描画する */
-.tategaki-sot-line.tategaki-md-list[data-md-kind="task"]::before {
-	display: none;
-	margin-inline-end: 0;
-}
-
-.tategaki-md-task-box {
-	display: inline-block;
-	width: 0.9em;
-	height: 0.9em;
-	border-radius: 4px;
-	border: 2px solid
-		color-mix(
-			in srgb,
-			var(--text-muted) 55%,
-			var(--background-modifier-border)
-		);
-	background: var(--background-primary);
-	box-sizing: border-box;
-	opacity: 1;
-	color: var(--text-normal);
-	transform: translateY(0.05em);
-	margin-inline-end: 0.35em;
-	cursor: pointer;
-	pointer-events: auto;
-}
-
-.tategaki-sot-line.tategaki-md-task[data-task-checked="1"]
-	.tategaki-md-task-box {
-	border-color: var(--interactive-accent);
-	background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%234a90e2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M3 8.5l3 3L13 4.5'/%3E%3C/svg%3E");
-	background-repeat: no-repeat;
-	background-position: center;
-	background-size: 80% 80%;
-}
-
-.tategaki-sot-line.tategaki-md-task[data-task-checked="1"] .tategaki-sot-run {
-	text-decoration: line-through;
-	text-decoration-thickness: 2px;
-	text-decoration-color: color-mix(
-		in srgb,
-		var(--text-muted) 75%,
-		transparent
-	);
-}
-
-.tategaki-sot-line.tategaki-md-hr {
-	position: relative;
-	min-height: 1em;
-}
-
-.tategaki-sot-line.tategaki-md-hr::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 50%;
-	height: 1px;
-	background: var(--background-modifier-border);
-	opacity: 0.9;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-hr {
-	min-height: 1em;
-	min-width: 1em;
-}
-
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line.tategaki-md-hr::before {
-	top: 0;
-	bottom: 0;
-	left: 50%;
-	right: auto;
-	width: 1px;
-	height: auto;
-}
-
-.tategaki-sot-text {
-	white-space: pre-wrap;
-	word-break: break-word;
-	overflow-wrap: anywhere;
-}
-
-/* CEモードの空行用入力プレースホルダー */
-/* IMEが正しい位置に未確定文字を表示するため、display: inlineで幅を取らない */
-.tategaki-sot-ce-input-placeholder {
-	display: inline;
-	font-size: inherit;
-	line-height: inherit;
-	color: var(--tategaki-text-color, var(--text-normal));
-	caret-color: var(
-		--tategaki-caret-color,
-		var(--tategaki-text-color, var(--text-normal))
-	);
-}
-
-.tategaki-sot-derived-root[data-ce-ime="1"] ::selection {
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-	color: inherit;
-}
-
-.tategaki-sot-derived-root[data-ce-ime="1"] ::-moz-selection {
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-	color: inherit;
-}
-
-.tategaki-sot-derived-root[data-ce-ime="1"][data-ce-ime-native-caret="0"]
-	.tategaki-sot-ce-input-placeholder {
-	caret-color: transparent;
-}
-
-.tategaki-sot-eol {
-	display: inline-block;
-	/* 縦書きでは幅が行ピッチ（line-height基準）、heightが文字幅相当 */
-	width: calc(var(--tategaki-line-height, 1.8) * 1em);
-	height: 0.5em;
-	opacity: 0;
-	user-select: none;
-	pointer-events: auto;
-	vertical-align: top;
-}
-
-.tategaki-sot-derived-root[data-ce-ime="1"] .tategaki-sot-eol {
-	opacity: 1;
-	color: transparent;
-	caret-color: var(
-		--tategaki-caret-color,
-		var(--tategaki-text-color, var(--text-normal))
-	);
-	pointer-events: none;
-	user-select: none;
-}
-
-.tategaki-sot-derived-root[data-ce-ime="1"] .tategaki-sot-pending-spacer {
-	caret-color: transparent;
-	pointer-events: none;
-	user-select: none;
-}
-
-.tategaki-sot-derived-root[data-ce-ime="1"][data-ce-ime-native-caret="0"]
-	.tategaki-sot-eol {
-	caret-color: transparent;
-}
-
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-sot-eol {
-	width: 0.5em;
-	height: calc(var(--tategaki-line-height, 1.8) * 1em);
-	vertical-align: baseline;
-}
-
-.tategaki-sot-derived-root[data-native-selection="1"] {
-	user-select: text;
-	-webkit-user-select: text;
-	-moz-user-select: text;
-	-ms-user-select: text;
-}
-
-.tategaki-sot-derived-root[data-native-selection="1"] ::selection {
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-	color: inherit;
-}
-
-.tategaki-sot-derived-root[data-native-selection="1"] ::-moz-selection {
-	background-color: var(--text-selection, rgba(0, 123, 255, 0.3));
-	color: inherit;
-}
-
-.tategaki-sot-caret {
-	position: absolute;
-	background: var(
-		--tategaki-caret-color,
-		var(--tategaki-accent-color, var(--interactive-accent))
-	);
-	border-radius: 999px;
-	pointer-events: none;
-	user-select: none;
-	z-index: 1100;
-	animation: tategaki-caret-blink 1s steps(1, end) infinite;
-}
-
-@keyframes tategaki-caret-blink {
-	0% {
-		opacity: 1;
-	}
-	49% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0;
-	}
-	100% {
-		opacity: 0;
-	}
-}
-.tategaki-sot-pending {
-	position: absolute;
-	pointer-events: none;
-	user-select: none;
-	contain: layout size;
-	white-space: pre;
-	color: var(--tategaki-text-color, var(--text-normal));
-	font-family: var(--tategaki-font-family, var(--font-text));
-	font-size: var(--tategaki-font-size, 18px);
-	line-height: var(--tategaki-line-height, 1.8);
-	writing-mode: inherit;
-	text-orientation: inherit;
-	z-index: 1099;
-}
-
-.tategaki-sot-pending-spacer {
-	display: inline;
-	white-space: pre-wrap;
-	word-break: break-word;
-	overflow-wrap: anywhere;
-	color: transparent;
-	pointer-events: none;
-	user-select: none;
-	font-family: inherit;
-	font-size: inherit;
-	line-height: inherit;
-	font-weight: inherit;
-	font-style: inherit;
-	letter-spacing: inherit;
-	text-decoration-line: inherit;
-	writing-mode: inherit;
-	text-orientation: inherit;
-}
-
-/* 縦書き用オーバーレイtextarea */
-.tategaki-sot-overlay-textarea {
-	position: absolute;
-	z-index: 1101;
-	/* クリックは背面に通し、選択操作を妨げない */
-	pointer-events: none;
-	/* 縦書きでは複数列分の幅、高さはCSS変数で制御 */
-	width: 10em;
-	height: var(--overlay-textarea-height, 50vh);
-	padding: 0;
-	margin: 0;
-	/* DEBUG: 背景だけ表示（枠線は無し） */
-	border: 0 !important;
-	border-radius: 0;
-	outline: none !important;
-	resize: none !important;
-	background: transparent !important;
-	color: var(--tategaki-text-color, var(--text-normal)) !important;
-	caret-color: transparent !important;
-	caret-shape: block;
-	-webkit-text-fill-color: var(
-		--tategaki-text-color,
-		var(--text-normal)
-	) !important;
-	overflow: hidden;
-	box-sizing: border-box;
-	font-family: var(--tategaki-font-family, var(--font-text)) !important;
-	font-size: var(--tategaki-font-size, 18px) !important;
-	line-height: var(--tategaki-line-height, 1.8) !important;
-	letter-spacing: var(--tategaki-letter-spacing, 0em) !important;
-	writing-mode: inherit;
-	text-orientation: inherit;
-	/* 折り返しを有効化 */
-	white-space: pre-wrap;
-	/* 本文・pending spacer と同じ折り返し規則に合わせる */
-	word-break: break-word;
-	overflow-wrap: anywhere;
-}
-
-/* IME変換中は視認性を少し上げる */
-.tategaki-sot-overlay-textarea.tategaki-ime-visible {
-	background: transparent !important;
-}
-
-.tategaki-sot-overlay-textarea.tategaki-show-native-caret {
-	caret-color: var(
-		--tategaki-caret-color,
-		var(--tategaki-accent-color, var(--interactive-accent))
-	) !important;
-}
-
-/* 横書き時のスタイル */
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-sot-overlay-textarea {
-	/* 横書きでは幅を十分に、高さは1行分 */
-	width: 50vw;
-	max-width: 80vw;
-	height: 2em;
-	max-height: none;
-}
-
-.tategaki-sot-overlay-textarea:hover,
-.tategaki-sot-overlay-textarea:focus,
-.tategaki-sot-overlay-textarea:active {
-	background: transparent !important;
-	border: 0 !important;
-	outline: none !important;
-	box-shadow: none !important;
-}
-
-/* IME表示中はhover/focusでも背景を維持 */
-.tategaki-sot-overlay-textarea.tategaki-ime-visible:hover,
-.tategaki-sot-overlay-textarea.tategaki-ime-visible:focus,
-.tategaki-sot-overlay-textarea.tategaki-ime-visible:active {
-	background: transparent !important;
-}
-
-/* 軽量プレースホルダー（仮想化行）のスタイル */
-/* テキストを含まず、1行分のサイズを設定してメモリ消費を抑える */
-
-/* 横書き時: 高さを1行分（line-height）に設定 */
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-sot-line-virtual {
-	min-height: calc(1em * var(--tategaki-line-height, 1.8));
-	height: auto;
-}
-
-/* 縦書き時: 幅を1行分（line-height）に設定 */
-/* 縦書きでは1行の幅は文字数に関係なく、概ねline-heightに近い */
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line-virtual {
-	min-width: calc(1em * var(--tategaki-line-height, 1.8));
-	width: auto;
-}
-
-/* 縦書き時の禁則改行を厳密化（実験的）— revert: このブロックを削除 */
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"]),
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"]) .tategaki-sot-run,
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"]) .tategaki-sot-text,
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"]) .tategaki-sot-pending-spacer,
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"]) .tategaki-sot-overlay-textarea {
-	line-break: strict;
-	word-break: normal;
-	overflow-wrap: break-word;
-}
-
-.tategaki-sot-derived-root.tategaki-fast-scroll .tategaki-sot-line {
-	position: relative;
-}
-
-.tategaki-sot-derived-root.tategaki-fast-scroll .tategaki-sot-line,
-.tategaki-sot-derived-root.tategaki-fast-scroll .tategaki-sot-line * {
-	color: transparent !important;
-}
-
-.tategaki-sot-derived-root.tategaki-fast-scroll
-	.tategaki-sot-line::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 0;
-	display: block;
-	background: var(--text-normal);
-	opacity: 0.14;
-	border-radius: 10px;
-	filter: none;
-	pointer-events: none;
-}
-
-.tategaki-sot-derived-root.tategaki-fast-scroll[data-writing-mode="horizontal-tb"]
-	.tategaki-sot-line::after {
-	width: calc(var(--placeholder-chars, 20) * 0.6em);
-	height: 1em;
-	max-width: 100%;
-}
-
-.tategaki-sot-derived-root.tategaki-fast-scroll:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-line::after {
-	width: 1em;
-	height: calc(var(--placeholder-chars, 20) * 0.8em);
-	max-height: 100%;
-}
-
-.tategaki-sot-derived-root.tategaki-fast-scroll .tategaki-sot-selection-layer {
-	opacity: 0.45;
-}
-
-/* 仮想行プレースホルダー: スクロール中に行の存在を示すバー */
-.tategaki-sot-virtual-placeholder {
-	display: block;
-	background: currentColor;
-	opacity: 0.05;
-	border-radius: 10px;
-	filter: blur(1px);
-}
-
-/* 横書き時: プレースホルダーの高さをフォントサイズに合わせる */
-.tategaki-sot-derived-root[data-writing-mode="horizontal-tb"]
-	.tategaki-sot-virtual-placeholder {
-	width: calc(var(--placeholder-chars, 20) * 0.6em);
-	height: 1em;
-	max-width: 100%;
-}
-
-/* 縦書き時: プレースホルダーの幅をフォントサイズに合わせる */
-.tategaki-sot-derived-root:not([data-writing-mode="horizontal-tb"])
-	.tategaki-sot-virtual-placeholder {
-	width: 1em;
-	height: calc(var(--placeholder-chars, 20) * 0.8em);
-	max-height: 100%;
-}
-
-/* TipTap 互換モード: 検索/置換パネル */
-.tategaki-search-replace-panel {
-	position: absolute;
-	top: 10px;
-	right: 10px;
-	width: 320px;
-	padding: 12px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	background: var(--background-primary);
-	box-shadow: var(--shadow-s);
-	font-size: 13px;
-	z-index: 1000;
-}
-
-.tategaki-search-replace-section {
-	margin-bottom: 8px;
-}
-
-.tategaki-search-replace-row {
-	display: flex;
-	align-items: center;
-	margin-bottom: 6px;
-}
-
-.tategaki-search-replace-input {
-	flex: 1;
-	margin-right: 6px;
-	padding: 4px 8px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 3px;
-	background: var(--background-primary);
-	color: var(--text-normal);
-}
-
-.tategaki-search-replace-nav {
-	display: flex;
-	gap: 2px;
-	margin-right: 6px;
-}
-
-.tategaki-search-replace-icon-button {
-	width: 24px;
-	height: 24px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 3px;
-	background: var(--background-primary);
-	cursor: pointer;
-}
-
-.tategaki-search-replace-actions {
-	display: flex;
-	gap: 4px;
-}
-
-.tategaki-search-replace-action-button {
-	padding: 4px 8px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 3px;
-	background: var(--background-primary);
-	cursor: pointer;
-	font-size: 11px;
-}
-
-.tategaki-search-replace-icon-button:hover,
-.tategaki-search-replace-action-button:hover {
-	background: var(--background-modifier-hover);
-}
-
-.tategaki-search-replace-match-count {
-	margin-bottom: 6px;
-	font-size: 11px;
-	color: var(--text-muted);
-}
-
-.tategaki-search-replace-options {
-	display: flex;
-	gap: 12px;
-	font-size: 11px;
-}
-
-.tategaki-search-replace-option-label {
-	display: flex;
-	align-items: center;
-	cursor: pointer;
-}
-
-.tategaki-search-replace-option-checkbox {
-	margin-right: 4px;
 }
 
 /* ====================
@@ -6121,8 +2737,9 @@ tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-r
 	text-orientation: mixed;
 }
 
+/* reading-view.ts も同じ値を inline で書く（1.6.0 S4 までは `!important` があった） */
 .tategaki-frontmatter-horizontal {
-	writing-mode: horizontal-tb !important;
+	writing-mode: horizontal-tb;
 }
 
 .tategaki-frontmatter-horizontal .tategaki-frontmatter-top,
@@ -6131,19 +2748,12 @@ tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-r
 }
 
 .tategaki-frontmatter-vertical {
-	writing-mode: vertical-rl !important;
+	writing-mode: vertical-rl;
 }
 
 .tategaki-frontmatter-vertical .tategaki-frontmatter-top,
 .tategaki-frontmatter-vertical .tategaki-frontmatter-bottom {
 	writing-mode: vertical-rl;
-}
-
-/* 縦書きページ内の横書きフロントマター：余白調整 */
-.tategaki-page[data-writing-mode="vertical-rl"] .tategaki-frontmatter-horizontal {
-	margin-left: 0;
-	margin-right: 0;
-	margin-bottom: 0;
 }
 
 /* ====================
@@ -6161,9 +2771,11 @@ tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-r
 	text-align: center;
 	margin: 0;
 	padding: 0;
-	border: none !important;
-	border-block-end: none !important;
-	padding-block-end: 0 !important;
+}
+
+/* 章扉の見出しには区切り線を付けない。区切り線の規則（0,3,1）より重く（0,4,0）。padding-block-end は書かない（フロントマターの見出しと同じ理由） */
+.tategaki-book-root .tategaki-page.tategaki-title-page .tategaki-title-page-heading {
+	border: none;
 }
 
 /* 章扉ページの見出しサイズ */
@@ -6189,83 +2801,6 @@ tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-r
 
 .tategaki-title-page-heading:is(h6) {
 	font-size: calc(1em * var(--tategaki-heading-scale, 1));
-}
-
-/* ─── compat チェックリスト (Nyoze 方式: li[data-checked]) ────────────────── */
-
-.tategaki-wysiwyg-editor .ProseMirror li[data-checked] {
-	list-style: none;
-	position: relative;
-	padding-inline-start: 1.25em;
-	margin-inline-start: -1.5em;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror li[data-checked]::before {
-	content: "";
-	position: absolute;
-	inset-block-start: calc((var(--tategaki-line-height, 1.75) - 1) * 0.5em);
-	inset-inline-start: 0.08em;
-	inline-size: 1em;
-	block-size: 1em;
-	border: 1px solid;
-	border-radius: 0.25em;
-	background-color: var(--text-muted, #888);
-	opacity: 0.6;
-	cursor: pointer;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror li[data-checked="true"]::before {
-	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E");
-	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E");
-	background-color: var(--interactive-accent, #705dcf);
-	opacity: 1;
-}
-
-.tategaki-wysiwyg-editor .ProseMirror li[data-checked] > p {
-	margin: 0;
-}
-
-/* チェック済みのテキストを薄くする */
-.tategaki-wysiwyg-editor .ProseMirror li[data-checked="true"] > p {
-	opacity: 0.55;
-	text-decoration: line-through;
-}
-
-/* ─── compat 見出し折りたたみ ────────────────────────────────────────────────── */
-
-.tategaki-heading-fold-toggle {
-	display: inline-block;
-	cursor: pointer;
-	user-select: none;
-	opacity: 0.5;
-	font-size: 0.75em;
-	line-height: 1;
-	vertical-align: middle;
-	padding: 0 0.25em;
-	border-radius: 3px;
-	transition: opacity 0.15s;
-}
-
-.tategaki-heading-fold-toggle::before {
-	content: "▼";
-}
-
-.tategaki-heading-fold-toggle.is-folded::before {
-	content: "▶";
-}
-
-.tategaki-heading-fold-toggle:hover {
-	opacity: 1;
-	background-color: var(--background-modifier-hover);
-}
-
-/* 縦書きモードのトグルボタン */
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .tategaki-heading-fold-toggle::before {
-	content: "◀";
-}
-
-.tategaki-wysiwyg-editor[data-writing-mode="vertical-rl"] .tategaki-heading-fold-toggle.is-folded::before {
-	content: "▼";
 }
 
 /* Keep the display menu alongside the first row, outside its scroll area. */
@@ -6300,26 +2835,6 @@ tategaki-pm-host > tategaki-pm-part .tategaki-md-table-widget-content.markdown-r
 	display: block;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
-}
-
-/* A6: heading scale for the legacy writing mode and the page viewer. */
-.tategaki-sot-line.tategaki-md-heading-1 {
-	font-size: calc(1.6em * var(--tategaki-heading-scale, 1));
-}
-.tategaki-sot-line.tategaki-md-heading-2 {
-	font-size: calc(1.45em * var(--tategaki-heading-scale, 1));
-}
-.tategaki-sot-line.tategaki-md-heading-3 {
-	font-size: calc(1.3em * var(--tategaki-heading-scale, 1));
-}
-.tategaki-sot-line.tategaki-md-heading-4 {
-	font-size: calc(1.2em * var(--tategaki-heading-scale, 1));
-}
-.tategaki-sot-line.tategaki-md-heading-5 {
-	font-size: calc(1.1em * var(--tategaki-heading-scale, 1));
-}
-.tategaki-sot-line.tategaki-md-heading-6 {
-	font-size: calc(1.05em * var(--tategaki-heading-scale, 1));
 }
 
 /* Match the specificity of Obsidian’s bare h1–h6 rules so frontmatter classes keep their own typography.

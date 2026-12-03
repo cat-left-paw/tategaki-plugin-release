@@ -45,7 +45,8 @@ export class ColumnLayoutController {
 	readonly frame: HTMLElement;
 	readonly flow: HTMLElement;
 	private readonly doc: Document;
-	private readonly win: Window & typeof globalThis;
+	// (1.6.0 S3, D-S3-5: `typeof window` is `Window & typeof globalThis`, written without `globalThis`)
+	private readonly win: typeof window;
 	private writingMode: WritingMode;
 	private gap: number;
 	private onMeasured?: (metrics: ColumnMetrics, changed: boolean) => void;

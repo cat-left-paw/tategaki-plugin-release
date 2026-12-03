@@ -24,6 +24,7 @@ import { createTailSpacerElement } from "./display-visuals";
 import { createCollapsePreview } from "./collapse-preview";
 import { readContentOrigin } from "./content-coordinates";
 import { createCompositionWidgetElement, normalizePreeditDisplay } from "./composition-presentation";
+import { createPmElement } from "./elements";
 import type { SurfaceRecord } from "./input-surface";
 import type { EditContext } from "../input/edit-target";
 
@@ -37,20 +38,48 @@ import type { EditContext } from "../input/edit-target";
  * mapped start), the fold is dropped rather than passed to the next line. The line model then
  * drops the lines that are no longer foldable headings.
  */
-export function shiftCollapsedForUpdate(collapsed: ReadonlySet<number>, update: ViewUpdate, sectionEnd?: (line: number) => number | null | undefined): Set<number> {
+export function shiftCollapsedForUpdate(collapsed: ReadonlySet<number>, update: FoldUpdate, sectionEnd?: SectionEnd): Set<number> {
 	const mapped = new Set<number>();
-	const before = update.startState.doc, after = update.state.doc;
 	for (const line of collapsed) {
-		if (line < 0 || line >= before.lines) continue;
-		const heading = before.line(line + 1);
-		const start = update.changes.mapPos(heading.from, 1), end = update.changes.mapPos(heading.to, -1);
-		if (end <= start) continue;
-		// 1.5.0 A2 round 1 (D-A2-12): the same rule as `mapCollapsedHeadingLines`: the fold goes when the update removes the lines it hides.
-		const last = sectionEnd?.(line);
-		if (last !== undefined && last !== null && last > line && last < before.lines && update.changes.mapPos(before.line(last + 1).to, -1) <= update.changes.mapPos(heading.to, 1)) continue;
-		mapped.add(after.lineAt(start).number - 1);
+		const now = mapFoldLine(line, update, sectionEnd);
+		if (now !== null) mapped.add(now);
 	}
 	return mapped;
+}
+/** What the folds are carried through: the note before and after a CM change, and the change (a `ViewUpdate` is one). */
+export type FoldUpdate = Pick<ViewUpdate, "changes"> & { readonly startState: { readonly doc: ViewUpdate["startState"]["doc"] }; readonly state: { readonly doc: ViewUpdate["state"]["doc"] } };
+/** The last line of the section under a heading line (the line model's `lineHeadingSectionEnd`). */
+type SectionEnd = (line: number) => number | null | undefined;
+/** A folded heading's line after the change, by `shiftCollapsedForUpdate`'s rule; null where the fold goes (the heading's whole text deleted, the lines it hid removed). */
+function mapFoldLine(line: number, update: FoldUpdate, sectionEnd?: SectionEnd): number | null {
+	const before = update.startState.doc, after = update.state.doc;
+	if (line < 0 || line >= before.lines) return null;
+	const heading = before.line(line + 1);
+	const start = update.changes.mapPos(heading.from, 1), end = update.changes.mapPos(heading.to, -1);
+	if (end <= start) return null;
+	// 1.5.0 A2 round 1 (D-A2-12): the same rule as `mapCollapsedHeadingLines`: the fold goes when the update removes the lines it hides.
+	const last = sectionEnd?.(line);
+	if (last !== undefined && last !== null && last > line && last < before.lines && update.changes.mapPos(before.line(last + 1).to, -1) <= update.changes.mapPos(heading.to, 1)) return null;
+	return after.lineAt(start).number - 1;
+}
+/**
+ * 1.6.0 X3 (D-X-9): the folds the session remembers while the whole note is shown plain (the display is made with none then, D-X-8), carried through a change of the note: the heading's line is mapped as
+ * `shiftCollapsedForUpdate` maps it (its whole text deleted, or the lines it hid removed: the fold goes); the fold goes where the section it would hide is longer or shorter than it was (`sectionEnd` minus the heading's
+ * line: A1c's `foldsToDrop`, a fold never hides a line nobody chose to hide), and where the line is no longer a heading with a section under it. `before` and `after` are the line model's section ends before and after
+ * the change.
+ */
+export function carryRememberedFolds(remembered: ReadonlySet<number>, update: FoldUpdate, before: SectionEnd, after: SectionEnd): Set<number> {
+	const carried = new Set<number>();
+	for (const line of remembered) {
+		const was = before(line);
+		if (was === null || was === undefined || was <= line) continue;
+		const now = mapFoldLine(line, update, before);
+		if (now === null) continue;
+		const end = after(now);
+		if (end === null || end === undefined || end <= now || end - now !== was - line) continue;
+		carried.add(now);
+	}
+	return carried;
 }
 
 /** The time of the last rebuild after a CM change, in ms (M1-5 diagnostics). */
@@ -77,7 +106,7 @@ export interface PmModeSessionOpenTimings {
 /** Switches for comparisons in tests and benches (not settings). */
 export interface PmModeSessionOptions {
 	/** Focus may return only to the active, open view. */
-	isActive?(): boolean;
+	isActive?(this: void): boolean;
 	/** 1.5.0 A5 (D-A5-9): the box of the outline list while it lies over the display (null when closed): a caret that is revealed is shown to the left of it. */
 	revealObscured?: () => DOMRect | null;
 	/** 1.5.0 A5 (D-A5-11): what the button "Discard composition" of a notice runs (null where there is nothing to discard). */
@@ -155,7 +184,7 @@ export class PmModeSession {
 	private headRoom = 0;
 	private destroyed = false;
 	private renderedSettings: { enableRuby: boolean; plainTextView: boolean };
-	/** Folded heading lines (the view's state; CM's text is not changed). */
+	/** Folded heading lines (the view's state; CM's text is not changed). 1.6.0 X3 (D-X-9): while the whole note is shown plain, the folds the display will have again when it is not (the display has none). */
 	private collapsed = new Set<number>();
 	private readonly parts: ObsidianPmModeParts | null;
 	private timings: PmModeRebuildTimings | null = null;
@@ -197,6 +226,8 @@ export class PmModeSession {
 				createTailSpacer: createTailSpacerElement,
 				// M4b (D-M4-1): the reserved room of a composition: an element with the stylesheet's class (the window is the display's at the time it is made).
 				createCompositionWidget: text => createCompositionWidgetElement(this.mount.pmHost.ownerDocument, text),
+				// 1.6.0 S3 (D-S3-2): the elements of the view's nodeViews and widgets, made with Obsidian's helper of their window (the pure layer does not use it).
+				createElement: createPmElement,
 			});
 			const t2 = performance.now();
 			this.measuredStyle = this.styleKey();
@@ -242,8 +273,10 @@ export class PmModeSession {
 			const checked = this.sourceOwner.observe(update);
 			if (update.docChanged) {
 				if (checked) {
+					const before = this.display.state.lineModel.lineHeadingSectionEnd;
 					this.display.applyChecked(this.display.state, checked.after);
-					this.collapsed = new Set(checked.options.collapsedHeadingLines);
+					// 1.6.0 X3 (D-X-9): while the whole note is shown plain the edit was checked with no folds (D-X-8): the remembered ones are carried through it
+					this.collapsed = this.plainView() ? carryRememberedFolds(this.collapsed, update, line => before[line], line => checked.after.lineModel.lineHeadingSectionEnd[line]) : new Set(checked.options.collapsedHeadingLines);
 				} else this.rebuild(update);
 			}
 			// A3c: the block the field is open on is carried through the change (and its decorations made again) before the selection is synced
@@ -292,8 +325,11 @@ export class PmModeSession {
 	}
 	/** The leaf became active, or the view opened while active (the entries of the focus, M2 design §6.1). */
 	focusInput(reason: PmModeFocusEntry): boolean { return !this.destroyed && !!this.input?.focusFromEntry(reason); }
+	/** The whole note is shown plain (the plain-text display). */
+	private plainView(): boolean { return this.settings.wysiwyg.plainTextView === true; }
 	private options() {
-		return { collapsedHeadingLines: new Set(this.collapsed), settings: { enableRuby: this.settings.wysiwyg.enableRuby !== false, plainTextView: this.settings.wysiwyg.plainTextView === true } };
+		// 1.6.0 X3 (D-X-8): while the whole note is shown plain the display has no fold (every line is shown; the heading's toggle is not drawn then), and the edits are planned on what is shown
+		return { collapsedHeadingLines: this.plainView() ? new Set<number>() : new Set(this.collapsed), settings: { enableRuby: this.settings.wysiwyg.enableRuby !== false, plainTextView: this.plainView() } };
 	}
 	private decorationSettings(): PmModeDecorationSettings {
 		const range = resolveAutoTcyDigitRange(this.settings.wysiwyg);
@@ -312,14 +348,16 @@ export class PmModeSession {
 	private rebuild(update?: ViewUpdate): void {
 		if (this.destroyed) return;
 		const t0 = performance.now();
-		if (update) this.collapsed = shiftCollapsedForUpdate(this.collapsed, update, line => this.display.state.lineModel.lineHeadingSectionEnd[line]);
+		const plain = this.plainView(), before = this.display.state.lineModel.lineHeadingSectionEnd;
+		if (update && !plain) this.collapsed = shiftCollapsedForUpdate(this.collapsed, update, line => before[line]);
 		const options = this.options();
 		const t1 = performance.now();
 		const text = this.cm.state.doc.toString();
 		const t2 = performance.now();
 		this.display.update(text, options);
-		// The line model keeps only the lines that are still foldable headings.
-		this.collapsed = new Set(this.display.state.lineModel.collapsedHeadingLines);
+		// The line model keeps only the lines that are still foldable headings. (1.6.0 X3, D-X-9: while the whole note is shown plain it has none: the remembered folds are carried through the change)
+		if (!plain) this.collapsed = new Set(this.display.state.lineModel.collapsedHeadingLines);
+		else if (update) this.collapsed = carryRememberedFolds(this.collapsed, update, line => before[line], line => this.display.state.lineModel.lineHeadingSectionEnd[line]);
 		this.renderedSettings = options.settings;
 		this.applyStyle();
 		// A3c: the display's nodes were replaced: the plain editing's decorations are made again for the block the field is on. (R10: after a CodeMirror update the follower's `documentChanged` does it, once, for
@@ -337,7 +375,8 @@ export class PmModeSession {
 	get openTimings(): PmModeSessionOpenTimings { return this.openTiming; }
 	/** A fold toggle was clicked (V:2017-2041 toggleHeadingFold, without the selection and scroll). A3a (D-A3-5): a fold that hides the caret's line moves the caret to the heading's text (Nyoze's `headingFold.ts`). */
 	toggleFold(line: number): void {
-		if (this.destroyed) return;
+		// (1.6.0 X3, D-X-11: not while the whole note is shown plain: the toggle is not drawn then; this guards the other callers)
+		if (this.destroyed || this.plainView()) return;
 		const end = this.display.state.lineModel.lineHeadingSectionEnd[line];
 		if (end === null || end === undefined || end <= line) return;
 		const next = new Set(this.collapsed);
@@ -368,7 +407,8 @@ export class PmModeSession {
 	 * every fold taken off. The display is made again once; a fold that hides the caret moves it to the heading. Whether anything changed.
 	 */
 	foldCommand(kind: "toggle" | "fold-all" | "unfold-all"): boolean {
-		if (this.destroyed) return false;
+		// (1.6.0 X3, D-X-11: not while the whole note is shown plain; the view's command says so, `runFoldCommand`)
+		if (this.destroyed || this.plainView()) return false;
 		const ends = this.display.state.lineModel.lineHeadingSectionEnd, foldable = (line: number): boolean => { const end = ends[line]; return end !== null && end !== undefined && end > line; };
 		if (kind === "unfold-all") {
 			if (!this.collapsed.size) return false;
@@ -404,7 +444,7 @@ export class PmModeSession {
 		this.input?.layoutChanged();
 		this.plainEdit?.relayout();
 	}
-	/** Folded heading lines (for tests and diagnostics). */
+	/** Folded heading lines (for tests and diagnostics; 1.6.0 X3: while the whole note is shown plain, the remembered ones, which the display does not have). */
 	get collapsedLines(): ReadonlySet<number> { return this.collapsed; }
 	checkFollow(): boolean {
 		if (this.destroyed) return false;
@@ -448,6 +488,13 @@ export class PmModeSession {
 		this.input?.layoutChanged();
 	}
 	updateSettings(settings: TategakiV2Settings, common: CommonSettings = settings.common): void {
+		// 1.6.0 S1 round 1 (D-S1R-2): the plain-text display and the paragraph plain editing are not on together. Where the plain-text display comes on while the field is open (any way that changes the settings: the
+		// display settings, another window's, a theme; the toolbar's button is not pressed then), the field is written and closed first, as an operation that leaves the note does (`settle`). Where it cannot be (a
+		// composition, text it keeps), it stays with its text, as before: no text is lost.
+		if (settings.wysiwyg.plainTextView === true && !this.renderedSettings.plainTextView && this.plainEdit?.isActive()) this.settlePlainEditForSettings();
+		// 1.6.0 X3 (D-X-10): the plain-text display goes off: the remembered folds come back with the rebuild below (once). A fold that would hide the caret moves it to the heading's text first, as the fold commands do (a
+		// range stays), while the display is still the plain one and the settings say so: the selection is synced to what is shown
+		if (settings.wysiwyg.plainTextView !== true && this.renderedSettings.plainTextView && this.collapsed.size) this.moveCaretOutOf([...this.collapsed]);
 		const rebuild = this.renderedSettings.enableRuby !== (settings.wysiwyg.enableRuby !== false) || this.renderedSettings.plainTextView !== (settings.wysiwyg.plainTextView === true);
 		this.settings = settings; this.common = common;
 		this.mount.updateSettings(settings, common);
@@ -467,6 +514,15 @@ export class PmModeSession {
 		this.plainEdit?.relayout();
 		// A5 (D-A5-17): the room at the start of a vertical document is for a vertical one only
 		this.syncHeadRoom();
+	}
+	/**
+	 * D-S1R-2: the field is written and closed for a change of the settings. Its close gives the focus to the input surface (or keeps it in the field it keeps), as the writer's own close does; where the focus was outside the
+	 * view (the display settings, which made the change), it goes back there.
+	 */
+	private settlePlainEditForSettings(): void {
+		const doc = this.mount.scroll.ownerDocument, before = doc.activeElement as HTMLElement | null;
+		this.plainEdit?.settle();
+		if (before && before !== doc.body && before.isConnected && !this.mount.host.contains(before) && !this.mount.scroll.contains(before) && doc.activeElement !== before) before.focus({ preventScroll: true });
 	}
 	destroy(): void {
 		if (this.destroyed) return;

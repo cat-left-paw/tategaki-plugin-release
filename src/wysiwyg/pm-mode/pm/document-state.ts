@@ -2,9 +2,9 @@ import { Fragment, type PMNode } from "./prosemirror";
 import { pmModeSchema as schema } from "./schema";
 import { buildBlockNode, type NodeInterner } from "./doc-builder";
 import { NodeIndex } from "./node-index";
-import type { SoTLineModelState } from "../../sot/sot-line-model";
+import type { LineModelState } from "../source/line-block-kinds";
 import { recomputeLineModel } from "../source/line-model";
-import type { LineRange } from "../../sot/line-ranges";
+import type { LineRange } from "../source/line-ranges";
 import { normalizeLinkLabel } from "../source/inline-links";
 import { buildLinePresentation, type LinePresentation } from "../source/line-segments";
 import { decorateLine, groupBlockAt, type GroupingInput, type SourceBlock, type SourceModel, type SourceModelOptions } from "../source/source-model";
@@ -48,7 +48,7 @@ function sameMap(a: ReadonlyMap<string, unknown>, b: ReadonlyMap<string, unknown
 	return true;
 }
 /** Document-wide state that any line can read (footnote numbers and texts, link references). */
-function sameGlobalContext(a: SoTLineModelState, b: SoTLineModelState): boolean {
+function sameGlobalContext(a: LineModelState, b: LineModelState): boolean {
 	return sameMap(a.footnoteDefinitionOrder, b.footnoteDefinitionOrder) && sameMap(a.footnoteDefinitionText, b.footnoteDefinitionText) && sameMap(a.linkReferenceMap, b.linkReferenceMap);
 }
 const relative = (value: number | null, index: number) => value === null ? null : value - index;
@@ -58,7 +58,7 @@ const relative = (value: number | null, index: number) => value === null ? null 
  * line (so a line that only moved keeps its signature). Covers every field that the copied
  * decoration and segment code reads, plus the grouping into blocks.
  */
-function sameLine(oldLines: readonly string[], a: SoTLineModelState, i: number, newLines: readonly string[], b: SoTLineModelState, j: number): boolean {
+function sameLine(oldLines: readonly string[], a: LineModelState, i: number, newLines: readonly string[], b: LineModelState, j: number): boolean {
 	if (oldLines[i] !== newLines[j]) return false;
 	// (1.5.0 A3d F4: a list line's depth depends on the lines above it: a line whose depth changed is rebuilt, whatever its text)
 	if ((a.lineListDepth?.[i] ?? 0) !== (b.lineListDepth?.[j] ?? 0)) return false;
@@ -95,7 +95,7 @@ class RegionBuilder {
 	private readonly decorations = new Map<number, BlockLineDecoration>();
 	private readonly presentations: LinePresentation[] = [];
 	readonly input: GroupingInput;
-	constructor(source: string, lines: readonly string[], lineRanges: readonly LineRange[], lineModel: SoTLineModelState, private readonly options: SourceModelOptions) {
+	constructor(source: string, lines: readonly string[], lineRanges: readonly LineRange[], lineModel: LineModelState, private readonly options: SourceModelOptions) {
 		this.input = { source, lines, lineRanges, lineModel, settings: options.settings };
 	}
 	group(line: number): SourceBlock {
@@ -128,7 +128,7 @@ export class PmModeDocumentState {
 		readonly source: string,
 		readonly lines: readonly string[],
 		readonly lineRanges: readonly LineRange[],
-		readonly lineModel: SoTLineModelState,
+		readonly lineModel: LineModelState,
 		readonly options: SourceModelOptions,
 		readonly blocks: readonly DocumentBlock[],
 		readonly blockLine: readonly number[],
@@ -162,7 +162,7 @@ export class PmModeDocumentState {
 		return PmModeDocumentState.assemble(source, lines, lineRanges, lineModel, options, blocks, blockLine);
 	}
 
-	private static assemble(source: string, lines: readonly string[], lineRanges: readonly LineRange[], lineModel: SoTLineModelState, options: SourceModelOptions,
+	private static assemble(source: string, lines: readonly string[], lineRanges: readonly LineRange[], lineModel: LineModelState, options: SourceModelOptions,
 		blocks: readonly DocumentBlock[], blockLine: readonly number[], pmFromHint?: number[]): PmModeDocumentState {
 		const srcFrom = blockLine.map(line => lineRanges[line].from);
 		let pmFrom = pmFromHint;

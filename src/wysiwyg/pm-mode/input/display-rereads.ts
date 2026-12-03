@@ -13,7 +13,7 @@
 import type { PMNode } from "../pm/prosemirror";
 import { Fragment } from "../pm/prosemirror";
 import type { PmModeDocumentState } from "../pm/document-state";
-import { followsParagraphLine } from "../../sot/sot-line-model";
+import { followsParagraphLine } from "../source/line-block-kinds";
 import { sameBesidesListDepth } from "./display-signature";
 import { canonicalChanges, type SourceChange } from "./source-change";
 

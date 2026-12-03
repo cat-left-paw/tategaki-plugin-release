@@ -1,7 +1,7 @@
 import { App, Modal } from "obsidian";
 import { t } from "../i18n";
-// 起動モーダル用の拡張型（書籍モードを含む）
-export type ViewModeSelectionType = "edit" | "reading" | "pm";
+// 起動モーダルで選ぶもの: 執筆モード（"pm"）とページビューア（"reading"）
+export type ViewModeSelectionType = "reading" | "pm";
 
 export type ViewOpenPlacementType = "right" | "tab" | "window";
 
@@ -18,18 +18,16 @@ export class ViewModeSelectionModal extends Modal {
 	private result: ViewModeSelectionResult;
 	private cancelled = false;
 	private showPm = false;
-	private showLegacy = true;
 
 	constructor(
 		app: App,
 		options: {
-			defaultMode?: ViewModeSelectionType | "preview";
+			defaultMode?: ViewModeSelectionType;
 			openInNewWindow?: boolean;
 			openOnRightSide?: boolean;
 			placement?: ViewOpenPlacementType;
+			// 1.6.0 S1 (D-S1-5): the writing mode's card is shown only where it can run; the page viewer's always
 			showPm?: boolean;
-			// 1.5.0 A4 (D-A4-4): the legacy writing mode's card is shown only where it may be used (the setting is on, or the writing mode cannot run)
-			showLegacy?: boolean;
 		} = {},
 	) {
 		super(app);
@@ -48,15 +46,8 @@ export class ViewModeSelectionModal extends Modal {
 			placement: initialPlacement,
 		};
 		this.showPm = options.showPm ?? false;
-		this.showLegacy = options.showLegacy ?? true;
-		const wanted =
-			options.defaultMode === "preview" ? "edit" : options.defaultMode;
-		// (a mode whose card is not shown is not the selected one: the writing mode, then the legacy writing mode, stand in for it)
-		const shown = (mode: ViewModeSelectionType | undefined): mode is ViewModeSelectionType =>
-			mode === "reading" || (mode === "pm" && this.showPm) || (mode === "edit" && this.showLegacy);
-		if (shown(wanted)) this.result.mode = wanted;
-		else if (this.showPm) this.result.mode = "pm";
-		else if (this.showLegacy) this.result.mode = "edit";
+		// (a mode whose card is not shown is not the selected one: without the writing mode's card the page viewer is)
+		this.result.mode = this.showPm && options.defaultMode !== "reading" ? "pm" : "reading";
 	}
 
 	openAndWait(): Promise<ViewModeSelectionResult> {
@@ -78,7 +69,7 @@ export class ViewModeSelectionModal extends Modal {
 			"tategaki-view-mode-options",
 		);
 
-		// 1.5.0 A4 (D-A4-4): the writing mode, the page viewer, then the legacy writing mode (only where it may be used)
+		// 1.5.0 A4 (D-A4-4): the writing mode (only where it can run), then the page viewer
 		if (this.showPm) {
 			this.createModeButton(
 				optionsEl,
@@ -93,14 +84,6 @@ export class ViewModeSelectionModal extends Modal {
 			t("modal.viewMode.reading.title"),
 			t("modal.viewMode.reading.desc"),
 		);
-		if (this.showLegacy) {
-			this.createModeButton(
-				optionsEl,
-				"edit",
-				t("modal.viewMode.edit.title"),
-				t("modal.viewMode.edit.desc"),
-			);
-		}
 
 		const actions = this.contentEl.createDiv("tategaki-view-mode-actions");
 

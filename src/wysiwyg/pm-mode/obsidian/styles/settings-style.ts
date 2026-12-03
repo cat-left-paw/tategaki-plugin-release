@@ -13,8 +13,8 @@ export interface PmModeStyle {
 }
 export function computePmModeStyle(settings: TategakiV2Settings, effectiveCommon: CommonSettings = settings.common): PmModeStyle {
 	const common = effectiveCommon;
-	const verticalGap = common.rubyVerticalGap ?? DEFAULT_V2_SETTINGS.common.rubyVerticalGap;
-	const horizontalGap = common.rubyHorizontalGap ?? DEFAULT_V2_SETTINGS.common.rubyHorizontalGap;
+	// 1.6.0 Y2 (D-Y-4): one ruby offset for vertical and horizontal writing alike (rubyHorizontalGap is not drawn), never below 0 (a padding)
+	const rubyGap = Math.max(0, Number(common.rubyVerticalGap ?? DEFAULT_V2_SETTINGS.common.rubyVerticalGap) || 0);
 	const rawScale = Number(common.pageScale ?? DEFAULT_V2_SETTINGS.common.pageScale);
 	const fill = rawScale > 1;
 	const scale = fill ? 1 : Math.max(0.7, Math.min(1, rawScale));
@@ -28,11 +28,9 @@ export function computePmModeStyle(settings: TategakiV2Settings, effectiveCommon
 		"--tategaki-text-color": common.textColor,
 		"--tategaki-background-color": common.backgroundColor,
 		"--tategaki-accent-color": common.accentColor,
-		"--tategaki-ruby-gap-vertical": `${verticalGap}em`,
-		"--tategaki-ruby-gap-horizontal": `${horizontalGap}em`,
 		"--tategaki-ruby-size": String(rubySize),
 		"--ruby-size": String(rubySize),
-		"--tategaki-pm-ruby-gap": String(common.writingMode === "horizontal-tb" ? horizontalGap : verticalGap),
+		"--tategaki-pm-ruby-gap": String(rubyGap),
 		"--tategaki-heading-font-family": common.headingFontFamily || common.fontFamily,
 		"--tategaki-heading-text-color": common.headingTextColor || common.textColor,
 		"--tategaki-heading-scale": String(headingFontScaleToRatio(common.headingFontScale)),

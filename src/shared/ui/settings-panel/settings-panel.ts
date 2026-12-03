@@ -14,8 +14,11 @@ import {
 	PRESET_THEME_IDS,
 	PageNumberFormat,
 	PageTransitionEffect,
-	SoTSelectionMode,
 	isBookHeadingTitlePageEnabled,
+	normalizeRubyGap,
+	RUBY_GAP_MAX,
+	RUBY_GAP_MIN,
+	rubyGapSettings,
 	TategakiV2Settings,
 	WritingMode,
 } from "../../../types/settings";
@@ -34,14 +37,13 @@ import {
 	formatSoTTypewriterNonFocusOpacityForUi,
 	formatSoTTypewriterFollowBandRatioForUi,
 	formatSoTTypewriterOffsetRatioForUi,
-	resolveSelectionModeSettingUiState,
 	resolveSoTTypewriterHighlightOpacityFromUiPercent,
 	resolveSoTTypewriterNonFocusOpacityFromUiPercent,
 	resolveSoTTypewriterFollowBandRatioFromUiPercent,
 	resolveSoTTypewriterOffsetRatioFromUiPercent,
 } from "./settings-panel-state";
 import { resolveAutoTcyDigitRange } from "../../aozora-tcy";
-import { setElementHidden } from "../../element-visibility";
+import { attachSettingInfo } from "../setting-info";
 
 /** The controls of a section that can have the focus (A0b round 2: the focus goes back to the same one when the panel is built again). */
 const PANEL_FOCUSABLE = "select, input, button, textarea";
@@ -50,19 +52,13 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	テーマ名を入力: "Enter theme name",
 	テーマ名: "Theme name",
 	"例: マイテーマ": "e.g. My Theme",
-	クリックして色を変更: "Click to change color",
-	"CE補助(IME)中は反映されません":
-		"Not applied while CE assist (IME) is enabled.",
 	基本設定: "Basic",
 	書字方向: "Writing direction",
-	縦書きまたは横書きを選択: "Choose vertical or horizontal writing.",
 	縦書き: "Vertical",
 	横書き: "Horizontal",
 	使用する: "Use",
 	使用しない: "Do not use",
 	全文プレーン表示: "Full plain-text view",
-	"旧執筆モードの選択方法":
-		"Selection behavior in the legacy writing mode",
 	"Markdown装飾・ルビの表示を行わず、記号をそのまま表示します（段落プレーン編集は無効）":
 		"Show raw Markdown symbols without rich formatting/ruby (paragraph plain editing is disabled).",
 	有効: "Enabled",
@@ -86,9 +82,7 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	追加: "Add",
 	削除: "Delete",
 	フォントサイズ: "Font size",
-	文字の大きさを調整: "Adjust text size.",
 	行間: "Line height",
-	行の間隔を調整: "Adjust line spacing.",
 	文字間: "Letter spacing",
 	"文字の間隔を調整（0 = 通常）": "Adjust letter spacing (0 = normal).",
 	ルビ: "Ruby",
@@ -96,10 +90,9 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	"オフにするとルビタグを生成せず、青空記法（｜本文《よみ》）のまま表示します":
 		"When off, ruby tags are not rendered and Aozora notation is shown as-is.",
 	ルビサイズ: "Ruby size",
-	"ルビ（ふりがな）の大きさを調整": "Adjust ruby (furigana) size.",
 	ルビ位置オフセット: "Ruby offset",
-	"左＝文字に近づける / 右＝文字から遠ざける（縦は加減算、横は逆符号で加減算）":
-		"Left = closer to text / Right = farther from text.",
+	"右へ動かすほど、ルビが本文の字から離れます（縦書き・横書きとも）":
+		"Move right to put the ruby farther from the text (vertical and horizontal writing alike)",
 	縦中横: "TCY",
 	自動縦中横: "Auto TCY",
 	"短い英数字列を表示時のみ縦中横として扱います。必要に応じて対象桁数や数字限定を設定できます":
@@ -108,9 +101,7 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	"ON にしても !! / !? / ?? は常に自動TCYの対象です":
 		"Even when enabled, !! / !? / ?? are always matched by Auto TCY.",
 	最小桁数: "Minimum digits",
-	"自動TCYにする対象列の最小桁数を選択": "Choose the minimum digit count for Auto TCY targets.",
 	最大桁数: "Maximum digits",
-	"自動TCYにする対象列の最大桁数を選択": "Choose the maximum digit count for Auto TCY targets.",
 	色設定: "Colors",
 	本文色: "Text color",
 	ページ色: "Page color",
@@ -131,14 +122,8 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	"区切り線を表示する見出しレベルを選択":
 		"Choose which heading levels show divider lines.",
 	見出し位置: "Heading alignment",
-	見出しテキストの配置位置: "Position of heading text.",
 	上: "Top",
 	下: "Bottom",
-	選択モード: "Selection mode",
-	クリック優先: "Prefer clicks",
-	ドラッグ選択優先: "Prefer drag selection",
-	"クリック位置の反映を優先するか、ドラッグ選択の自然さを優先するかを選びます。":
-		"Choose whether to prioritize click placement or natural drag selection.",
 	"タイトル・著者表示": "Titles and credits",
 	"見出しを章扉に設定すると、フロントマターは簡易表紙として扱われます":
 		"When headings are set to chapter title pages, the title and credits are treated as a title page.",
@@ -148,8 +133,6 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	本文先頭: "Inline at document start",
 	簡易表紙: "Title page",
 	"簡易表紙のレイアウト": "Title page layout",
-	"簡易表紙の配置方式を選びます":
-		"Choose how the title page is arranged.",
 	通常: "Normal",
 	中央配置: "Centered",
 	"簡易表紙の文字方向": "Title page writing direction",
@@ -170,43 +153,26 @@ const SETTINGS_PANEL_EN_TEXT: Record<string, string> = {
 	キャレットのカスタム色: "Custom caret color",
 	キャレットの幅: "Caret width",
 	"キャレットの太さを調整します（px）": "Adjust caret width (px).",
-	IME表示の補正: "IME offsets",
-	"横書き: 上方向補正": "Horizontal: vertical offset",
-	"横書きIMEの表示位置を、既定値から上方向(+) / 下方向(-)に調整します（相対値・em単位、0=既定）":
-		"Adjust horizontal IME position relative to the default, up (+) / down (-) in em (0 = default).",
-	"縦書き: 右方向補正": "Vertical: horizontal offset",
-	"縦書きIMEの表示位置を、既定値から右方向(+) / 左方向(-)に調整します（相対値・em単位、0=既定）":
-		"Adjust vertical IME position relative to the default, right (+) / left (-) in em (0 = default).",
 	"タイトル・著者を表示": "Show titles and credits",
 	"YAML自体ではなく、title/authorなどの内容を本文先頭に表示します":
 		"Show title/author info at the top instead of raw YAML.",
 	ページビューア: "Page viewer",
 	ヘッダーの内容: "Header content",
-	ページビューアのヘッダーに表示する内容を選びます:
-		"Choose what to show in page viewer header.",
 	表示しない: "None",
 	タイトル: "Title",
 	ページ番号: "Page number",
 	ヘッダーの位置: "Header alignment",
-	"ヘッダーの表示位置（左/中央/右）を選びます":
-		"Choose header alignment (left/center/right).",
 	左: "Left",
 	中央: "Center",
 	右: "Right",
 	フッターの内容: "Footer content",
-	ページビューアのフッターに表示する内容を選びます:
-		"Choose what to show in page viewer footer.",
 	フッターの位置: "Footer alignment",
-	"フッターの表示位置（左/中央/右）を選びます":
-		"Choose footer alignment (left/center/right).",
 	ページ番号の形式: "Page number format",
 	"現在ページのみ / 現在ページと総ページ数 を選べます":
 		"Choose current page only or current/total pages.",
 	現在ページ: "Current page",
 	"現在ページ/総ページ数": "Current/total pages",
 	ページ遷移アニメーション: "Page transition",
-	ページ移動時の視覚効果を選びます:
-		"Choose transition effect when changing pages.",
 	なし: "None",
 	フェード: "Fade",
 	スライド: "Slide",
@@ -296,26 +262,6 @@ function localizeSettingsPanelDom(root: HTMLElement): void {
 	});
 }
 
-const IME_OFFSET_RELATIVE_MIN = -1;
-const IME_OFFSET_RELATIVE_MAX = 1;
-
-function clampImeOffsetRelative(value: number): number {
-	return Math.max(
-		IME_OFFSET_RELATIVE_MIN,
-		Math.min(IME_OFFSET_RELATIVE_MAX, value),
-	);
-}
-
-function toRelativeImeOffset(value: number | undefined, base: number): number {
-	const absolute =
-		typeof value === "number" && Number.isFinite(value) ? value : base;
-	return clampImeOffsetRelative(absolute - base);
-}
-
-function fromRelativeImeOffset(relative: number, base: number): number {
-	return base + clampImeOffsetRelative(relative);
-}
-
 /**
  * テーマ名入力用のモーダル
  */
@@ -394,20 +340,10 @@ type KnownPlatform =
 	| "ios"
 	| "unknown";
 
-// 1.4.0: 互換モード（"compat"）を廃止した。設定パネルは執筆・参照モードと同じ表示だけ。
-// 1.5.0 A3d R1 (D-A3d-16): which view the panel was opened from. "sot" is the legacy writing mode (the default); "pm" is the new writing mode; "reading" is the page viewer. The legacy writing mode reads the selection mode and the IME offsets; the other two do not, so only "sot" gets those two sections.
-export type SettingsPanelMode = "sot" | "pm" | "reading";
+// 1.5.0 A3d R1 (D-A3d-16): which view the panel was opened from: the writing mode ("pm", the default) or the page viewer ("reading"). The sections only the page viewer reads are shown only from it.
+export type SettingsPanelMode = "pm" | "reading";
 type SettingsPanelContext = {
 	mode: SettingsPanelMode;
-	isCeImeMode?: boolean;
-	/**
-	 * SoT で source mode (段落プレーン編集) / plain text view 中など、
-	 * Typewriter 系機能が一時的に利用不可な状態にあるか。
-	 * 保存値は変えずに、UI を非活性表示にするためのフラグ。
-	 */
-	sotTypewriterUnavailable?: boolean;
-	sotTypewriterUnavailableReason?: string;
-	onClose?: () => void;
 };
 
 const GENERIC_FONTS = [
@@ -581,12 +517,15 @@ function detectPlatform(): KnownPlatform {
 	return "unknown";
 }
 
+/** (1.6.0 S3, D-S3-3) `Array.isArray` with the list's own type kept: the plain one makes `navigator.languages` an `any[]`. */
+const isLanguageList = (value: unknown): value is readonly string[] => Array.isArray(value);
+
 function detectPreferredLanguages(): string[] {
 	if (typeof navigator === "undefined") {
 		return [];
 	}
 	const rawLanguages =
-		Array.isArray(navigator.languages) && navigator.languages.length > 0
+		isLanguageList(navigator.languages) && navigator.languages.length > 0
 			? navigator.languages
 			: navigator.language
 				? [navigator.language]
@@ -746,19 +685,20 @@ function canUseCanvasDetection(): boolean {
 	);
 }
 
-async function detectAvailableFonts(
+// (1.6.0 S3, D-S3-5: the measuring is a plain loop, in the same order with the same result; it was a `Promise.all` of values that are not promises. The caller still awaits a promise)
+function detectAvailableFonts(
 	candidates: string[],
 ): Promise<Set<string>> {
 	const detected = new Set<string>();
 
 	if (!canUseCanvasDetection()) {
-		return detected;
+		return Promise.resolve(detected);
 	}
 
 	const canvas = createEl("canvas");
 	const ctx = canvas.getContext("2d");
 	if (!ctx) {
-		return detected;
+		return Promise.resolve(detected);
 	}
 
 	const testText = "縦書きABC123漢字かなカナ";
@@ -766,21 +706,19 @@ async function detectAvailableFonts(
 	ctx.font = `${baseFontSize} serif`;
 	const baseWidth = ctx.measureText(testText).width;
 
-	await Promise.all(
-		candidates.map((font) => {
-			try {
-				ctx.font = `${baseFontSize} "${font}", serif`;
-				const width = ctx.measureText(testText).width;
-				if (Math.abs(width - baseWidth) > 0.5) {
-					detected.add(font.toLowerCase());
-				}
-			} catch {
-				// ignore invalid font errors
+	for (const font of candidates) {
+		try {
+			ctx.font = `${baseFontSize} "${font}", serif`;
+			const width = ctx.measureText(testText).width;
+			if (Math.abs(width - baseWidth) > 0.5) {
+				detected.add(font.toLowerCase());
 			}
-		}),
-	);
+		} catch {
+			// ignore invalid font errors
+		}
+	}
 
-	return detected;
+	return Promise.resolve(detected);
 }
 
 interface SystemFontOptions {
@@ -974,13 +912,7 @@ export class SettingsPanelModal extends Modal {
 			this.tempSettings.customFonts = [];
 		}
 		this.panelContext = {
-			mode: context?.mode ?? "sot",
-			isCeImeMode: context?.isCeImeMode ?? false,
-			sotTypewriterUnavailable:
-				context?.sotTypewriterUnavailable ?? false,
-			sotTypewriterUnavailableReason:
-				context?.sotTypewriterUnavailableReason,
-			onClose: context?.onClose,
+			mode: context?.mode ?? "pm",
 		};
 	}
 
@@ -1118,15 +1050,6 @@ export class SettingsPanelModal extends Modal {
 	}
 
 	private createSettingsUI(container: HTMLElement): void {
-		// Typewriter ON による disabled は refreshSelectionModeState で動的管理する。
-		const selectionModeSettingState = resolveSelectionModeSettingUiState(
-			this.panelContext.mode,
-		);
-		const isCeImeMode = !!this.panelContext.isCeImeMode;
-		const imeDisabled = isCeImeMode;
-		const imeDisabledReason = "CE補助(IME)中は反映されません";
-		const caretWidthDisabled = isCeImeMode;
-		const caretWidthReason = "CE補助(IME)中は反映されません";
 		// スライダーへの参照を保持
 		let lineHeightSlider: HTMLInputElement;
 		let lineHeightValueSpan: HTMLSpanElement;
@@ -1136,7 +1059,6 @@ export class SettingsPanelModal extends Modal {
 		let rubyGapValueSpan: HTMLSpanElement | null = null;
 		let refreshHeadingAlignOptions: (() => void) | null = null;
 		let refreshFrontmatterDisplayModeNotice: (() => void) | null = null;
-		let refreshSelectionModeState: (() => void) | null = null;
 
 		// ─── 基本設定 ───
 		this.createCollapsibleSection(
@@ -1149,7 +1071,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"書字方向",
-					"縦書きまたは横書きを選択",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select";
@@ -1594,7 +1516,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"フォントサイズ",
-					"文字の大きさを調整",
+					"",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
 							"tategaki-slider-control",
@@ -1630,7 +1552,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"行間",
-					"行の間隔を調整",
+					"",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
 							"tategaki-slider-control",
@@ -1747,7 +1669,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"ルビサイズ",
-					"ルビ（ふりがな）の大きさを調整",
+					"",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
 							"tategaki-slider-control",
@@ -1785,7 +1707,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"ルビ位置オフセット",
-					"左＝文字に近づける / 右＝文字から遠ざける（縦は加減算、横は逆符号で加減算）",
+					"右へ動かすほど、ルビが本文の字から離れます（縦書き・横書きとも）",
 					(itemEl) => {
 						const wrapper = itemEl.createDiv(
 							"tategaki-slider-control is-wrap",
@@ -1793,16 +1715,11 @@ export class SettingsPanelModal extends Modal {
 
 						const slider = wrapper.createEl("input");
 						slider.type = "range";
-						slider.min = "-1.5";
-						slider.max = "1.5";
+						// 1.6.0 Y2 (D-Y-3): one value from 0 to 1.5 for vertical and horizontal writing alike
+						slider.min = String(RUBY_GAP_MIN);
+						slider.max = String(RUBY_GAP_MAX);
 						slider.step = "0.1";
-						const initialValue = Math.min(
-							1.5,
-							Math.max(
-								-1.5,
-								this.tempSettings.common.rubyVerticalGap ?? 0,
-							),
-						);
+						const initialValue = normalizeRubyGap(this.tempSettings.common.rubyVerticalGap);
 						slider.value = initialValue.toString();
 						slider.className = "tategaki-slider-input is-wide";
 						rubyGapSlider = slider;
@@ -1813,12 +1730,11 @@ export class SettingsPanelModal extends Modal {
 						rubyGapValueSpan = valueSpan;
 
 						const applyValue = (raw: number) => {
-							const clamped = Math.min(1.5, Math.max(-1.5, raw));
-							const vertical = clamped;
-							const horizontal = -clamped - 1;
-							this.tempSettings.common.rubyVerticalGap = vertical;
-							this.tempSettings.common.rubyHorizontalGap =
-								horizontal;
+							// (the same value in both keys: the horizontal one is kept for data.json)
+							const gaps = rubyGapSettings(raw);
+							const clamped = gaps.rubyVerticalGap;
+							this.tempSettings.common.rubyVerticalGap = gaps.rubyVerticalGap;
+							this.tempSettings.common.rubyHorizontalGap = gaps.rubyHorizontalGap;
 							if (rubyGapValueSpan) {
 								rubyGapValueSpan.textContent =
 									clamped.toFixed(1);
@@ -1879,12 +1795,20 @@ export class SettingsPanelModal extends Modal {
 								const next = !getCurrent();
 								this.tempSettings.wysiwyg.enableAutoTcy = next;
 								refresh(next);
+								refreshAutoTcyDependents();
 								this.applySettings();
 							});
 						},
 					);
 
-					this.createSettingItem(
+					// 1.6.0 S1 round 1 (D-S1R-6): the three rows under "自動縦中横" are greyed out and cannot be used while it is off (not hidden; their values stay as they are). A switch of it changes them at once.
+					const autoTcyDependents: HTMLElement[] = [];
+					const refreshAutoTcyDependents = () => {
+						const enabled = this.tempSettings.wysiwyg.enableAutoTcy === true;
+						for (const item of autoTcyDependents) this.setSettingItemDisabled(item, !enabled);
+					};
+
+					autoTcyDependents.push(this.createSettingItem(
 						content,
 						"数字だけを対象にする",
 						"ON にしても !! / !? / ?? は常に自動TCYの対象です",
@@ -1904,7 +1828,7 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-					);
+					));
 
 					const normalizeAutoTcyDigitSettings = () => {
 						const digitRange = resolveAutoTcyDigitRange({
@@ -1926,10 +1850,10 @@ export class SettingsPanelModal extends Modal {
 						refreshAutoTcyMaxDigits?.();
 					};
 
-					this.createSettingItem(
+					autoTcyDependents.push(this.createSettingItem(
 						content,
 						"最小桁数",
-						"自動TCYにする対象列の最小桁数を選択",
+						"",
 						(itemEl) => {
 							const select = itemEl.createEl("select");
 							select.className =
@@ -1958,12 +1882,12 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-					);
+					));
 
-					this.createSettingItem(
+					autoTcyDependents.push(this.createSettingItem(
 						content,
 						"最大桁数",
-						"自動TCYにする対象列の最大桁数を選択",
+						"",
 						(itemEl) => {
 							const select = itemEl.createEl("select");
 							select.className =
@@ -1992,7 +1916,8 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-					);
+					));
+					refreshAutoTcyDependents();
 				},
 			);
 
@@ -2183,7 +2108,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"見出し文字色",
-					sp("クリックして色を変更"),
+					"",
 					(itemEl) => {
 						const colorButton = itemEl.createEl("button");
 						colorButton.className = "tategaki-settings-color-button";
@@ -2322,7 +2247,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"見出し位置",
-					"見出しテキストの配置位置",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select";
@@ -2449,89 +2374,14 @@ export class SettingsPanelModal extends Modal {
 			},
 		);
 
-		// ─── 選択モード設定 ───（旧執筆モードから開いたときだけ。新執筆モード・ページビューアは読まない、A3d R1）
-		if (this.panelContext.mode === "sot") this.createCollapsibleSection(
-			container,
-			"pointer",
-			"選択モード",
-			false,
-			(content) => {
-				this.createSettingItem(
-					content,
-					"旧執筆モードの選択方法",
-					"クリック位置の反映を優先するか、ドラッグ選択の自然さを優先するかを選びます。",
-					(itemEl, context) => {
-						const select = itemEl.createEl("select");
-						select.className = "tategaki-settings-select";
-
-						select.createEl("option", {
-							text: "クリック優先",
-							value: "fast-click",
-						});
-						select.createEl("option", {
-							text: "ドラッグ選択優先",
-							value: "native-drag",
-						});
-
-						select.value =
-							this.tempSettings.wysiwyg.sotSelectionMode ??
-							"fast-click";
-
-						select.addEventListener("change", () => {
-							this.tempSettings.wysiwyg.sotSelectionMode =
-								getTypedSelectValue<SoTSelectionMode>(select);
-							this.applySettings();
-						});
-
-						// Typewriter ON/OFF 切り替え時に disabled 状態を動的更新するための hook
-						if (context) {
-							const { settingItem, infoContainer } = context;
-							const twDisabledReason = infoContainer.createDiv({
-								cls: "tategaki-settings-item-disabled-reason",
-								text: "Typewriter スクロール中は選択方法が一時的にクリック優先になります。Typewriter スクロールをオフにすると、保存されている設定に戻ります。",
-							});
-							setElementHidden(twDisabledReason, true);
-
-							refreshSelectionModeState = () => {
-								const tw =
-									this.tempSettings.wysiwyg
-										.sotTypewriterMode === true;
-								settingItem.toggleClass("is-disabled", tw);
-								select.disabled = tw;
-								setElementHidden(twDisabledReason, !tw);
-							};
-							// 初期状態を反映
-							refreshSelectionModeState();
-						}
-					},
-					selectionModeSettingState,
-				);
-			},
-		);
-
 		// （互換モード廃止前は、互換モードのときだけ出さなかった節。いまは常に出す）
 		{
-			const typewriterUnavailable =
-				this.panelContext.sotTypewriterUnavailable === true;
-			const typewriterDisabledReason = typewriterUnavailable
-				? (this.panelContext.sotTypewriterUnavailableReason ?? "")
-				: undefined;
-			// 各項目には disabled だけ渡し、理由はセクション冒頭バナーに集約する
-			const typewriterItemOptions = typewriterUnavailable
-				? { disabled: true }
-				: undefined;
 			this.createCollapsibleSection(
 				container,
 				"scroll-text",
 				t("settings.typewriter.section"),
 				false,
 				(content) => {
-					if (typewriterUnavailable && typewriterDisabledReason) {
-						content.createDiv({
-							cls: "tategaki-settings-section-disabled-banner tategaki-settings-item-disabled-reason",
-							text: sp(typewriterDisabledReason),
-						});
-					}
 					this.createSettingItem(
 						content,
 						t("settings.sotTypewriterMode.name"),
@@ -2561,11 +2411,9 @@ export class SettingsPanelModal extends Modal {
 								this.tempSettings.wysiwyg.sotTypewriterMode =
 									next;
 								refresh(next);
-								refreshSelectionModeState?.();
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
@@ -2618,7 +2466,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
@@ -2673,7 +2520,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					content.createEl("h4", {
@@ -2713,7 +2559,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
@@ -2750,7 +2595,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
@@ -2785,7 +2629,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createColorSettingItem(
@@ -2803,13 +2646,12 @@ export class SettingsPanelModal extends Modal {
 								.sotTypewriterBlockHighlightColor = color;
 							this.applySettings();
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
 						content,
 						t("settings.sotTypewriterBlockHighlightOpacity.name"),
-						t("settings.sotTypewriterBlockHighlightOpacity.desc"),
+						"",
 						(itemEl) => {
 							const wrapper = itemEl.createDiv(
 								"tategaki-slider-control",
@@ -2858,7 +2700,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createColorSettingItem(
@@ -2877,13 +2718,12 @@ export class SettingsPanelModal extends Modal {
 								.sotTypewriterCurrentLineHighlightColor = color;
 							this.applySettings();
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
 						content,
 						t("settings.sotTypewriterCurrentLineHighlightOpacity.name"),
-						t("settings.sotTypewriterCurrentLineHighlightOpacity.desc"),
+						"",
 						(itemEl) => {
 							const wrapper = itemEl.createDiv(
 								"tategaki-slider-control",
@@ -2933,7 +2773,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 
 					this.createSettingItem(
@@ -2988,7 +2827,6 @@ export class SettingsPanelModal extends Modal {
 								this.applySettings();
 							});
 						},
-						typewriterItemOptions,
 					);
 				},
 			);
@@ -3087,123 +2925,10 @@ export class SettingsPanelModal extends Modal {
 							this.applySettings();
 						});
 					},
-					{
-						disabled: caretWidthDisabled,
-						disabledReason: caretWidthDisabled
-							? caretWidthReason
-							: undefined,
-					},
 				);
 
 				},
 		);
-
-			// ─── IME表示の補正 ───（旧執筆モードから開いたときだけ、A3d R1）
-			if (this.panelContext.mode === "sot") this.createCollapsibleSection(
-				container,
-				"keyboard",
-				"IME表示の補正",
-				false,
-				(content) => {
-					// 横書きIME: 上方向補正
-					this.createSettingItem(
-						content,
-						"横書き: 上方向補正",
-						"横書きIMEの表示位置を、既定値から上方向(+) / 下方向(-)に調整します（相対値・em単位、0=既定）",
-						(itemEl) => {
-							const wrapper = itemEl.createDiv(
-								"tategaki-slider-control",
-							);
-
-							const slider = wrapper.createEl("input");
-							slider.type = "range";
-							slider.min = String(IME_OFFSET_RELATIVE_MIN);
-							slider.max = String(IME_OFFSET_RELATIVE_MAX);
-							slider.step = "0.01";
-							const defaultValue =
-								DEFAULT_V2_SETTINGS.wysiwyg.imeOffsetHorizontalEm ??
-								0;
-							const initialValue = toRelativeImeOffset(
-								this.tempSettings.wysiwyg.imeOffsetHorizontalEm,
-								defaultValue,
-							);
-							slider.value = initialValue.toFixed(2);
-							slider.className = "tategaki-slider-input is-medium";
-
-							const valueSpan = wrapper.createSpan();
-							valueSpan.textContent = initialValue.toFixed(2);
-							valueSpan.className = "tategaki-slider-value is-wide";
-
-							slider.addEventListener("input", () => {
-								const value = parseFloat(slider.value);
-								this.tempSettings.wysiwyg.imeOffsetHorizontalEm =
-									fromRelativeImeOffset(value, defaultValue);
-								valueSpan.textContent = value.toFixed(2);
-								this.applySettings({ debounce: true });
-							});
-
-							slider.addEventListener("change", () => {
-								this.applySettings();
-							});
-						},
-						{
-							disabled: imeDisabled,
-							disabledReason: imeDisabled
-								? imeDisabledReason
-								: undefined,
-						},
-					);
-
-					// 縦書きIME: 右方向補正
-					this.createSettingItem(
-						content,
-						"縦書き: 右方向補正",
-						"縦書きIMEの表示位置を、既定値から右方向(+) / 左方向(-)に調整します（相対値・em単位、0=既定）",
-						(itemEl) => {
-							const wrapper = itemEl.createDiv(
-								"tategaki-slider-control",
-							);
-
-							const slider = wrapper.createEl("input");
-							slider.type = "range";
-							slider.min = String(IME_OFFSET_RELATIVE_MIN);
-							slider.max = String(IME_OFFSET_RELATIVE_MAX);
-							slider.step = "0.01";
-							const defaultValue =
-								DEFAULT_V2_SETTINGS.wysiwyg.imeOffsetVerticalEm ??
-								0;
-							const initialValue = toRelativeImeOffset(
-								this.tempSettings.wysiwyg.imeOffsetVerticalEm,
-								defaultValue,
-							);
-							slider.value = initialValue.toFixed(2);
-							slider.className = "tategaki-slider-input is-medium";
-
-							const valueSpan = wrapper.createSpan();
-							valueSpan.textContent = initialValue.toFixed(2);
-							valueSpan.className = "tategaki-slider-value is-wide";
-
-							slider.addEventListener("input", () => {
-								const value = parseFloat(slider.value);
-								this.tempSettings.wysiwyg.imeOffsetVerticalEm =
-									fromRelativeImeOffset(value, defaultValue);
-								valueSpan.textContent = value.toFixed(2);
-								this.applySettings({ debounce: true });
-							});
-
-							slider.addEventListener("change", () => {
-								this.applySettings();
-							});
-						},
-						{
-							disabled: imeDisabled,
-							disabledReason: imeDisabled
-								? imeDisabledReason
-								: undefined,
-						},
-					);
-				},
-			);
 
 		// ─── フロントマター設定 ───
 		this.createCollapsibleSection(
@@ -3376,7 +3101,7 @@ export class SettingsPanelModal extends Modal {
 						this.createSettingItem(
 							subContainer,
 							"簡易表紙のレイアウト",
-							"簡易表紙の配置方式を選びます",
+							"",
 							(sub) => {
 								const layoutSelect = sub.createEl("select");
 								layoutSelect.className = "tategaki-settings-select is-medium";
@@ -3425,7 +3150,7 @@ export class SettingsPanelModal extends Modal {
 			},
 		);
 
-		// ─── ページビューア ───（1.5.0 A5 D-A5-14: ページビューアから開いたときだけ。執筆モード・旧執筆モードは読まない）
+		// ─── ページビューア ───（1.5.0 A5 D-A5-14: ページビューアから開いたときだけ。執筆モードは読まない）
 		if (this.panelContext.mode === "reading") this.createCollapsibleSection(
 			container,
 			"book-open",
@@ -3436,7 +3161,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"ヘッダーの内容",
-					"ページビューアのヘッダーに表示する内容を選びます",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3469,7 +3194,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"ヘッダーの位置",
-					"ヘッダーの表示位置（左/中央/右）を選びます",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3502,7 +3227,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"フッターの内容",
-					"ページビューアのフッターに表示する内容を選びます",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3536,7 +3261,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"フッターの位置",
-					"フッターの表示位置（左/中央/右）を選びます",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3599,7 +3324,7 @@ export class SettingsPanelModal extends Modal {
 				this.createSettingItem(
 					content,
 					"ページ遷移アニメーション",
-					"ページ移動時の視覚効果を選びます",
+					"",
 					(itemEl) => {
 						const select = itemEl.createEl("select");
 						select.className = "tategaki-settings-select is-medium";
@@ -3807,6 +3532,7 @@ export class SettingsPanelModal extends Modal {
 					t("settings.theme.usage.name"),
 					t("settings.theme.usage.desc"),
 					() => {},
+					{ descShown: true },
 				);
 			},
 		);
@@ -3834,8 +3560,8 @@ export class SettingsPanelModal extends Modal {
 				settingItem: HTMLElement;
 			},
 		) => void | Promise<void>,
-		options?: { disabled?: boolean; disabledReason?: string; stacked?: boolean },
-	): void {
+		options?: { disabled?: boolean; disabledReason?: string; stacked?: boolean; descShown?: boolean },
+	): HTMLElement {
 		const settingItem = container.createDiv(
 			"setting-item tategaki-settings-item",
 		);
@@ -3853,15 +3579,17 @@ export class SettingsPanelModal extends Modal {
 			"setting-item-info tategaki-settings-item-info",
 		);
 
-		infoContainer.createDiv({
+		const nameEl = infoContainer.createDiv({
 			text: sp(name),
 			cls: "tategaki-settings-item-name",
 		});
 
-		infoContainer.createDiv({
-			text: sp(desc),
-			cls: "tategaki-settings-item-desc",
-		});
+		// 1.6.0 S1 round 1 (D-S1R-5): the description is behind the info icon after the name (`attachSettingInfo`), unless it is what the row is (`descShown`: the themes' usage). A row whose name says it all has none ("").
+		if (desc) {
+			const descEl = infoContainer.createDiv({ cls: "tategaki-settings-item-desc" });
+			if (options?.descShown === true) descEl.setText(sp(desc));
+			else attachSettingInfo(nameEl, descEl, sp(desc));
+		}
 		if (options?.disabledReason) {
 			infoContainer.createDiv({
 				text: sp(options.disabledReason),
@@ -3888,10 +3616,16 @@ export class SettingsPanelModal extends Modal {
 		} else if (disabled) {
 			this.disableControls(controlContainer);
 		}
+		return settingItem;
 	}
 
 	private disableControls(container: HTMLElement): void {
-		container.addClass("tategaki-settings-control-disabled");
+		this.setControlsDisabled(container, true);
+	}
+
+	/** 1.6.0 S1 round 1 (D-S1R-6): the controls of a row are disabled, or enabled again (the look of a disabled row is `is-disabled` on it and this class on its controls). */
+	private setControlsDisabled(container: HTMLElement, disabled: boolean): void {
+		container.toggleClass("tategaki-settings-control-disabled", disabled);
 		const controls = container.querySelectorAll<
 			| HTMLInputElement
 			| HTMLSelectElement
@@ -3899,8 +3633,15 @@ export class SettingsPanelModal extends Modal {
 			| HTMLButtonElement
 		>("input, select, textarea, button");
 		controls.forEach((el) => {
-			el.disabled = true;
+			el.disabled = disabled;
 		});
+	}
+
+	/** D-S1R-6: a row is greyed out and its controls cannot be used, or it is as it was (reversible; no reason is told; the values stay). */
+	private setSettingItemDisabled(settingItem: HTMLElement, disabled: boolean): void {
+		settingItem.toggleClass("is-disabled", disabled);
+		const control = settingItem.querySelector<HTMLElement>(":scope > .tategaki-settings-item-control");
+		if (control) this.setControlsDisabled(control, disabled);
 	}
 
 	private createColorSettingItem(
@@ -3914,7 +3655,7 @@ export class SettingsPanelModal extends Modal {
 		this.createSettingItem(
 			container,
 			name,
-			sp("クリックして色を変更"),
+			"",
 			(itemEl) => {
 				let currentColor = resolveColorForSwatch(
 					initialColor,
@@ -4219,6 +3960,5 @@ export class SettingsPanelModal extends Modal {
 		this.sectionOpen.clear();
 		const { contentEl } = this;
 		contentEl.empty();
-		this.panelContext.onClose?.();
 	}
 }

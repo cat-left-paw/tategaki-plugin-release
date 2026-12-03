@@ -1,5 +1,5 @@
 import { PmModeDocumentState } from "../pm/document-state";
-import { isSoTBlockquoteOnlyLine, isSoTMarkerOnlyListLine } from "../../sot/sot-list-enter";
+import { isBlockquoteOnlyLine, isMarkerOnlyListLine } from "./list-enter";
 import { applyCandidate, lineTable, type CheckedEdit } from "./edit-check";
 import { blocked, type Plan } from "./edit-plan";
 import type { EditContext } from "./edit-target";
@@ -19,6 +19,9 @@ export type { OutlineItem } from "../source/list-tree";
  * its deeper items and the lines indented to its text (and the lines that go on its paragraph with no empty line before them). A line shown as a list item (or, in a quote, a quote line that holds one) is an item; a quote's
  * depth is the count of its marks, and the indent is counted after them. Before anything is written the new lines are read the same way and must have exactly the structure the operation means (every item at the depth
  * it should have), and the display they give must have the same kinds and texts (D-A1-3); where either is not so, nothing is done.
+ *
+ * 1.6.0 X1 (D-X-1 to D-X-6): a plain line on an item's paragraph whose indent does not reach the item's text (a "lazy" line) is in the item's block as CommonMark reads it, but the display shows it as a paragraph of its own
+ * (`listBaseOf`: `normal`), so the operations go by what is shown: Tab and Shift+Tab leave it where it is, a move takes the block only up to before it (the "move block") and never goes over it.
  */
 export type OutlineOp = "indent" | "outdent" | "move-up" | "move-down";
 
@@ -42,12 +45,53 @@ function emptyBetween(tree: Tree, from: number, to: number): boolean {
 	for (let l = from; l < to; l++) if (tree.infos[l - tree.from].t !== "blank") return false;
 	return true;
 }
-/** The sibling right before (or after) `node` in the same list, with nothing but empty lines between them. */
+/** The sibling right before (or after) `node` in the same list, with nothing but empty lines between them (Tab's: the sibling an item goes under). */
 function neighbor(tree: Tree, node: Node, step: -1 | 1): Node | null {
 	const siblings = siblingsOf(tree, node), at = siblings.indexOf(node), other = siblings[at + step];
 	if (!other) return null;
 	const [a, b] = step < 0 ? [other, node] : [node, other];
 	return emptyBetween(tree, a.end + 1, b.item.line) && sameList(other.item, node.item) ? other : null;
+}
+
+/**
+ * 1.6.0 X1 (D-X-1): a "lazy" line of an item: a plain line of its block whose indent (after the quote's marks) does not reach the item's text. `buildTree` closes the item at such a line after an empty line, so what is left
+ * in the block goes on the item's paragraph with no empty line before it (CommonMark's lazy continuation); the display shows it as a paragraph of its own. It is the item's own: a line that reaches the text of the item's
+ * parent and not the item's is the item's lazy line, not the parent's (it goes with the parent).
+ */
+const isLazy = (tree: Tree, node: Node, line: number): boolean => { const info = tree.infos[line - tree.from]; return info.t === "text" && info.indentCols < node.item.textCol; };
+/** The first lazy line of an item's block, or null. */
+function lazyStart(tree: Tree, node: Node): number | null {
+	for (let line = node.item.line + 1; line <= node.end; line++) if (isLazy(tree, node, line)) return line;
+	return null;
+}
+/** D-X-5: whether a line from `first` to `last` is a lazy line of the item. */
+function holdsLazy(tree: Tree, node: Node, first: number, last: number): boolean {
+	for (let line = Math.max(first, node.item.line + 1); line <= Math.min(last, node.end); line++) if (isLazy(tree, node, line)) return true;
+	return false;
+}
+/** D-X-3: the last line of the item's move block: the line before its first lazy line (the line before a lazy line is never empty: it goes on a paragraph), else the end of its block. */
+function moveEnd(tree: Tree, node: Node): number {
+	const lazy = lazyStart(tree, node);
+	return lazy === null ? node.end : lazy - 1;
+}
+/** D-X-3: the item can move without its lazy lines: every line of its block after the first lazy line is empty or a lazy line (where a line of its own comes after one, the lazy line is in the middle of the block). */
+function movable(tree: Tree, node: Node): boolean {
+	const lazy = lazyStart(tree, node);
+	if (lazy === null) return true;
+	for (let line = lazy + 1; line <= node.end; line++) if (tree.infos[line - tree.from].t !== "blank" && !isLazy(tree, node, line)) return false;
+	return true;
+}
+/** D-X-5: a selection from line `first` to `last` takes in a lazy line of the item. */
+function takesLazy(tree: Tree, node: Node, first: number, last: number): boolean {
+	const lazy = lazyStart(tree, node);
+	return lazy !== null && first <= node.end && last >= lazy;
+}
+/** D-X-4: the sibling a move changes places with: right before (or after) `node` in the same list, with nothing but empty lines between their move blocks (a lazy line between them shows as a paragraph between two lists). */
+function moveNeighbor(tree: Tree, node: Node, step: -1 | 1): Node | null {
+	const siblings = siblingsOf(tree, node), at = siblings.indexOf(node), other = siblings[at + step];
+	if (!other) return null;
+	const [a, b] = step < 0 ? [other, node] : [node, other];
+	return emptyBetween(tree, moveEnd(tree, a) + 1, b.item.line) && sameList(other.item, node.item) ? other : null;
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------ reading the note
@@ -130,10 +174,11 @@ function reindent(draft: Draft, tree: Tree, node: Node, from: string, to: string
 	for (let line = node.item.line; line <= node.end; line++) {
 		const info = tree.infos[line - tree.from];
 		if (info.t === "blank" || info.t === "stop") continue;
+		// (a plain line that goes on the item's paragraph with less indent than its text is the paragraph's own, whatever the indent: it stays; also where it starts with the item's indent, as every line does under the
+		// shallowest item: the display shows it as a paragraph of its own, X1 D-X-2)
+		if (isLazy(tree, node, line)) continue;
 		const text = next[line - tree.from], qp = info.t === "item" ? info.item.qp : info.qp, rest = text.slice(qp.length);
-		// (a plain line that goes on the item's paragraph with less indent than its text is the paragraph's own, whatever the indent: it stays)
 		if (!rest.startsWith(from)) {
-			if (info.t === "text" && info.indentCols < node.item.textCol) continue;
 			// (a line that is indented to the item in other blanks (a tab where the item's indent is blanks) stays where it is when the item goes shallower: it is still inside it, and the new lines are read again)
 			if (columns(to) <= columns(from) && (info.t === "item" ? info.item.indentCols : info.indentCols) >= node.item.textCol) continue;
 			return false;
@@ -505,17 +550,22 @@ function planOutdent(ctx: EditContext, region: Region, only?: number, enter = fa
 	return finish(ctx, region, { lines: draft.lines, unlisted, depths, starts: draft.starts, note: "outline:outdent", separate: gone.length > 0, caretAtEndOf });
 }
 
-/** The items a move goes on: the selection inside one item's block is that item; a selection over a run of sibling items is that run. */
+/**
+ * The items a move goes on: the selection inside one item's move block is that item; a selection over a run of sibling items is that run (X1, D-X-5: by the move blocks: a caret on a lazy line is in the move block of no
+ * item it is lazy for, a run's items have nothing but empty lines between their move blocks).
+ */
 function moveRun(tree: Tree, first: number, last: number): Node[] | null {
-	const covering = tree.nodes.filter(node => node.item.line <= first && node.end >= last).sort((a, b) => b.item.line - a.item.line);
+	// X1 (D-X-5): the item that holds the selection: its block holds it and none of its own lazy lines is in it (a caret or a range on a lazy line is in no item's move block; the lines of the children after an item's
+	// lazy line are the item's, so a range of those children moves them). The siblings it touches are seen by their move blocks.
+	const covering = tree.nodes.filter(node => node.item.line <= first && node.end >= last && !holdsLazy(tree, node, first, last)).sort((a, b) => b.item.line - a.item.line);
 	const deepest = covering[0] ?? null, kids = deepest ? deepest.children : tree.roots;
-	const touched = kids.filter(kid => kid.item.line <= last && kid.end >= first);
+	const touched = kids.filter(kid => kid.item.line <= last && moveEnd(tree, kid) >= first);
 	if (touched.length && (!deepest || first >= kids[0].item.line)) {
 		for (let i = 1; i < touched.length; i++) {
 			const siblings = siblingsOf(tree, touched[i]);
-			if (siblings.indexOf(touched[i]) !== siblings.indexOf(touched[i - 1]) + 1 || !sameList(touched[i - 1].item, touched[i].item) || !emptyBetween(tree, touched[i - 1].end + 1, touched[i].item.line)) return null;
+			if (siblings.indexOf(touched[i]) !== siblings.indexOf(touched[i - 1]) + 1 || !sameList(touched[i - 1].item, touched[i].item) || !emptyBetween(tree, moveEnd(tree, touched[i - 1]) + 1, touched[i].item.line)) return null;
 		}
-		if (!deepest && (first < touched[0].item.line || last > touched[touched.length - 1].end)) return null;
+		if (!deepest && (first < touched[0].item.line || last > moveEnd(tree, touched[touched.length - 1]))) return null;
 		return touched;
 	}
 	return deepest ? [deepest] : null;
@@ -524,11 +574,15 @@ function moveRun(tree: Tree, first: number, last: number): Node[] | null {
 function planMove(ctx: EditContext, region: Region, step: -1 | 1): Plan {
 	const { tree } = region, { state } = ctx, run = moveRun(tree, region.first, region.last);
 	if (!run) return { kind: "noop", reason: "not-movable" };
-	const near = neighbor(tree, step < 0 ? run[0] : run[run.length - 1], step);
+	// X1 (D-X-3, D-X-5): an item whose lazy line is in the middle of its block does not move (its lines after the lazy line would go and the lazy line stay), nor a selection that takes in a lazy line of what would move
+	if (run.some(node => !movable(tree, node) || takesLazy(tree, node, region.first, region.last))) return { kind: "noop", reason: "lazy-line" };
+	const near = moveNeighbor(tree, step < 0 ? run[0] : run[run.length - 1], step);
 	if (!near) return { kind: "noop", reason: "no-sibling" };
+	if (!movable(tree, near)) return { kind: "noop", reason: "lazy-line" };
 	if (near.hasPart || run.some(node => node.hasPart)) return { kind: "noop", reason: "part" };
-	const draft = newDraft(tree, state), a = run[0].item.line, b = run[run.length - 1].end;
-	const [x0, x1, y0, y1] = step > 0 ? [a, b, near.item.line, near.end] : [near.item.line, near.end, a, b];
+	// (X1, D-X-6: the move blocks, up to before their lazy lines, which stay where they are)
+	const draft = newDraft(tree, state), a = run[0].item.line, b = moveEnd(tree, run[run.length - 1]), nearEnd = moveEnd(tree, near);
+	const [x0, x1, y0, y1] = step > 0 ? [a, b, near.item.line, nearEnd] : [near.item.line, nearEnd, a, b];
 	// x is the block before, y the block after; they swap, and the empty lines between them stay between
 	const text = (from: number, to: number): string[] => draft.lines.slice(from - tree.from, to - tree.from + 1);
 	const xs = text(x0, x1), between = text(x1 + 1, y0 - 1), ys = text(y0, y1);
@@ -577,7 +631,7 @@ export function planUnlist(ctx: EditContext, note: string): Plan {
 // ------------------------------------------------------------------------------------------------------------------------------ Enter on an empty item or an empty quote line (D-A3-3)
 
 /**
- * Enter at the caret of an empty list item or an empty quote line (the lines the current mode's continuation takes the marker or the quote off: `isSoTMarkerOnlyListLine`, `isSoTBlockquoteOnlyLine`): an item that has a
+ * Enter at the caret of an empty list item or an empty quote line (the lines the current mode's continuation takes the marker or the quote off: `isMarkerOnlyListLine`, `isBlockquoteOnlyLine`): an item that has a
  * parent goes one level out (Shift+Tab's result); the shallowest item loses its marker; an empty quote line of more than one level loses one level, of one level the quote. Where the line, with a text, would go on the
  * line above (R15), a line goes between, and the caret is on the line that was emptied. Null where the caret is not on such a line, or nothing can be done (Enter is then what it was).
  */
@@ -585,7 +639,7 @@ export function planEmptyLineEnter(ctx: EditContext): Plan | null {
 	const { state, selection } = ctx;
 	if (selection.anchor !== selection.head || ctx.options.settings.plainTextView === true) return null;
 	const line = lineAtOffset(state, selection.head), text = state.lines[line] ?? "";
-	const isItem = isSoTMarkerOnlyListLine(text), isQuote = !isItem && isSoTBlockquoteOnlyLine(text);
+	const isItem = isMarkerOnlyListLine(text), isQuote = !isItem && isBlockquoteOnlyLine(text);
 	if (!isItem && !isQuote) return null;
 	// (where the display does not show the line as a list line or a quote's it is no marker line: a code line, a plain line: Enter is what it was)
 	const base = baseOf(state, line, htmlBlockLines(state, 0, line));

@@ -1,4 +1,4 @@
-import { resolveSoTBlockquoteContinuationEdit, resolveSoTListContinuationEdit, type SoTListContinuationEdit } from "../../sot/sot-list-enter";
+import { resolveBlockquoteContinuationEdit, resolveListContinuationEdit, type ListContinuationEdit } from "./list-enter";
 import type { PmModeDocumentState } from "../pm/document-state";
 import { pmModeSchema as schema } from "../pm/schema";
 import { applyCandidate, firstExact, keepsComposedMarks, keepsHiddenMarks, keepsNotationOf, lineTable, preservesText } from "./edit-check";
@@ -32,7 +32,7 @@ function lineText(text: string, start: number): string {
  * with the ordered-list renumbering, as one change in the old document's coordinates and the caret
  * in the new one.
  */
-function continuationChange(source: string, lineKinds: readonly string[], edit: SoTListContinuationEdit): { change: SourceChange; caret: number } {
+function continuationChange(source: string, lineKinds: readonly string[], edit: ListContinuationEdit): { change: SourceChange; caret: number } {
 	const middle = applySourceChanges(source, [{ from: edit.from, to: edit.to, insert: edit.insert }]);
 	// The kinds of the lines after the continuation: the lines it adds take the kind of the line they
 	// come from (so the renumbering skips code lines; M2-1 review m-2). Unknown when it removes lines.
@@ -124,7 +124,7 @@ function planEnterChecked(ctx: EditContext, shift: boolean, typedBreak = true): 
 	}
 
 	// Shift+Enter over a range follows the current mode (V: `handleOverlayHardBreakEnter` in sot-wysiwyg-view.ts): its continuation is decided by the selection as it is, the list's
-	// (`resolveSoTListContinuationEdit`, mode "hard-break") or, on a blockquote line, the blockquote's; when neither decides, it does nothing (a range over two lines never decides:
+	// (`resolveListContinuationEdit`, mode "hard-break") or, on a blockquote line, the blockquote's; when neither decides, it does nothing (a range over two lines never decides:
 	// `sot-list-enter.ts` returns null). Removing the range first and deciding at its caret wrote a hard break and took the next item's marker (`1. 前の項  \n   後の項`). When one decides,
 	// the way below (remove, then the continuation at the caret) stays. Within one line of a list or a blockquote the text that results is V's replacement (a list line: `1.   \n   の項\n2. 後の項`).
 	// It is not V's literal replacement for a range that ends at the start of the next line (a selection put from outside; the display's own ranges end after the marker and decide nothing):
@@ -134,8 +134,8 @@ function planEnterChecked(ctx: EditContext, shift: boolean, typedBreak = true): 
 	if (target.kind === "range" && shift) {
 		const start = textPositionAt(state, target.from);
 		const hardBreak = { doc: state.source, lineRanges: [...state.lineRanges], selection: ctx.selection, mode: "hard-break" as const };
-		const decided = resolveSoTListContinuationEdit({ ...hardBreak, lineBlockKinds: state.lineModel.lineBlockKinds })
-			?? (start && String(start.line.attrs.kind) === "blockquote" ? resolveSoTBlockquoteContinuationEdit(hardBreak) : null);
+		const decided = resolveListContinuationEdit({ ...hardBreak, lineBlockKinds: state.lineModel.lineBlockKinds })
+			?? (start && String(start.line.attrs.kind) === "blockquote" ? resolveBlockquoteContinuationEdit(hardBreak) : null);
 		if (!decided) return { kind: "noop", reason: "shift" };
 	}
 	// A range: removed as a checked deletion first, then the break at its caret (never across the
@@ -185,8 +185,8 @@ function planEnterChecked(ctx: EditContext, shift: boolean, typedBreak = true): 
 	const quoteLine = String(position.line.attrs.kind) === "blockquote";
 	const continuation = (at: number) => {
 		const sel = { anchor: at, head: at }, mode = shift ? "hard-break" as const : "enter" as const;
-		return resolveSoTListContinuationEdit({ doc: state.source, lineRanges: [...state.lineRanges], lineBlockKinds: kinds, selection: sel, mode })
-			?? (quoteLine ? resolveSoTBlockquoteContinuationEdit({ doc: state.source, lineRanges: [...state.lineRanges], selection: sel, mode }) : null);
+		return resolveListContinuationEdit({ doc: state.source, lineRanges: [...state.lineRanges], lineBlockKinds: kinds, selection: sel, mode })
+			?? (quoteLine ? resolveBlockquoteContinuationEdit({ doc: state.source, lineRanges: [...state.lineRanges], selection: sel, mode }) : null);
 	};
 	const startLine = position.block, kind = String(position.line.attrs.kind);
 	const note = shift ? "continuation-hard-break" : "continuation";

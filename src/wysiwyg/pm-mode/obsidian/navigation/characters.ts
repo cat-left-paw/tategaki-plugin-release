@@ -2,7 +2,8 @@
 // Copyright (c) 2026 cat-left-paw
 // Origin: nyoze src/editor-core/features/inputSurface/navigation/characterNavigation.ts @ 020b5501 (2026-10-22)
 // Local changes: shown line inventory, ruby/tcy schema names, pointer-normalized stops; never a NodeSelection;
-//   D-C-20: the stops beyond the caret are also listed as retry targets (see `characterMove`).
+//   D-C-20: the stops beyond the caret are also listed as retry targets (see `characterMove`);
+//   1.6.0 S1 round 1 (R7): the segmenter is made when it is first used, not when the module is read.
 import { TextSelection, type EditorState } from "../../pm/prosemirror";
 import type { PmModeDocumentState } from "../../pm/document-state";
 import { normalizeNavigationSelection } from "./normalize";
@@ -10,8 +11,20 @@ import { resolveRubyBoundaryArrowAnchor } from "./ruby-boundary";
 import { stopAtAnchor, type NavigationOp } from "./rules";
 
 export interface Textblock { start: number; end: number }
-const Segmenter = (Intl as typeof Intl & { Segmenter: new (locale: string, options: { granularity: "grapheme" }) => { segment(text: string): Iterable<{ index: number; segment: string }> } }).Segmenter;
-const segmenter = new Segmenter("ja", { granularity: "grapheme" });
+type GraphemeSegmenter = { segment(text: string): Iterable<{ index: number; segment: string }> };
+let segmenter: GraphemeSegmenter | null = null;
+/**
+ * 1.6.0 S1 round 1 (R7): made when it is first used (as `model-position.ts` does). Made when the module was read (1.4.0 to 1.6.0 S1), it kept the plugin itself from loading where `Intl.Segmenter` is not
+ * there, and the capabilities (`capabilities.ts`) could not send the views to the page viewer. The writing mode runs only where the capabilities found it.
+ */
+function graphemeSegmenter(): GraphemeSegmenter {
+	if (!segmenter) {
+		const Ctor = (Intl as unknown as { Segmenter?: new (locale: string, options: { granularity: "grapheme" }) => GraphemeSegmenter }).Segmenter;
+		if (!Ctor) throw new Error("Intl.Segmenter is required (capabilities)");
+		segmenter = new Ctor("ja", { granularity: "grapheme" });
+	}
+	return segmenter;
+}
 
 /** Detached model positions, before any display/chunk projection. */
 export function characterStops(model: PmModeDocumentState, block: Textblock): number[] {
@@ -20,7 +33,7 @@ export function characterStops(model: PmModeDocumentState, block: Textblock): nu
 		const start = block.start + offset;
 		if (child.isText) {
 			boundaries.add(start);
-			for (const part of segmenter.segment(child.text ?? "")) boundaries.add(start + part.index + part.segment.length);
+			for (const part of graphemeSegmenter().segment(child.text ?? "")) boundaries.add(start + part.index + part.segment.length);
 		} else if (child.isInline) {
 			boundaries.add(start); boundaries.add(start + child.nodeSize);
 			if (child.isAtom || child.type.name === "tcy") return false;

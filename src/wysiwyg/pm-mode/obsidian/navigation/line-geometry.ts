@@ -186,5 +186,5 @@ export function createLineGeometry(view: EditorView, mode: SupportedEditorWritin
 			: Math.abs(inlineStart(a.rect, mode) - goal) - Math.abs(inlineStart(b.rect, mode) - goal) || b.pos - a.pos || (a.affinity === 'head' ? -1 : 1) - (b.affinity === 'head' ? -1 : 1))
 		return sorted.length ? { pos: sorted[0].pos, affinity: sorted[0].affinity } : null
 	}
-	return { beginReadBatch: reads.begin, endReadBatch: reads.end, read, all, blockAt, visible, enumerate, locate, neighbor, neighborBlock, blocksBeyond, accept, position }
+	return { beginReadBatch: () => reads.begin(), endReadBatch: () => reads.end(), read, all, blockAt, visible, enumerate, locate, neighbor, neighborBlock, blocksBeyond, accept, position }
 }

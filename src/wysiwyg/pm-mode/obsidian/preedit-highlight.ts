@@ -18,7 +18,8 @@ export function createPreeditHighlight(element: HTMLElement, treeRoot: Node) {
 	// M3b: the window is read at each use (a popout move changes it). A composition is not moved with the view (the move is not designed for one).
 	// (null when the window is gone: a popout that is closing unloads the view after its document lost the window; nothing is left to clear there.)
 	highlightWindow(element);
-	const win = (): HighlightWindow | null => element.ownerDocument.defaultView as HighlightWindow | null;
+	// (1.6.0 S3, D-S3-4: read as unknown, as in highlight-support.ts)
+	const win = (): HighlightWindow | null => { const view: unknown = element.ownerDocument.defaultView; return view as HighlightWindow | null; };
 	const name = nextHighlightName("preedit");
 	const style = appendHighlightStyle(treeRoot, `::highlight(${name}) { background-color: var(--tategaki-pm-preedit-background); text-shadow: var(--tategaki-pm-preedit-shadow, none); }`, "tategakiPmPreedit");
 	const clear = (): void => { win()?.CSS?.highlights?.delete(name); };

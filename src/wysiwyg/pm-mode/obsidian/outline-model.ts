@@ -6,7 +6,7 @@
 //   `resolveActiveHeadingIndex` of src/editor-core/features/outlineTracking.ts @ b8c6c074: the last heading that is at or before the caret (`activeHeadingIndex`, a binary search where Nyoze loops).
 // The rest is new for 1.5.0 (not in Nyoze): which lines are headings (the line model's own: a `normal` line with an ATX heading, so a `#` in a code block, a formula or the frontmatter is none), the text the
 // heading shows, and the keys that keep a fold of the list where the list was made again.
-import type { SoTLineModelState } from "../../sot/sot-line-model";
+import type { LineModelState } from "../source/line-block-kinds";
 import { buildLinePresentation } from "../source/line-segments";
 import type { PmModeDocumentState } from "../pm/document-state";
 
@@ -51,7 +51,7 @@ export class OutlineTextCache {
 		if (cached !== undefined) return cached;
 		this.reads++;
 		// (a heading that a fold of the note hides is read as if it were shown: the copy of the model differs only in that field, and only for those headings)
-		const model: SoTLineModelState = state.lineModel.lineHeadingHiddenBy[line] !== null ? { ...state.lineModel, lineHeadingHiddenBy: NOT_HIDDEN } : state.lineModel;
+		const model: LineModelState = state.lineModel.lineHeadingHiddenBy[line] !== null ? { ...state.lineModel, lineHeadingHiddenBy: NOT_HIDDEN } : state.lineModel;
 		const presentation = buildLinePresentation({ lineIndex: line, lineFrom: state.lineRanges[line].from, lineText: source }, model, { enableRuby: this.ruby, plainTextView: false });
 		const text = presentation.segments.map(segment => segment.text).join("").trim();
 		if (this.texts.size >= OutlineTextCache.LIMIT) this.texts.clear();

@@ -13,6 +13,7 @@
  */
 
 import { collectAutoTcyRanges } from "../../shared/aozora-tcy";
+import { windowDomHelpers } from "../../shared/dom-helpers";
 
 export interface BookAutoTcyOptions {
 	enabled: boolean;
@@ -76,11 +77,11 @@ export function applyAutoTcy(doc: Document, nodes: readonly Node[], options: Boo
 			const value = text.nodeValue ?? "";
 			const ranges = collectAutoTcyRanges(value, detection);
 			if (ranges.length === 0) continue;
-			const fragment = doc.createDocumentFragment();
+			const fragment = windowDomHelpers(doc).createFragment();
 			let cursor = 0;
 			for (const range of ranges) {
 				if (range.from > cursor) fragment.appendChild(doc.createTextNode(value.slice(cursor, range.from)));
-				const span = doc.createElement("span");
+				const span = windowDomHelpers(doc).createSpan();
 				span.className = AUTO_TCY_CLASS;
 				span.setAttribute("data-tategaki-tcy", "1");
 				span.setAttribute(AUTO_TCY_AUTO_ATTR, "1");

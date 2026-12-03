@@ -1,5 +1,5 @@
 /**
- * 1.5.0 A1a (D-A1-6): hiding the toolbar automatically. One controller for both the old writing mode's toolbar row and the new writing mode's toolbar: it is given the element that holds the toolbar and the body
+ * 1.5.0 A1a (D-A1-6): hiding the toolbar automatically. The controller of the writing mode's toolbar: it is given the element that holds the toolbar and the body
  * (`frame`), the toolbar's element, and the body's element, and, while the setting is on:
  *   - the toolbar is hidden when the person starts to type in the body (a character, Enter, Backspace, Delete, a composition, a text input) or presses a pointer in it;
  *   - it is shown again when the pointer moves over the strip at the top edge of the frame (the hot zone), or when the focus comes into the toolbar (Tab);
@@ -9,6 +9,8 @@
  * edge: a hidden toolbar is 40px or more tall, and the pointer brought to where it was did not show it. It covers only the toolbar's place (the room stays when hidden, A1h), never the body.
  * While the setting is off nothing is added to the elements (no class, no hot zone): the toolbar is as it was. Classes only: no style is written from here.
  */
+
+import { windowDomHelpers } from "../../shared/dom-helpers";
 export interface ToolbarAutoHideTargets {
 	/** The element that holds the toolbar and the body (the hot zone is laid over its top edge while the setting is on). */
 	frame: HTMLElement;
@@ -57,7 +59,7 @@ export class ToolbarAutoHide {
 		const doc = frame.ownerDocument;
 		frame.classList.add(AUTO_HIDE_FRAME_CLASS);
 		toolbar.classList.add(AUTO_HIDE_TOOLBAR_CLASS);
-		const hotZone = doc.createElement("div");
+		const hotZone = windowDomHelpers(doc).createDiv();
 		hotZone.className = AUTO_HIDE_HOT_ZONE_CLASS;
 		frame.appendChild(hotZone);
 		this.hotZone = hotZone;

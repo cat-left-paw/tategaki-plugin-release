@@ -1,8 +1,8 @@
 /**
  * M1-5 diagnostics: development commands. On load it only registers the commands; nothing runs until one
  * is run (no listener, no observer). Not shown in the product's UI (the command palette's development entry,
- * like the spike's). It measures the sample shown in the open vertical view — the new mode, the current SoT
- * mode, or none (the active Markdown view alone) — and writes the result to `pm-spike-samples/results/`.
+ * like the spike's). It measures the sample shown in the open vertical view — the writing mode, or none (the
+ * active Markdown view alone; until 1.5.1 V too) — and writes the result to `pm-spike-samples/results/`.
  * It only runs on files under `pm-spike-samples/` (the edits are restored; see cm-edits.ts).
  * After a run it watches the renderer for 2 minutes and writes a second file (after-watch.ts).
  *
@@ -30,7 +30,6 @@ import { findPmHosts, readPmRootState, type PmRootState } from "./view-state";
 import { buildResultFileName } from "./result-path";
 import { createVaultResultWriter } from "./result-writer";
 import { registerInputRecordingCommand } from "./input-recording-command";
-import { SOT_VIEW_TYPE } from "./view-types";
 
 
 interface FileView { getCurrentFilePath(): string | null }
@@ -38,7 +37,6 @@ interface DiagnosticsPlugin extends Plugin {
 	settings: TategakiV2Settings;
 	modeManager: {
 		openPmModeView(file: TFile, options?: { openOnRightSide?: boolean }): Promise<void>;
-		openSoTWysiwygView(file: TFile, options?: { openOnRightSide?: boolean }): Promise<void>;
 	};
 }
 
@@ -104,7 +102,7 @@ async function toggleManualWatch(plugin: DiagnosticsPlugin): Promise<void> {
 	const context = () => {
 		const hosts = findPmHosts(plugin.app.workspace.containerEl);
 		return {
-			file: sample, pmViews: hosts.length, sotViews: leavesOf(plugin, SOT_VIEW_TYPE).length,
+			file: sample, pmViews: hosts.length,
 			pmElements: hosts.map(h => h.shadowRoot?.querySelectorAll("*").length ?? 0),
 			viewStates: hosts.map(readPmRootState),
 		};
@@ -142,20 +140,21 @@ function markdownLeafFor(plugin: Plugin, path: string): MarkdownView | null {
 	for (const leaf of leavesOf(plugin, "markdown")) if (leaf.view instanceof MarkdownView && leaf.view.file?.path === path) return leaf.view;
 	return null;
 }
+// (1.6.0 S3, D-S3-4: `cm` is a required member of the asserted type: with an optional one, the review's lint takes the type for the editor's own and the assertion for unnecessary; the build's typings need it)
 function cmOf(view: MarkdownView | null): CmView | null {
-	return (view?.editor as (MarkdownView["editor"] & { cm?: CmView }) | undefined)?.cm ?? null;
+	return (view?.editor as (MarkdownView["editor"] & { cm: CmView | undefined }) | undefined)?.cm ?? null;
 }
 
-/** Which view shows which file: the new mode, else V, else the active Markdown view. */
+/** Which view shows which file: the writing mode, else the active Markdown view. */
 function resolveTarget(plugin: DiagnosticsPlugin): { mode: BenchViewMode; file: TFile; markdown: MarkdownView } | string {
-	const tategaki = [...leavesOf(plugin, TATEGAKI_PM_VIEW_TYPE).map(leaf => ({ mode: "pm" as const, leaf })), ...leavesOf(plugin, SOT_VIEW_TYPE).map(leaf => ({ mode: "sot" as const, leaf }))];
+	const tategaki = leavesOf(plugin, TATEGAKI_PM_VIEW_TYPE);
 	if (tategaki.length > 1) return "縦書きビューが2つ以上開いている。1つにしてから実行してください。";
 	if (tategaki.length === 1) {
-		const { mode, leaf } = tategaki[0];
+		const leaf = tategaki[0];
 		const path = (leaf.view as unknown as FileView).getCurrentFilePath?.() ?? null;
 		const markdown = path ? markdownLeafFor(plugin, path) : null;
 		if (!path || !markdown?.file) return "縦書きビューの対応するMarkdownの編集画面が見つからない。";
-		return { mode, file: markdown.file, markdown };
+		return { mode: "pm", file: markdown.file, markdown };
 	}
 	const markdown = plugin.app.workspace.getActiveViewOfType(MarkdownView);
 	if (!markdown?.file) return "Markdownの編集画面か縦書きビューを開いてから実行してください。";
@@ -164,9 +163,8 @@ function resolveTarget(plugin: DiagnosticsPlugin): { mode: BenchViewMode; file: 
 
 function buildHost(plugin: DiagnosticsPlugin, mode: BenchViewMode, file: TFile, markdown: MarkdownView): BenchHost {
 	const win = markdown.containerEl.ownerDocument.defaultView ?? window;
-	const leaf = () => leavesOf(plugin, mode === "pm" ? TATEGAKI_PM_VIEW_TYPE : SOT_VIEW_TYPE)[0] ?? null;
+	const leaf = () => leavesOf(plugin, TATEGAKI_PM_VIEW_TYPE)[0] ?? null;
 	const pmScroll = () => (leaf()?.view.containerEl.querySelector("tategaki-pm-host")?.shadowRoot?.querySelector(".tategaki-pm-scroll") as HTMLElement | null) ?? null;
-	const sotRoot = () => leaf()?.view.containerEl.querySelector<HTMLElement>(".tategaki-sot-derived-root") ?? null;
 	const cm = cmOf(markdown);
 	if (!cm) throw new Error("CodeMirrorが見つからない");
 	const rssMb = () => {
@@ -176,7 +174,7 @@ function buildHost(plugin: DiagnosticsPlugin, mode: BenchViewMode, file: TFile, 
 	const base: BenchHost = {
 		win, mode, filePath: file.path, cm: () => cm, rssMb, accessibilityEnabled,
 		fileMatches: () => markdown.file?.path === file.path && cmOf(markdown) === cm,
-		scrollElement: () => (mode === "pm" ? pmScroll() : mode === "sot" ? sotRoot() : null),
+		scrollElement: () => (mode === "pm" ? pmScroll() : null),
 		// The view's content element (the new mode's session lives in it); for CM alone, the Markdown view's.
 		resizeTarget: () => (mode === "none" ? markdown.contentEl : (leaf()?.view as { contentEl?: HTMLElement } | undefined)?.contentEl ?? null),
 	};
@@ -185,18 +183,14 @@ function buildHost(plugin: DiagnosticsPlugin, mode: BenchViewMode, file: TFile, 
 	return {
 		...base,
 		close: () => { leaf()?.detach(); },
-		open: () => mode === "pm" ? plugin.modeManager.openPmModeView(file, { openOnRightSide: true }) : plugin.modeManager.openSoTWysiwygView(file, { openOnRightSide: true }),
+		open: () => plugin.modeManager.openPmModeView(file, { openOnRightSide: true }),
 		ready: () => {
-			if (mode === "pm") {
-				const view = leaf()?.view as PmModeView | undefined;
-				return !!view?.activeSession && (view.activeSession.display.view.dom.childElementCount > 0);
-			}
-			const root = sotRoot(), overlay = leaf()?.view.containerEl.querySelector(".tategaki-sot-loading-overlay");
-			return !!root?.querySelector(".tategaki-sot-line") && (!overlay || win.getComputedStyle(overlay).display === "none");
+			const view = leaf()?.view as PmModeView | undefined;
+			return !!view?.activeSession && (view.activeSession.display.view.dom.childElementCount > 0);
 		},
-		rebuildTimings: mode === "pm" ? () => (leaf()?.view as PmModeView | undefined)?.activeSession?.lastRebuildTimings ?? null : undefined,
-		openTimings: mode === "pm" ? () => (leaf()?.view as PmModeView | undefined)?.activeSession?.openTimings ?? null : undefined,
-		buildModel: mode === "pm" ? text => { PmModeDocumentState.build(text, { collapsedHeadingLines: new Set(), settings: { enableRuby, plainTextView } }); } : undefined,
+		rebuildTimings: () => (leaf()?.view as PmModeView | undefined)?.activeSession?.lastRebuildTimings ?? null,
+		openTimings: () => (leaf()?.view as PmModeView | undefined)?.activeSession?.openTimings ?? null,
+		buildModel: text => { PmModeDocumentState.build(text, { collapsedHeadingLines: new Set(), settings: { enableRuby, plainTextView } }); },
 		elementCount: () => {
 			const container = leaf()?.view.containerEl;
 			if (!container) return 0;

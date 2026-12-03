@@ -9,7 +9,7 @@
 //   One intended difference (round 2, P3-6): V takes `caretWidthPx ?? 3`, so a width of 0 or less is V's own (an invisible caret); here a width that is not above 0 is 3, because the pseudo caret
 //   replaces the surface's native one, and a caret nobody can see leaves the writer without any. A width that is above 0 is V's.
 import { DEFAULT_V2_SETTINGS, type CommonSettings, type TategakiV2Settings } from "../../../types/settings";
-import { resolveSoTTypewriterAvailability } from "../../sot/sot-typewriter-availability";
+import { resolveTypewriterAvailability } from "./typewriter-availability";
 
 export interface PmModeDisplaySettings {
 	/** The caret's short side, in CSS px (`caretWidthPx`, V's default 3). */
@@ -49,13 +49,13 @@ export function resolveCaretColor(settings: TategakiV2Settings, common: CommonSe
 }
 
 /**
- * 1.5.0 A3c (§5): `plainEditActive` is true while the paragraph plain editing's field is open: Typewriter, the current line's band and the focus block's tint and dimming are off then (`resolveSoTTypewriterAvailability`, the old
+ * 1.5.0 A3c (§5): `plainEditActive` is true while the paragraph plain editing's field is open: Typewriter, the current line's band and the focus block's tint and dimming are off then (`resolveTypewriterAvailability`, the old
  * writing mode's rule), and come back when it closes.
  */
 export function readDisplaySettings(settings: TategakiV2Settings, common: CommonSettings = settings.common, plainEditActive = false): PmModeDisplaySettings {
 	const w = settings.wysiwyg, d = DEFAULT_V2_SETTINGS.wysiwyg;
 	const plainTextView = w.plainTextView === true;
-	const availability = resolveSoTTypewriterAvailability({ sourceModeEnabled: false, plainTextViewEnabled: plainTextView, plainEditActive });
+	const availability = resolveTypewriterAvailability({ sourceModeEnabled: false, plainTextViewEnabled: plainTextView, plainEditActive });
 	const width = finite(w.caretWidthPx, 3);
 	return {
 		caretWidth: width > 0 ? width : 3,

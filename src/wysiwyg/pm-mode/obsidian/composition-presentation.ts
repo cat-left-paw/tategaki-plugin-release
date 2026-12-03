@@ -14,6 +14,7 @@ import type { InsertionSnapshot } from "../input/edit-owner";
 import type { PmModeDisplay } from "../pm/view";
 import { readDisplayCaret } from "./display-geometry";
 import type { PlacementRect } from "./surface-placement";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** Nyoze `InputSurfacePreeditDisplay`: push the following text aside (`inline`, the default) or draw over it (`overlay`). */
 export type PreeditDisplay = "inline" | "overlay";
@@ -38,7 +39,7 @@ export const PREEDIT_WIDGET_CLASS = "tategaki-pm-preedit-widget";
 
 /** Makes the reserved area's element. It is made when the display draws the widget; `text` is the surface's text then. */
 export function createCompositionWidgetElement(doc: Document, text: string): HTMLElement {
-	const dom = doc.createElement("span");
+	const dom = windowDomHelpers(doc).createSpan();
 	dom.className = PREEDIT_WIDGET_CLASS;
 	dom.setAttribute("aria-hidden", "true");
 	dom.contentEditable = "false";

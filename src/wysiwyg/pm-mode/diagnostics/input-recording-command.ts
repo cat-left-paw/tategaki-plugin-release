@@ -5,6 +5,7 @@ import { PmModeView } from "../obsidian/pm-mode-view";
 import { isPmModeSamplePath } from "../obsidian/source-owner";
 import { InputRecording } from "./input-recording";
 import { createVaultResultWriter } from "./result-writer";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 export function registerInputRecordingCommand(plugin: Pick<Plugin, "app" | "addCommand" | "register">): void {
 	let running: InputRecording | null = null, modal: LabelModal | null = null, destroyed = false;
@@ -43,7 +44,7 @@ class LabelModal extends Modal {
 	constructor(app: App, private readonly decide: (label: string | null) => void) { super(app); }
 	onOpen(): void {
 		this.titleEl.textContent = t("pm.record.label");
-		const doc = this.contentEl.ownerDocument, input = doc.createElement("input"), start = doc.createElement("button"), cancel = doc.createElement("button");
+		const doc = this.contentEl.ownerDocument, input = windowDomHelpers(doc).createEl("input"), start = windowDomHelpers(doc).createEl("button"), cancel = windowDomHelpers(doc).createEl("button");
 		input.placeholder = "mac-standard"; input.maxLength = 80; input.setAttribute("aria-label", t("pm.record.label"));
 		start.textContent = t("pm.record.start"); cancel.textContent = t("pm.record.cancel");
 		const begin = (): void => { if (!input.value.trim()) return; this.label = input.value.trim(); this.close(); };

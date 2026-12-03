@@ -3,7 +3,8 @@
 // Local changes (A1e, E1): the position is written with Obsidian's `setCssStyles` (the 1.3.4 rule: no direct style write). Only one preview can be on show, and `hide(element)` takes away
 // only the one that belongs to `element` (an icon that is taken away must not remove the preview of the icon the pointer has gone to).
 import type { PmModeCollapsePreview } from "../pm/view";
-import { computeSoTCollapsePreviewTooltipPosition, resolveSoTCollapsePreviewTooltipHost } from "../../sot/sot-collapse-preview-tooltip";
+import { computeCollapsePreviewTooltipPosition, resolveCollapsePreviewTooltipHost } from "./collapse-preview-tooltip";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** The class of the tooltip (V's). */
 export const COLLAPSE_PREVIEW_CLASS = "tategaki-collapse-preview-tooltip";
@@ -16,13 +17,13 @@ export function createCollapsePreview(): PmModeCollapsePreview & { readonly show
 		show(element, text) {
 			remove();
 			// The tooltip belongs to the document of the icon (a popout window has its own).
-			const host = resolveSoTCollapsePreviewTooltipHost(element);
-			const next = host.doc.createElement("div");
+			const host = resolveCollapsePreviewTooltipHost(element);
+			const next = windowDomHelpers(host.doc).createDiv();
 			next.className = COLLAPSE_PREVIEW_CLASS;
 			next.textContent = text;
 			host.containerEl.appendChild(next);
 			tooltip = next; owner = element;
-			const { left, top } = computeSoTCollapsePreviewTooltipPosition({
+			const { left, top } = computeCollapsePreviewTooltipPosition({
 				targetRect: element.getBoundingClientRect(), tooltipRect: next.getBoundingClientRect(),
 				viewportWidth: host.viewportWidth, viewportHeight: host.viewportHeight,
 			});

@@ -15,9 +15,9 @@
 //   composition (which the reveal leaves alone), in the display job. The caret it follows is the display's, or the input surface's own while a composition or held text is there
 //   (V's pending caret). The tail spacer is a block after the last chunk, a widget at the end of the display document (`pm/decorations.ts` `tailSpacerDecorations`): the root's own box
 //   is as wide as the view and the chunks overflow it, so the root's padding (V's `padding-block-end` on its content element) adds no scrollable length here. It exists whatever Typewriter, the plain views and the focus are (A3d E15).
-import { resolveSoTTypewriterScrollPlan } from "../../sot/sot-typewriter-scroll";
-import { resolveSoTTypewriterSuppressionDecision, type SoTTypewriterSuppressionState } from "../../sot/sot-typewriter-suppression";
-import { computeSoTScrollPastEndExtent } from "../../sot/sot-scroll-past-end";
+import { resolveTypewriterScrollPlan } from "./typewriter-scroll";
+import { resolveTypewriterSuppressionDecision, type TypewriterSuppressionState } from "./typewriter-suppression";
+import { computeScrollPastEndExtent } from "./scroll-past-end";
 import type { PmModeDisplaySettings } from "./display-settings";
 import { resolveSupportedEditorWritingMode } from "./navigation/writing-mode";
 import type { PlacementRect } from "./surface-placement";
@@ -26,7 +26,7 @@ export type TypewriterMark = "navigation";
 export interface TypewriterPlan { readonly axis: "x" | "y"; /** Viewport px (V's `scrollDelta`): add `delta / scale` to the scrolling element's offset. */ readonly delta: number }
 
 /** The suppression's input, as V builds it (V:880-896), with the states that are times in V (scrolling, settling) false. */
-export function suppressionState(marks: { navigation: boolean }, lent: boolean): SoTTypewriterSuppressionState {
+export function suppressionState(marks: { navigation: boolean }, lent: boolean): TypewriterSuppressionState {
 	return {
 		suppressAfterNavigation: marks.navigation, suppressAfterJumpOrCollapse: false, isPointerSelecting: lent,
 		autoScrollSelecting: false, isScrolling: false, hasPendingScrollSettle: false, hasPendingNavigationCommit: false, isFastScrollActive: false, isOutlineJumpInProgress: false,
@@ -37,7 +37,7 @@ export function suppressionState(marks: { navigation: boolean }, lent: boolean):
 export function planTypewriterFollow(input: { viewport: DOMRect; caret: PlacementRect; writingMode: string; settings: Pick<PmModeDisplaySettings, "typewriterOffsetRatio" | "typewriterFollowBandRatio"> }): TypewriterPlan | null {
 	const mode = resolveSupportedEditorWritingMode(input.writingMode);
 	if (!mode) return null;
-	const plan = resolveSoTTypewriterScrollPlan({
+	const plan = resolveTypewriterScrollPlan({
 		viewportRect: { left: input.viewport.left, top: input.viewport.top, width: input.viewport.width, height: input.viewport.height },
 		caretRect: { left: input.caret.left, top: input.caret.top, width: input.caret.right - input.caret.left, height: input.caret.bottom - input.caret.top },
 		writingMode: mode, offsetRatio: input.settings.typewriterOffsetRatio, followBandRatio: input.settings.typewriterFollowBandRatio,
@@ -46,9 +46,9 @@ export function planTypewriterFollow(input: { viewport: DOMRect; caret: Placemen
 	return { axis: plan.scrollAxis, delta: plan.scrollDelta };
 }
 
-/** The tail spacer's extent in CSS px: one viewport's main-axis size (V: ratio 1). 1.5.0 A3d E15 (D-A3d-14): always, as the legacy writing mode's (`sot-scroll-past-end.ts`): Typewriter, the plain views and the focus do not change it. */
+/** The tail spacer's extent in CSS px: one viewport's main-axis size (V: ratio 1). 1.5.0 A3d E15 (D-A3d-14): always, as V's (`sot-scroll-past-end.ts`): Typewriter, the plain views and the focus do not change it. */
 export function tailSpacerExtent(vertical: boolean, clientWidth: number, clientHeight: number): number {
-	return Math.round(computeSoTScrollPastEndExtent(vertical ? clientWidth : clientHeight));
+	return Math.round(computeScrollPastEndExtent(vertical ? clientWidth : clientHeight));
 }
 
 export function createTypewriter(options: {
@@ -73,7 +73,7 @@ export function createTypewriter(options: {
 			const settings = options.settings();
 			decided = true;
 			if (!settings.typewriter) { marks.navigation = false; return null; }
-			const decision = resolveSoTTypewriterSuppressionDecision(suppressionState(marks, options.isLent()));
+			const decision = resolveTypewriterSuppressionDecision(suppressionState(marks, options.isLent()));
 			if (decision.consumeNavigationSuppression) marks.navigation = false;
 			if (decision.suppress) { counts.suppressed++; options.record?.("typewriter-suppressed", {}); return null; }
 			const plan = caretFor();

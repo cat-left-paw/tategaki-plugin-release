@@ -11,14 +11,11 @@ import {
 import { TategakiV2SettingTab } from "../shared/ui/settings-tab";
 import { ModeManager } from "./mode-manager";
 import {
-	TIPTAP_COMPAT_VIEW_TYPE,
-	TIPTAP_COMPAT_VIEW_TYPE_LEGACY,
-} from "../wysiwyg/legacy-compat-redirect-view";
+	RETIRED_COMPAT_DEV_VIEW_TYPE,
+	RETIRED_COMPAT_VIEW_TYPE,
+	RETIRED_LEGACY_WRITING_VIEW_TYPE,
+} from "./retired-view-redirect";
 import { TATEGAKI_READING_VIEW_TYPE } from "../preview/reading-view";
-import {
-	SoTWysiwygView,
-	TATEGAKI_SOT_WYSIWYG_VIEW_TYPE,
-} from "../wysiwyg/sot-wysiwyg-view";
 import { moveSyncBackupsToTrash } from "../shared/sync-backup";
 import { debugWarn, debugError, setDebugLogging } from "../shared/logger";
 import { showConfirmModal } from "../shared/ui/confirm-modal";
@@ -68,8 +65,6 @@ export default class TategakiV2Plugin extends Plugin {
 	private statusBarOverlap: StatusBarOverlapController | null = null;
 	/** 1.5.0 A0: 「Obsidian ベース」のテーマが Obsidian のテーマ・明暗の変化に追従する（`obsidian-theme-follow.ts`） */
 	private themeFollower: ObsidianThemeFollower | null = null;
-	/** 読み込んだ設定の「最後に使ったモード」が互換モード（廃止）だったか。通知の 1 度きりの判定に使う */
-	private usedCompatModeBefore = false;
 
 	async onload() {
 		this.pmModeCapabilities = resolvePmModeCapabilities(window);
@@ -85,7 +80,7 @@ export default class TategakiV2Plugin extends Plugin {
 				TATEGAKI_READING_VIEW_TYPE,
 			);
 			const existingSoTLeaves = this.app.workspace.getLeavesOfType(
-				TATEGAKI_SOT_WYSIWYG_VIEW_TYPE,
+				RETIRED_LEGACY_WRITING_VIEW_TYPE,
 			);
 
 			const existingPmLeaves = this.app.workspace.getLeavesOfType(TATEGAKI_PM_VIEW_TYPE);
@@ -111,7 +106,7 @@ export default class TategakiV2Plugin extends Plugin {
 					delete viewRegistry.viewByType["tategaki-wysiwyg-view"];
 					delete viewRegistry.viewByType[TATEGAKI_READING_VIEW_TYPE];
 					delete viewRegistry.viewByType[
-						TATEGAKI_SOT_WYSIWYG_VIEW_TYPE
+						RETIRED_LEGACY_WRITING_VIEW_TYPE
 					];
 				}
 
@@ -143,11 +138,6 @@ export default class TategakiV2Plugin extends Plugin {
 		// define のない build（試験が直接 bundle する場合）では開発用として扱う。
 		if (typeof __TATEGAKI_DEV__ === "undefined" || __TATEGAKI_DEV__) {
 			registerPmModeDiagnostics(this);
-		}
-
-		// 1.3.5 以前で互換モードを使っていた人に、廃止を 1 度だけ知らせる
-		if (this.usedCompatModeBefore) {
-			this.noteCompatModeRetired();
 		}
 
 		// リボンアイコンを追加
@@ -282,16 +272,16 @@ export default class TategakiV2Plugin extends Plugin {
 				"tategaki-wysiwyg-view",
 			);
 			const allRetiredCompatLeaves = [
-				...this.app.workspace.getLeavesOfType(TIPTAP_COMPAT_VIEW_TYPE),
+				...this.app.workspace.getLeavesOfType(RETIRED_COMPAT_VIEW_TYPE),
 				...this.app.workspace.getLeavesOfType(
-					TIPTAP_COMPAT_VIEW_TYPE_LEGACY,
+					RETIRED_COMPAT_DEV_VIEW_TYPE,
 				),
 			];
 			const allReadingLeaves = this.app.workspace.getLeavesOfType(
 				TATEGAKI_READING_VIEW_TYPE,
 			);
 			const allSoTLeaves = this.app.workspace.getLeavesOfType(
-				TATEGAKI_SOT_WYSIWYG_VIEW_TYPE,
+				RETIRED_LEGACY_WRITING_VIEW_TYPE,
 			);
 
 			const allPmLeaves = this.app.workspace.getLeavesOfType(TATEGAKI_PM_VIEW_TYPE);
@@ -311,10 +301,10 @@ export default class TategakiV2Plugin extends Plugin {
 				delete viewRegistry.viewByType[TATEGAKI_PM_VIEW_TYPE];
 				delete viewRegistry.viewByType["tategaki-preview-view"];
 				delete viewRegistry.viewByType["tategaki-wysiwyg-view"];
-				delete viewRegistry.viewByType[TIPTAP_COMPAT_VIEW_TYPE];
-				delete viewRegistry.viewByType[TIPTAP_COMPAT_VIEW_TYPE_LEGACY];
+				delete viewRegistry.viewByType[RETIRED_COMPAT_VIEW_TYPE];
+				delete viewRegistry.viewByType[RETIRED_COMPAT_DEV_VIEW_TYPE];
 				delete viewRegistry.viewByType[TATEGAKI_READING_VIEW_TYPE];
-				delete viewRegistry.viewByType[TATEGAKI_SOT_WYSIWYG_VIEW_TYPE];
+				delete viewRegistry.viewByType[RETIRED_LEGACY_WRITING_VIEW_TYPE];
 			}
 		} catch (error) {
 			debugWarn("Tategaki: Error during unload cleanup", error);
@@ -343,19 +333,6 @@ export default class TategakiV2Plugin extends Plugin {
 			callback: async () => {
 				await this.modeManager.openView({ openOnRightSide: true });
 			},
-		});
-
-		// 1.5.0 A5 (D-A5-13): the item moves are the legacy writing mode's only (A3a gave them to the writing mode too; the writing mode has its built-in keys, shown in the settings)
-		this.addCommand({
-			id: "sot-list-move-up",
-			name: t("command.listMoveUp"),
-			checkCallback: (checking) => this.runListMoveCommand("move-up", checking),
-		});
-
-		this.addCommand({
-			id: "sot-list-move-down",
-			name: t("command.listMoveDown"),
-			checkCallback: (checking) => this.runListMoveCommand("move-down", checking),
 		});
 
 		// 1.5.0 A3a (D-A3-5, round 1 R5): the new writing mode's heading fold commands, registered with the others so that the hotkey settings and the palette list them from the start of the app; each is there only
@@ -397,17 +374,6 @@ export default class TategakiV2Plugin extends Plugin {
 		const pm = this.app.workspace.getActiveViewOfType(PmModeView);
 		if (!pm) return false;
 		if (!checking) pm.runFoldCommand(kind);
-		return true;
-	}
-
-	/**
-	 * 1.5.0 A5 (D-A5-13): the item move commands are the legacy writing mode's (the legacy writing mode has no built-in key for it, so a key is given to the command). The writing mode moves the item by its own built-in keys
-	 * (Cmd or Ctrl and the arrow keys: `listMoveKey`), always; the command is not there while a view of the writing mode is the active one. The ids are as they were (the keys given to them stay).
-	 */
-	private runListMoveCommand(action: "move-up" | "move-down", checking: boolean): boolean {
-		const view = this.app.workspace.getActiveViewOfType(SoTWysiwygView);
-		if (!view) return false;
-		if (!checking) view.runListOutlinerAction(action);
 		return true;
 	}
 
@@ -464,30 +430,19 @@ export default class TategakiV2Plugin extends Plugin {
 		const stored: unknown = (await this.loadData()) ?? {};
 		this.settings = validateV2Settings(stored);
 		setDebugLogging(!!this.settings.common.debugLogging);
-		// 1.4.0 で互換モードを廃止した。validateV2Settings は "compat" を "pm"（執筆モード）にするので、元の値をここで覚える。
-		this.usedCompatModeBefore =
-			(stored as { lastViewMode?: unknown }).lastViewMode === "compat";
 	}
 
 	/**
-	 * 互換モードは 1.4.0 で廃止した。使っていた人（最後に使ったモードが互換、または互換の leaf が残っていた）に 1 度だけ知らせ、
-	 * 出したことを設定に記録する。
+	 * 1.6.0 S1 (D-S1-4): 旧執筆モードの廃止を 1 度だけ知らせる。印が "pending"（旧執筆モードを使っていた人）のとき、執筆モードかページビューアがノートを開いた後に出す。受け口が廃止したビューのタブを置き換えたとき
+	 * （`replacedTab`）は、印が未設定でも出す。出したことを設定に記録し、2 度出さない。
 	 */
-	noteCompatModeRetired(): void {
-		if (this.settings.compatModeRetiredNoticeShown) return;
-		this.settings.compatModeRetiredNoticeShown = true;
-		new Notice(t("notice.compatMode.retired"), 10000);
-		void this.saveSettings();
-	}
-
-	/**
-	 * 1.5.0 A4 (D-A4-3): 執筆モードが既定になったことを、1.4.x で旧執筆モードを使っていた人に 1 度だけ知らせる。印（`writingModeDefaultNoticeShown`）が false（まだ出していない）のときだけ出し、出したことを設定に記録する。
-	 * 新しく入れた人・最初から執筆モードの人は未設定なので出さない。
-	 */
-	noteWritingModeDefault(): void {
-		if (this.settings.writingModeDefaultNoticeShown !== false) return;
-		this.settings.writingModeDefaultNoticeShown = true;
-		new Notice(t("notice.writingModeDefault"), 12000);
+	noteLegacyModeRetired(options: { replacedTab?: boolean } = {}): void {
+		const mark = this.settings.legacyModeRetiredNotice;
+		if (mark === "shown") return;
+		if (mark !== "pending" && options.replacedTab !== true) return;
+		this.settings.legacyModeRetiredNotice = "shown";
+		// （執筆モードを使えない環境では、開くのはページビューア: 理由の知らせが別に出る）
+		new Notice(t(this.pmModeCapabilities.available ? "notice.legacyModeRetired" : "notice.legacyModeRetired.viewer"), 12000);
 		void this.saveSettings();
 	}
 
@@ -507,12 +462,13 @@ export default class TategakiV2Plugin extends Plugin {
 		const currentPreview = this.settings.preview;
 		const currentCommon = this.settings.common;
 		const previewChanges = nextChanges.preview;
+		// (1.6.0 S3, D-S3-4: `Boolean(...)` in place of `as boolean`, which a strict type check finds unnecessary and a loose one needs: the value is the same)
 		const hasExplicitPageModeSetting =
 			previewChanges &&
-			(Object.prototype.hasOwnProperty.call(
+			Boolean(Object.prototype.hasOwnProperty.call(
 				previewChanges,
 				"pageModeEnabled",
-			) as boolean);
+			));
 
 		if (
 			commonChanged &&

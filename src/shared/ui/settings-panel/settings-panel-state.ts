@@ -1,23 +1,3 @@
-export function resolveSelectionModeSettingUiState(
-	_mode: "sot" | "pm" | "reading",
-	typewriterMode?: boolean,
-): {
-	disabled: boolean;
-	disabledReason?: string;
-} {
-	if (typewriterMode === true) {
-		return {
-			disabled: true,
-			disabledReason:
-				"Typewriter モード中は選択方法が一時的にクリック優先になります。Typewriter モードをオフにすると、保存されている設定に戻ります。",
-		};
-	}
-
-	return {
-		disabled: false,
-	};
-}
-
 export const SOT_TYPEWRITER_OFFSET_RATIO_MIN = -0.4;
 export const SOT_TYPEWRITER_OFFSET_RATIO_MAX = 0.4;
 export const SOT_TYPEWRITER_OFFSET_RATIO_STEP = 0.01;

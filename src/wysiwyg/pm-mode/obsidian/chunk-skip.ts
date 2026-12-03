@@ -30,7 +30,8 @@ import type { PMNode } from "../pm/prosemirror";
 import type { PmModeChunkHooks } from "../pm/view";
 
 type SkipWindow = Window & { ResizeObserver: typeof ResizeObserver };
-type VisibilityCheck = Element & { checkVisibility?: (options: { contentVisibilityAuto: boolean }) => boolean };
+// (1.6.0 S3, D-S3-4: the method alone, not `Element &` it: the newer DOM typings the review lints with have it on `Element`, where the assertion would be unnecessary; the build's have not)
+type VisibilityCheck = { checkVisibility?: (options: { contentVisibilityAuto: boolean }) => boolean };
 interface ChunkRecord { node: PMNode; size: number; measured: boolean }
 interface Metrics extends ChunkMetrics { vertical: boolean }
 interface Anchor { el: Element; offset: number; revealScale?: number }

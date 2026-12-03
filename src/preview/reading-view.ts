@@ -43,6 +43,7 @@ import {
 	type FrontmatterData,
 } from "../shared/frontmatter";
 import { debugError } from "../shared/logger";
+import { windowDomHelpers } from "../shared/dom-helpers";
 
 export const TATEGAKI_READING_VIEW_TYPE = "tategaki-reading-view";
 const RECENT_FILE_LIMIT = 20;
@@ -352,7 +353,8 @@ export class TategakiReadingView extends ItemView {
 			// (the icon shows the direction the note is in now, the label the one a press changes it to: as the new writing mode's)
 			{ id: "writingMode", icon: () => (vertical() ? "arrow-down-up" : "arrow-left-right"), title: () => t(vertical() ? "toolbar.writingMode.toHorizontal" : "toolbar.writingMode.toVertical"), onClick: () => void this.toggleWritingMode() },
 			{ id: "fileSwitch", icon: () => "folder-open", title: () => t("toolbar.fileSwitch"), onClick: () => this.openFileSwitcher() },
-			{ id: "returnMode", icon: () => (this.returnTarget() === "pm" ? "user-round-pen" : "square-pen"), title: () => t("toolbar.reading.returnTo", { view: this.getReturnViewLabel() }), onClick: () => this.exitReadingView() },
+			// 1.6.0 S1 (D-S1-5): no "back" where the writing mode cannot run (it is decided once, when the plugin is loaded)
+			...(this.returnTarget() === null ? [] : [{ id: "returnMode", icon: () => "user-round-pen", title: () => t("toolbar.reading.returnTo", { view: t("reading.returnLabel.pm") }), onClick: () => this.exitReadingView() }]),
 			{ id: "settings", icon: () => "settings", title: () => t("common.displaySettings"), onClick: () => this.openSettingsPanel() },
 			{ id: "outline", icon: () => "list-tree", title: () => t("toolbar.outline"), onClick: () => this.toggleOutlinePanel(), active: () => this.outlinePanelEl !== null },
 		];
@@ -418,7 +420,7 @@ export class TategakiReadingView extends ItemView {
 			async (newSettings) => {
 				await this.plugin.updateSettings(newSettings);
 			},
-			{ mode: "reading", isCeImeMode: false, sotTypewriterUnavailable: false }
+			{ mode: "reading" }
 		).open();
 	}
 
@@ -426,13 +428,9 @@ export class TategakiReadingView extends ItemView {
 		void this.returnToOriginView();
 	}
 
-	/** The mode "back" opens now: the one the viewer was opened from while it can be opened (`reading-return.ts`). */
-	private returnTarget(): ReadingReturnMode {
+	/** The mode "back" opens now, or null where it has none (`reading-return.ts`). */
+	private returnTarget(): ReadingReturnMode | null {
 		return this.plugin.modeManager.getReadingReturnTarget(this.returnViewMode);
-	}
-
-	private getReturnViewLabel(): string {
-		return t(this.returnTarget() === "pm" ? "reading.returnLabel.pm" : "reading.returnLabel.sot");
 	}
 
 	private async returnToOriginView(): Promise<void> {
@@ -994,7 +992,7 @@ export class TategakiReadingView extends ItemView {
 		}
 
 		// 本文 HTML を構築（見出し前改ページマークを付与）
-		const proseMirror = doc.createElement("div");
+		const proseMirror = windowDomHelpers(doc).createDiv();
 		proseMirror.className = "tiptap ProseMirror";
 		proseMirror.setAttribute("contenteditable", "false");
 		setSanitizedHtml(proseMirror, normalizedMarkdown);
@@ -1044,20 +1042,20 @@ export class TategakiReadingView extends ItemView {
 			}
 
 			// frontmatter は表紙ページ用 HTML として分離
-			const coverWrapper = doc.createElement("div");
+			const coverWrapper = windowDomHelpers(doc).createDiv();
 			coverWrapper.className = "tategaki-reading-view-snapshot tategaki-frontmatter-cover-snapshot";
 			coverWrapper.appendChild(frontmatterEl);
 			const frontmatterCoverHtml = coverWrapper.innerHTML;
 
 			// 本文のみ
-			const bodyWrapper = doc.createElement("div");
+			const bodyWrapper = windowDomHelpers(doc).createDiv();
 			bodyWrapper.className = "tategaki-reading-view-snapshot";
 			bodyWrapper.appendChild(proseMirror);
 			return { bodyHtml: bodyWrapper.innerHTML, frontmatterCoverHtml };
 		}
 
 		// 通常モード: frontmatter + 本文を結合
-		const wrapper = doc.createElement("div");
+		const wrapper = windowDomHelpers(doc).createDiv();
 		wrapper.className = "tategaki-reading-view-snapshot";
 		if (frontmatterEl) {
 			wrapper.appendChild(frontmatterEl);
@@ -1103,17 +1101,17 @@ export class TategakiReadingView extends ItemView {
 		settings: TategakiV2Settings
 	): HTMLElement | null {
 		const doc = this.containerEl.ownerDocument;
-		const container = doc.createElement("div");
+		const container = windowDomHelpers(doc).createDiv();
 		container.className = "tategaki-frontmatter";
 
 		let hasContent = false;
 
-		const topAlignedContainer = doc.createElement("div");
+		const topAlignedContainer = windowDomHelpers(doc).createDiv();
 		topAlignedContainer.className = "tategaki-frontmatter-top";
 		container.appendChild(topAlignedContainer);
 
 		if (data.title && settings.preview.showFrontmatterTitle) {
-			const titleEl = doc.createElement("h1");
+			const titleEl = windowDomHelpers(doc).createEl("h1");
 			titleEl.className = "tategaki-frontmatter-title";
 			titleEl.textContent = data.title;
 			topAlignedContainer.appendChild(titleEl);
@@ -1121,7 +1119,7 @@ export class TategakiReadingView extends ItemView {
 		}
 
 		if (data.subtitle && settings.preview.showFrontmatterSubtitle) {
-			const subtitleEl = doc.createElement("h2");
+			const subtitleEl = windowDomHelpers(doc).createEl("h2");
 			subtitleEl.className = "tategaki-frontmatter-subtitle";
 			subtitleEl.textContent = data.subtitle;
 			topAlignedContainer.appendChild(subtitleEl);
@@ -1132,19 +1130,19 @@ export class TategakiReadingView extends ItemView {
 			data.original_title &&
 			settings.preview.showFrontmatterOriginalTitle
 		) {
-			const originalTitleEl = doc.createElement("h2");
+			const originalTitleEl = windowDomHelpers(doc).createEl("h2");
 			originalTitleEl.className = "tategaki-frontmatter-original-title";
 			originalTitleEl.textContent = data.original_title;
 			topAlignedContainer.appendChild(originalTitleEl);
 			hasContent = true;
 		}
 
-		const bottomAlignedContainer = doc.createElement("div");
+		const bottomAlignedContainer = windowDomHelpers(doc).createDiv();
 		bottomAlignedContainer.className = "tategaki-frontmatter-bottom";
 		container.appendChild(bottomAlignedContainer);
 
 		if (data.author && settings.preview.showFrontmatterAuthor) {
-			const authorEl = doc.createElement("h4");
+			const authorEl = windowDomHelpers(doc).createEl("h4");
 			authorEl.className = "tategaki-frontmatter-author";
 			authorEl.textContent = data.author;
 			this.applyFrontmatterInlineEndAlignment(authorEl);
@@ -1154,7 +1152,7 @@ export class TategakiReadingView extends ItemView {
 
 		if (data.co_authors && settings.preview.showFrontmatterCoAuthors) {
 			for (const coAuthor of data.co_authors) {
-				const coAuthorEl = doc.createElement("h4");
+				const coAuthorEl = windowDomHelpers(doc).createEl("h4");
 				coAuthorEl.className = "tategaki-frontmatter-co-author";
 				coAuthorEl.textContent = coAuthor;
 				this.applyFrontmatterInlineEndAlignment(coAuthorEl);
@@ -1164,7 +1162,7 @@ export class TategakiReadingView extends ItemView {
 		}
 
 		if (data.translator && settings.preview.showFrontmatterTranslator) {
-			const translatorEl = doc.createElement("h5");
+			const translatorEl = windowDomHelpers(doc).createEl("h5");
 			translatorEl.className = "tategaki-frontmatter-translator";
 			translatorEl.textContent = data.translator;
 			this.applyFrontmatterInlineEndAlignment(translatorEl);
@@ -1177,7 +1175,7 @@ export class TategakiReadingView extends ItemView {
 			settings.preview.showFrontmatterCoTranslators
 		) {
 			for (const coTranslator of data.co_translators) {
-				const coTranslatorEl = doc.createElement("h5");
+				const coTranslatorEl = windowDomHelpers(doc).createEl("h5");
 				coTranslatorEl.className = "tategaki-frontmatter-co-translator";
 				coTranslatorEl.textContent = coTranslator;
 				this.applyFrontmatterInlineEndAlignment(coTranslatorEl);

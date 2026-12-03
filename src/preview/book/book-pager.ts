@@ -47,6 +47,7 @@ import {
 	startSlide,
 	type BookPageTurnEffect,
 } from "./page-turn-transition";
+import { windowDomHelpers } from "../../shared/dom-helpers";
 
 /** The first flow grows until it has this many pages before the first page is shown (the rest is appended in the background). */
 const FIRST_PAGES = 3;
@@ -145,7 +146,8 @@ export class BookPager {
 	private readonly o: BookPagerOptions;
 	private readonly container: HTMLElement;
 	private readonly doc: Document;
-	private readonly win: Window & typeof globalThis;
+	// (1.6.0 S3, D-S3-5: `typeof window` is `Window & typeof globalThis`, written without `globalThis`)
+	private readonly win: typeof window;
 	private readonly writingMode: WritingMode;
 	private readonly gap: number;
 	private readonly effect: BookPageTurnEffect;
@@ -212,16 +214,16 @@ export class BookPager {
 		this.effect = normalizeEffect(options.previewSettings.pageTransitionEffect);
 		this.wheel = options.wheel ?? createBookWheelController();
 
-		this.root = this.doc.createElement("div");
+		this.root = windowDomHelpers(this.doc).createDiv();
 		this.root.className = "tategaki-book-root";
 		this.root.setAttribute("data-writing-mode", this.writingMode);
 		this.applyRootVariables();
-		this.stage = this.doc.createElement("div");
+		this.stage = windowDomHelpers(this.doc).createDiv();
 		this.stage.className = "tategaki-book-stage";
-		this.mask = this.doc.createElement("div");
+		this.mask = windowDomHelpers(this.doc).createDiv();
 		this.mask.className = "tategaki-book-turn-mask";
 		this.mask.setAttribute("data-writing-mode", this.writingMode);
-		this.overlay = this.doc.createElement("div");
+		this.overlay = windowDomHelpers(this.doc).createDiv();
 		this.overlay.className = "tategaki-book-turn-overlay";
 		this.overlay.setAttribute("data-writing-mode", this.writingMode);
 		this.root.append(this.stage, this.mask, this.overlay);
@@ -299,8 +301,8 @@ export class BookPager {
 			"--tategaki-page-background-color": s.pageBackgroundColor,
 			"--tategaki-ruby-size": String(s.rubySize),
 			"--ruby-size": String(s.rubySize),
-			"--tategaki-ruby-gap-vertical": `${s.rubyVerticalGap}em`,
-			"--tategaki-ruby-gap-horizontal": `${s.rubyHorizontalGap}em`,
+			// 1.6.0 Y2 (D-Y-4): the ruby offset, the writing mode's one value (a ratio of the ruby's font size), for the rt's padding in styles.css
+			"--tategaki-book-ruby-gap": String(Math.max(0, Number(s.rubyVerticalGap) || 0)),
 			"--tategaki-heading-font-family": headingFont,
 			"--tategaki-heading-text-color": headingColor,
 			"--tategaki-heading-scale": String(headingFontScaleToRatio(s.headingFontScale)),
@@ -321,7 +323,7 @@ export class BookPager {
 	}
 
 	private createFrame(kind: Item["kind"]): HTMLElement {
-		const frame = this.doc.createElement("div");
+		const frame = windowDomHelpers(this.doc).createDiv();
 		frame.className = "tategaki-book-frame";
 		frame.setAttribute("data-kind", kind);
 		frame.setAttribute("data-active", "false");
@@ -332,11 +334,11 @@ export class BookPager {
 
 	private createFixedPage(kind: "cover" | "title", html: string | null, segment?: BookPageSegment & { kind: "title-page" }): void {
 		const frame = this.createFrame(kind);
-		const page = this.doc.createElement("div");
+		const page = windowDomHelpers(this.doc).createDiv();
 		page.className = "tategaki-page tategaki-book-fixed";
 		page.setAttribute("data-writing-mode", this.writingMode);
 		page.setAttribute("data-page-kind", kind === "cover" ? "frontmatter-cover" : "title-page");
-		const content = this.doc.createElement("div");
+		const content = windowDomHelpers(this.doc).createDiv();
 		content.className = "page-content";
 		page.appendChild(content);
 		if (kind === "cover" && html) {
@@ -345,7 +347,7 @@ export class BookPager {
 		}
 		if (kind === "title" && segment) {
 			page.classList.add("tategaki-title-page");
-			const heading = this.doc.createElement(segment.headingTag);
+			const heading = windowDomHelpers(this.doc).createEl(segment.headingTag);
 			heading.className = "tategaki-title-page-heading";
 			setSanitizedHtml(heading, segment.headingInnerHtml);
 			this.decorateFixedText([heading]);
@@ -364,7 +366,7 @@ export class BookPager {
 
 	private createFlow(html: string): void {
 		const frame = this.createFrame("flow");
-		const flow = this.doc.createElement("div");
+		const flow = windowDomHelpers(this.doc).createDiv();
 		flow.className = "tategaki-page tategaki-book-flow";
 		flow.setAttribute("data-writing-mode", this.writingMode);
 		// The flow must not be an ignored node of the accessibility tree: the places of the text inside would then be relative to the frame and include
@@ -676,7 +678,7 @@ export class BookPager {
 	private showPage(globalIndex: number, source: "user" | "restore" | "layout"): void {
 		const location = resolveBookPageLocation(this.sequence, globalIndex);
 		const shownItem = location ? this.items[location.itemIndex] : null;
-		// only the frames whose state changes are touched (a frame is hidden by clip-path and aria-hidden, which its content does not inherit)
+		// only the frames whose state changes are touched (a frame is hidden by clip and aria-hidden, which its content does not inherit)
 		for (const item of this.items) this.setFrameActive(item, item === shownItem);
 		if (!location) {
 			this.pageIndex = 0;
@@ -1178,7 +1180,7 @@ export class BookPager {
 				existing?.remove();
 				return null;
 			}
-			const el = existing ?? this.doc.createElement("div");
+			const el = existing ?? windowDomHelpers(this.doc).createDiv();
 			el.className = `tategaki-book-${kind} align-${align}`;
 			if (!existing) this.root.appendChild(el);
 			return el;

@@ -7,8 +7,10 @@ Desktop only. Mobile is not supported.
 
 Status:
 - Available from Obsidian Community Plugins.
+- 1.6.0 removes the legacy writing mode (the earlier writing and reading mode). If Obsidian is closed with a tab of the legacy writing mode open, that tab reopens in the writing mode on the same note the next time Obsidian starts with 1.6.0. When the plugin is updated from the Community plugins screen, the Tategaki tabs close during the update (the notes are unchanged).
+- 1.6.0 also makes the ruby offset one value from 0 to 1.5 for vertical and horizontal writing alike (the page viewer too). Saved values are fitted into that range when loaded, so the look of horizontal writing may change (see `CHANGELOG.md`).
 - 1.5.1 makes the page turns of the page viewer fast in long documents.
-- 1.5.0 makes the **writing mode** the default (it was the "new writing mode (experimental)" in 1.4.x). The earlier writing and reading mode is now the **legacy writing mode** (turn it on with "Use the legacy writing mode" in the settings).
+- 1.5.0 makes the **writing mode** the default (it was the "new writing mode (experimental)" in 1.4.x).
 - 1.4.0 retired the compatibility mode (TipTap) and the plugin's own update check.
 
 ## What it can do
@@ -30,11 +32,9 @@ Status:
   - Page breaks or chapter title pages can be inserted before headings
   - Ruby display support
   - Its own outline and page transition animations
-- Legacy writing mode (off by default; planned to go away)
-  - The earlier writing and reading mode. Selection mode options (`fast-click` / `native-drag`), IME offsets and the reference view (the view follows the paired note) exist only here
 - Theme and display settings
-  - Fonts, spacing, heading layout, IME offsets, and related display options
-  - Typewriter settings are temporarily disabled while the plain text view / paragraph plain editing is active, then restored when returning to the regular view
+  - Fonts, spacing, heading layout, and related display options
+  - The Typewriter features rest while the plain text view / paragraph plain editing is active, and come back with the regular view
 
 ## Writing mode
 
@@ -42,9 +42,13 @@ The writing mode is a vertical writing mode that works together with the Obsidia
 
 - It is paired with the Markdown editor of the same note (opened in another tab if it is not open yet; that tab gets a badge), and **writes to the open note through that editor**. If the paired editor is closed or switched to another note, the writing mode closes too.
 - **Back up important manuscripts before using it** (copy the file, use Obsidian's version history).
-- If the writing mode is not enough, turn on "Use the legacy writing mode" in the plugin settings: the earlier writing and reading mode (the legacy writing mode) is then offered in the mode dialog. It is planned to go away. If you used it in 1.4.x, 1.5.0 opens the writing mode and tells you once.
+- Where the environment's Chromium lacks what the writing mode needs, the page viewer opens instead and the reason is told (updating the Obsidian installer may make the writing mode available).
 
-### What the writing mode cannot do yet, and how it differs
+### Legacy writing mode (removed)
+
+The earlier writing and reading mode (the legacy writing mode) was removed in 1.6.0. If Obsidian is closed with a tab of the legacy writing mode open, that tab reopens in the writing mode on the same note the next time Obsidian starts with 1.6.0. When the plugin is updated from the Community plugins screen, the Tategaki tabs close during the update (the notes are unchanged). Those who used it are told once. What stands in for the features that went is in the FAQ of `MANUAL.md` (in Japanese).
+
+### What the writing mode cannot do yet
 
 **Not available yet**
 1. Re-conversion (converting a confirmed text again with the IME) is not available.
@@ -57,10 +61,10 @@ The writing mode is a vertical writing mode that works together with the Obsidia
 **Caret and selection**
 5. Clicking a horizontal rule, a code fence line or the frontmatter moves the caret to a nearby line. Clicking inside a table, callout, math, embed or image leaves the caret where it was (a double click opens paragraph plain editing).
 6. If the paired note is in Live Preview, the caret cannot be placed where Live Preview hides notation (right after an unclosed emphasis mark, inside the label of a footnote definition) and movement skips those places; a range that ends there may not be closed by the Down key or Esc (the Up key closes it). With the paired note in source mode the caret can be placed anywhere.
-7. There is one selection behavior. The "selection mode" setting (and the IME offsets) apply only to the legacy writing mode.
+7. There is one selection behavior.
 
 **Composition (IME)**
-8. On Mac, after cancelling a composition (clearing it all with Esc or Backspace) and typing again, the IME candidate window may appear away from the previous position (same as the legacy writing mode).
+8. On Mac, after cancelling a composition (clearing it all with Esc or Backspace) and typing again, the IME candidate window may appear away from the previous position.
 9. Composing inside a TCY or in the middle of a ruby base is drawn over the text (it does not push the following text aside). Composing between the digits of an automatic TCY shows the digits split in two while composing.
 10. A composition that fills the line exactly may look about one character tighter; at the moment of confirmation, following text may move by about half a character for punctuation compression (display only).
 11. If you switch between vertical and horizontal while composing and then cancel with Esc, the caret may remain outside the screen.
@@ -82,21 +86,24 @@ The writing mode is a vertical writing mode that works together with the Obsidia
 23. In a vertical callout, a table or code longer than the column scrolls inside the callout. A math block stays a horizontal box.
 24. Table text does not follow the writing mode's font size (it keeps Obsidian's table size). In horizontal writing at 18px, the table row that holds the caret sticks out about 4px to the right.
 25. Footnote references: a long id (such as `[^note]`) keeps a wide gap. In horizontal writing, a number with more digits than its id is stacked one digit per line.
+26. HTML tags such as `<font>` and `<ruby>` are shown as they are, as text (ruby in the Aozora Bunko notation is shown as ruby).
 
 **Outline, toolbar and windows**
-26. The outline list opens over the text (translucent), so in vertical writing a heading in the first column, and in horizontal writing the right end of a long line, may be under the list. The same goes for short documents and PageUp while the list is open.
-27. In vertical writing with the list open and Typewriter on, the caret may come under the list (also while composing).
-28. The opening-text preview of the outline appears on pointer hover, so it does not appear with touch only.
-29. An auto-hidden toolbar does not come back while the pointer rests where the toolbar is after typing, until the pointer moves a little.
-30. On Windows, pressing a header button (file switcher, go to the page viewer) while composing Japanese text may only confirm the composition the first time; the second press works.
-31. In a writing mode placed in another window, Esc with the focus on a header button brings the paired note's tab to the front.
+27. The outline list opens over the text (translucent), so in vertical writing a heading in the first column, and in horizontal writing the right end of a long line, may be under the list. The same goes for short documents and PageUp while the list is open.
+28. In vertical writing with the list open and Typewriter on, the caret may come under the list (also while composing).
+29. The opening-text preview of the outline appears on pointer hover, so it does not appear with touch only.
+30. An auto-hidden toolbar does not come back while the pointer rests where the toolbar is after typing, until the pointer moves a little.
+31. On Windows, pressing a header button (file switcher, go to the page viewer) while composing Japanese text may only confirm the composition the first time; the second press works.
+32. In a writing mode placed in another window, Esc with the focus on a header button brings the paired note's tab to the front.
 
 **Editing**
-32. Undoing the deletion of a range that included a folded section brings the text back but not the fold.
-33. Enter on an empty list item gives the same answer as Shift+Tab on the item with text. So Enter is refused (the text does not change) when a line of text is right under the empty item with `---` under it, and on the first of two empty items in a row.
+33. Undoing the deletion of a range that included a folded section brings the text back but not the fold.
+34. Enter on an empty list item gives the same answer as Shift+Tab on the item with text. So Enter is refused (the text does not change) when a line of text is right under the empty item with `---` under it, and on the first of two empty items in a row.
+35. A line of a paragraph that follows a list item with no empty line in between, indented less than the item's text, is a paragraph in the writing mode: moving items and Tab / Shift+Tab leave it where it is. Obsidian's reading view reads that line as part of the item above it, so after items are moved the item it belongs to there may change.
 
-**Differences from the legacy writing mode (intended)**
-- Selection mode and IME offsets: legacy only. Moving list items with `Ctrl` / `Cmd` + arrow keys and the heading fold commands: writing mode only. The reference view (following the paired note): legacy only.
+## Page viewer: Markdown it does not draw yet
+
+The page viewer does not yet draw callouts (`> [!note]`), tables, the boxes of task lists, math, footnotes, embedded notes, wikilinks (`[[…]]`) and some more as a book does (the writing mode draws them). Some show their marks as text, a table falls apart into a paragraph per row, and some lines, such as a footnote definition (`[^1]: …`), are not shown. Quotes and inline code are shown, but without the quote's line or the code's frame. These are planned for later versions.
 
 ## Page viewer: remaining waits in long documents
 
@@ -140,7 +147,7 @@ If you are updating from older versions, Obsidian may treat this as a different 
 - **Platform**: Desktop only (Windows / macOS / Linux). Mobile is not supported.
 - **Telemetry**: No telemetry or analytics of any kind.
 - **Network access**: The plugin makes no network calls of its own. External pages (release / support links) are opened only when the user clicks a link, through Obsidian. The plugin does not check for updates (updates come from Obsidian's Community Plugins).
-- **Vault file listing**: The plugin enumerates Markdown files to support file switching, paired legacy-writing-mode views, and new-note workflows.
+- **Vault file listing**: The plugin enumerates Markdown files to support file switching and new-note workflows.
 - **Vault read/write**: The plugin reads and writes vault files only for editor/reader operation and new-note creation. The writing mode writes to the open note through that note's own Obsidian editor.
 - **Clipboard access**: Clipboard read/write is used for explicit copy, cut, and paste operations inside the editor or context menu (including the context menu of the writing mode).
 - **Local storage**: The plugin creates no backup files. (The compatibility mode retired in 1.4.0 used to write sync backups to `<vault config folder>/tategaki-sync-backups/`; the plugin never deletes them by itself, and a setting that appears only when they exist moves them to the trash when the user presses it.)

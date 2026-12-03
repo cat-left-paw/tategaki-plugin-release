@@ -63,7 +63,7 @@ export class CommandToolbar {
 		const isMobile = Platform.isMobile || Platform.isMobileApp;
 		this.row.addClass(isMobile ? "tiptap-toolbar-mobile" : "tategaki-toolbar-desktop");
 
-		// 1.5.0 A1a: a button is made only for a command the adapter has (the new writing mode has a few; the old one has all, so its toolbar is as it was).
+		// 1.5.0 A1a: a button is made only for a command the adapter has (where Obsidian shows the view header, the five view operations are in it and not here).
 		this.createWritingModeButton();
 		this.endGroup();
 		if (this.adapter.openFileSwitcher) {
@@ -159,9 +159,9 @@ export class CommandToolbar {
 			const result = onClick?.();
 			if (
 				result &&
-				typeof (result as Promise<void>).then === "function"
+				typeof result.then === "function"
 			) {
-				void (result as Promise<void>).finally(() =>
+				void result.finally(() =>
 					this.updateButtonStates(),
 				);
 			} else {
@@ -289,8 +289,7 @@ export class CommandToolbar {
 				this.adapter.isBoldActive,
 				() =>
 					!this.adapter.toggleBold ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
 		if (this.adapter.toggleItalic) {
@@ -302,8 +301,7 @@ export class CommandToolbar {
 				this.adapter.isItalicActive,
 				() =>
 					!this.adapter.toggleItalic ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
 		if (this.adapter.toggleStrikethrough) {
@@ -315,8 +313,7 @@ export class CommandToolbar {
 				this.adapter.isStrikethroughActive,
 				() =>
 					!this.adapter.toggleStrikethrough ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
 		if (this.adapter.toggleUnderline) {
@@ -328,8 +325,7 @@ export class CommandToolbar {
 				this.adapter.isUnderlineActive,
 				() =>
 					!this.adapter.toggleUnderline ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
 		if (this.adapter.toggleHighlight) {
@@ -341,8 +337,7 @@ export class CommandToolbar {
 				this.adapter.isHighlightActive,
 				() =>
 					!this.adapter.toggleHighlight ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
 		if (this.adapter.toggleInlineCode) {
@@ -354,8 +349,7 @@ export class CommandToolbar {
 				this.adapter.isInlineCodeActive,
 				() =>
 					!this.adapter.toggleInlineCode ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
 	}
@@ -471,9 +465,7 @@ export class CommandToolbar {
 				t("toolbar.linkInsert"),
 				this.adapter.insertLink,
 				undefined,
-				() =>
-					!this.adapter.insertLink ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+				() => !this.adapter.insertLink,
 			);
 		}
 		if (this.adapter.insertRuby) {
@@ -485,16 +477,15 @@ export class CommandToolbar {
 				undefined,
 				() =>
 					!this.adapter.insertRuby ||
-					!(this.adapter.hasSelection?.() ?? false) ||
-					!(this.adapter.isInlineSelectionAllowed?.() ?? true),
+					!(this.adapter.hasSelection?.() ?? false),
 			);
 		}
-		if (this.adapter.toggleTcy || this.adapter.insertTcy || this.adapter.clearTcy) {
+		if (this.adapter.toggleTcy) {
 			this.createButton(
 				"tcy",
 				"square-arrow-right",
 				t("toolbar.tcyInsert"),
-				() => this.toggleTcy(),
+				() => this.adapter.toggleTcy?.(),
 				() => this.isTcyActive(),
 				() => this.isTcyButtonDisabled(),
 				undefined,
@@ -580,19 +571,7 @@ export class CommandToolbar {
 	}
 
 	private createTypewriterMenuButton(): void {
-		const isAvailable = (): boolean =>
-			this.adapter.isTypewriterAvailable?.() ?? true;
 		const getFlags = () => {
-			// 利用不可 (source mode / plain text view / 段落プレーン編集中) の間は
-			// 保存値が ON でも active 表示にしない
-			if (!isAvailable()) {
-				return {
-					scrollEnabled: false,
-					blockHighlightEnabled: false,
-					currentLineHighlightEnabled: false,
-					nonFocusDimEnabled: false,
-				};
-			}
 			return {
 				scrollEnabled:
 					this.adapter.isTypewriterScrollEnabled?.() ?? false,
@@ -611,7 +590,6 @@ export class CommandToolbar {
 			t("toolbar.typewriter.menu"),
 			() => {
 				if (!this.typewriterMenuButton) return;
-				if (!isAvailable()) return;
 				const flags = getFlags();
 				const menu = new Menu();
 				if (this.adapter.toggleTypewriterScroll) {
@@ -658,7 +636,7 @@ export class CommandToolbar {
 				menu.showAtPosition({ x: rect.left, y: rect.bottom });
 			},
 			() => isTypewriterMenuActive(getFlags()),
-			() => !this.adapter.toggleTypewriterScroll || !isAvailable(),
+			() => !this.adapter.toggleTypewriterScroll,
 		);
 	}
 
@@ -686,9 +664,8 @@ export class CommandToolbar {
 			t("toolbar.source.toggle"),
 			this.adapter.toggleSourceMode,
 			() => this.adapter.isSourceMode?.() ?? false,
-			() =>
-				!this.adapter.toggleSourceMode ||
-				(this.adapter.isPlainTextView?.() ?? false),
+			// (1.6.0 S3, D-S3-6: not disabled here for the plain text view any more: the adapter's reason says it, and disables the button with it, `commandDisabledReason`)
+			() => !this.adapter.toggleSourceMode,
 			() =>
 				(this.adapter.isSourceMode?.() ?? false)
 					? "file-code"
@@ -777,26 +754,7 @@ export class CommandToolbar {
 		return this.adapter.isTcyActive?.() ?? false;
 	}
 
-	private toggleTcy(): void {
-		if (this.adapter.toggleTcy) {
-			this.adapter.toggleTcy();
-			return;
-		}
-		if (this.isTcyActive()) {
-			this.adapter.clearTcy?.();
-			return;
-		}
-		this.adapter.insertTcy?.();
-	}
-
 	private isTcyButtonDisabled(): boolean {
-		const hasSelection = this.adapter.hasSelection?.() ?? false;
-		const inlineAllowed = this.adapter.isInlineSelectionAllowed?.() ?? true;
-		if (!hasSelection || !inlineAllowed) return true;
-		if (this.adapter.toggleTcy) return false;
-		if (this.isTcyActive()) {
-			return !this.adapter.clearTcy;
-		}
-		return !this.adapter.insertTcy;
+		return !(this.adapter.hasSelection?.() ?? false);
 	}
 }

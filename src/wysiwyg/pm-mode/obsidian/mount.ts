@@ -3,6 +3,7 @@ import { computePmModeStyle } from "./styles/settings-style";
 import { attachPmModeWheelScroll } from "./wheel-scroll";
 import { markCalloutColorForm } from "../../shared/callout-colors";
 import type { CommonSettings, TategakiV2Settings } from "../../../types/settings";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** 1.5.0 A5 (D-A5-29): the host's mark for a vertical document (styles.css reads it for the parts, which the shadow tree's stylesheet does not reach). */
 export const VERTICAL_ATTRIBUTE = "data-tategaki-pm-vertical";
@@ -26,20 +27,22 @@ export function createPmModeMount(container: HTMLElement, settings: TategakiV2Se
 	const doc = container.ownerDocument;
 	const win = doc.defaultView as MountWindow | null;
 	if (!win) throw new Error("PM mode: no view window");
-	const host = doc.createElement("tategaki-pm-host");
+	const host = windowDomHelpers(doc).createEl("tategaki-pm-host");
+	// 1.6.0 S4 (D-S4-2): styles.css selects the host by this class, not by its tag (the community review counts an unknown element name)
+	host.className = "tategaki-pm-host";
 	// Modal.close restores document.activeElement, the shadow host. Programmatic focus only.
 	host.tabIndex = -1;
 	const shadowRoot = host.attachShadow({ mode: "open" }) as AdoptedRoot;
 	const sheet = new win.CSSStyleSheet();
 	sheet.replaceSync(pmModeStylesheet);
 	shadowRoot.adoptedStyleSheets = [sheet];
-	const page = doc.createElement("div");
+	const page = windowDomHelpers(doc).createDiv();
 	page.className = "tategaki-pm-page";
-	const border = doc.createElement("div");
+	const border = windowDomHelpers(doc).createDiv();
 	border.className = "tategaki-pm-page-border";
-	const scroll = doc.createElement("div");
+	const scroll = windowDomHelpers(doc).createDiv();
 	scroll.className = "tategaki-pm-scroll";
-	const pmHost = doc.createElement("div");
+	const pmHost = windowDomHelpers(doc).createDiv();
 	scroll.appendChild(pmHost); border.appendChild(scroll); page.appendChild(border); shadowRoot.appendChild(page);
 	container.appendChild(host);
 	let frameVerticalPadding = 0, contentHeight = container.clientHeight, contentWidth = container.clientWidth, destroyed = false, vertical = true;

@@ -1,4 +1,4 @@
-import { MarkdownEditingModeError } from "../../sot/markdown-editing-mode";
+import { MarkdownEditingModeError } from "./markdown-editing-mode";
 import { ItemView, MarkdownView, Notice, Scope, TFile, type WorkspaceLeaf } from "obsidian";
 import type { EditorView as CmView } from "@codemirror/view";
 import type TategakiV2Plugin from "../../../core/plugin";
@@ -40,6 +40,7 @@ import { matchTabSwitchCommand, readTabSwitchHotkeys, type HotkeySource, type Ke
 import { PmModeOutlinePanel, rememberOutlineOpen, takeRememberedOutlineOpen } from "./outline-panel";
 import { createPmModeOutlineHost } from "./outline-host";
 import { createPartClicks, type PartClicks } from "./part-clicks";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** A1b: the toolbar's label of each inline format (the notice names it), and the notice's words for a refusal of the plan (the other refusals are the environment's, told by the owner). */
 const INLINE_FORMAT_LABEL: Readonly<Record<InlineFormat, "toolbar.bold" | "toolbar.italic" | "toolbar.strikethrough" | "toolbar.highlight" | "toolbar.inlineCode">> = { strong: "toolbar.bold", em: "toolbar.italic", strike: "toolbar.strikethrough", highlight: "toolbar.highlight", code: "toolbar.inlineCode" };
@@ -258,9 +259,9 @@ export class PmModeView extends ItemView {
 	/** The rest of `onOpen`: the note is known (handed to the view, or restored). */
 	private async openNote(file: TFile, pair: unknown, retained: unknown): Promise<void> {
 		if (!canOpenPmMode(this.capabilities)) {
-			// 1.5.0 A4 (D-A4-7): where the writing mode cannot run (a tab that came back with the layout), the same note opens in the legacy writing mode. The replacement is the mode manager's (a leaf cannot be replaced from inside its own `onOpen`).
-			new Notice(t("pm.notice.unavailable") + (this.capabilities.unavailableReason ?? ""), 3000);
-			this.plugin.modeManager.replaceLeafWith(this, file, this.leaf, "sot");
+			// 1.5.0 A4 (D-A4-7), 1.6.0 S1 (D-S1-5): where the writing mode cannot run (a tab that came back with the layout), the same note opens in the page viewer. The replacement is the mode manager's (a leaf cannot be replaced from inside its own `onOpen`).
+			this.plugin.modeManager.noteWritingModeUnavailable(this.capabilities);
+			this.plugin.modeManager.replaceLeafWith(this, file, this.leaf, "reading");
 			return;
 		}
 		this.currentFile = file;
@@ -281,7 +282,8 @@ export class PmModeView extends ItemView {
 		try {
 			const markdown = await this.workspaceController.ensureMarkdownViewForFile(file);
 			if (this.closed) return;
-			const cm = (markdown?.editor as (MarkdownView["editor"] & { cm?: CmView }) | undefined)?.cm;
+			// (1.6.0 S3, D-S3-4: `cm` is a required member of the asserted type here and below: with an optional one, the review's lint takes the type for the editor's own; the build's typings need the assertion)
+			const cm = (markdown?.editor as (MarkdownView["editor"] & { cm: CmView | undefined }) | undefined)?.cm;
 			if (!markdown || !cm?.state?.doc || !this.workspaceController.verifyPairedMarkdownViewFile(markdown, file)) {
 				if (!this.pairedMismatchNotified) new Notice(t("pm.notice.cmMissing"), 3000);
 				this.closeSelf(); return;
@@ -388,7 +390,7 @@ export class PmModeView extends ItemView {
 		const session = new PmModeSession(this.frameBody ?? this.contentEl, cm, this.plugin.settings, this.plugin.getEffectiveCommonSettings(), this.partsEnv(), { commandMenu: menu => { this.readInlineFormats(); this.readBlockCommands(); this.readNotationCommands(); this.commandMenu?.fill(menu); }, onCommandStateChange: () => this.refreshCommandStates(), isActive: () => !this.closed && this.app.workspace.getActiveViewOfType(PmModeView) === this, sourceOwner: {
 			lifetime: this.writeLifetime, getPath: () => this.currentFile?.path ?? null, getPair: () => this.pairedMarkdownLeaf,
 			isCurrent: () => !this.closed && this.pairedMarkdownLeaf?.view === this.pairedMarkdownView && this.pairedMarkdownView?.file === this.currentFile
-				&& (this.pairedMarkdownView?.editor as (MarkdownView["editor"] & { cm?: CmView }) | undefined)?.cm === cm && this.pairedLeafListed(),
+				&& (this.pairedMarkdownView?.editor as (MarkdownView["editor"] & { cm: CmView | undefined }) | undefined)?.cm === cm && this.pairedLeafListed(),
 			canWrite: () => this.pairedMarkdownView?.getMode() === "source",
 			rangeDisplay: this.capabilities.rangeDisplay, notice: showPmModeEditNotice,
 		}, onDisplayRebuilt: () => this.outline?.update(), revealObscured: () => (this.outline?.isOpen ? this.outline.element?.getBoundingClientRect() ?? null : null), offerDiscard: () => this.compositionRecovery.offerFromNotice() });
@@ -484,10 +486,11 @@ export class PmModeView extends ItemView {
 		if (!id || this.app.workspace.getActiveViewOfType(PmModeView) !== this) return undefined;
 		const surface = this.session?.input?.surface;
 		if (surface && surface.hasFocus() && surface.isComposing()) surface.element.blur();
-		const run = app.commands?.executeCommandById;
-		if (typeof run !== "function") return undefined;
+		// (1.6.0 S3, D-S3-4: called on its object, as `call(app.commands, ...)` did: the method of Obsidian's command registry is not taken out of it)
+		const commands = app.commands;
+		if (typeof commands?.executeCommandById !== "function") return undefined;
 		let executed = false;
-		try { executed = run.call(app.commands, id) === true; } catch (error) { console.error("Tategaki: the tab command could not be run", error); }
+		try { executed = commands.executeCommandById(id) === true; } catch (error) { console.error("Tategaki: the tab command could not be run", error); }
 		// (the command moves the active leaf at once when it switches; if this view is still the active one the focus it lost goes back to its surface)
 		if (surface && this.app.workspace.getActiveViewOfType(PmModeView) === this && !surface.hasFocus()) surface.focus();
 		return executed ? false : undefined;
@@ -495,7 +498,7 @@ export class PmModeView extends ItemView {
 	private checkFollow(): void {
 		if (this.closed || !this.session) return;
 		try {
-			const currentCm = (this.pairedMarkdownView?.editor as (MarkdownView["editor"] & { cm?: CmView }) | undefined)?.cm;
+			const currentCm = (this.pairedMarkdownView?.editor as (MarkdownView["editor"] & { cm: CmView | undefined }) | undefined)?.cm;
 			if (!currentCm) throw new Error("Markdown editor missing");
 			if (currentCm !== this.session.cm) {
 				// M4a (D-M4-13, J13, J21): a composition (or a commit) that is going on is not cut off (a new surface would lose it): the next notice, with none, replaces the session.
@@ -522,7 +525,7 @@ export class PmModeView extends ItemView {
 		}
 	}
 	/**
-	 * 1.5.0 A5 (D-A5-5): the frame (where the toolbar was, and shows no body while it is hidden: it only fades) has the page's colour, as the legacy writing mode's frame has: the page background with a page frame, the
+	 * 1.5.0 A5 (D-A5-5): the frame (where the toolbar was, and shows no body while it is hidden: it only fades) has the page's colour, as V's frame has: the page background with a page frame, the
 	 * background colour without (`--tategaki-pm-page-background` is that choice). A variable, written again when the settings change; the rule is in styles.css.
 	 */
 	private applyFrameBackground(settings: TategakiV2Settings): void {
@@ -552,14 +555,14 @@ export class PmModeView extends ItemView {
 		const doc = this.contentEl.ownerDocument;
 		this.contentEl.classList.add("tategaki-pm-frame");
 		this.applyFrameBackground(this.plugin.settings);
-		const bar = doc.createElement("div"), body = doc.createElement("div");
+		const bar = windowDomHelpers(doc).createDiv(), body = windowDomHelpers(doc).createDiv();
 		body.className = "tategaki-pm-body";
 		this.contentEl.append(bar, body);
 		this.frameBody = body;
 		// A1a (D-A1-1): the shared toolbar and the shared context menu items, made with this view's adapter (only the commands the new mode has)
 		const host = this.commandHost();
 		// (A1f, F2: no submenu in a popout window: the Escape that closes only a submenu brings the main window in front there; `createPmModeContextMenu`)
-		this.commandMenu = new CommandContextMenu(createPmModeCommandAdapter(host), { ownsClipboardItems: true, submenus: () => this.contentEl.ownerDocument.defaultView === window });
+		this.commandMenu = new CommandContextMenu(createPmModeCommandAdapter(host), { submenus: () => this.contentEl.ownerDocument.defaultView === window });
 		// A1h (D-A1h-3, D-A1h-4, D-A1h-6): the five view operations are in Obsidian's view header (`addAction`); the toolbar has the rest. While the header is not shown (Obsidian's "Show tab title bar" is off, or a theme
 		// hides it) the toolbar has the five too, where it always had them (`placeViewActions`).
 		this.toolbarEl = bar;
@@ -627,6 +630,7 @@ export class PmModeView extends ItemView {
 			runClearFormatting: () => this.runOwnerCommand("clearFormatting", owner => owner.runClearFormatting()),
 			plainEditActive: () => this.session?.plainEdit?.isActive() ?? false,
 			togglePlainEdit: () => this.togglePlainEdit(),
+			plainTextViewActive: () => this.plugin.settings.wysiwyg.plainTextView === true,
 		};
 	}
 	/** The note's own editor is in a mode that can be written (the source mode of the paired Markdown view). */
@@ -844,31 +848,24 @@ export class PmModeView extends ItemView {
 			this.reopening = false;
 		}
 	}
-	/** A1a (D-A1-7): the page viewer (book mode) in this leaf. Where it returns to is the mode manager's (the old writing mode, until the page viewer's own return to the new mode exists). */
+	/** A1a (D-A1-7): the page viewer (book mode) in this leaf. It returns to this mode (`returnViewMode: "pm"`; the mode manager's). */
 	private async toggleReadingMode(): Promise<void> {
 		const file = this.currentFile;
 		if (!file) { new Notice(t("notice.targetFileNotFound"), 2500); return; }
 		const opened = await this.plugin.modeManager.toggleReadingView(file, { targetLeaf: this.leaf, returnViewMode: "pm" });
 		new Notice(t(opened ? "notice.bookMode.opened" : "notice.bookMode.closed"), 2000);
 	}
-	/**
-	 * 1.5.0 A3a (D-A3-2): the plugin's item move commands (`sot-list-move-up`, `sot-list-move-down`): whether the item the caret is in can move (`probe`, the command's `checkCallback`), or the move itself. Nothing is said
-	 * where it cannot (the command is not offered then).
-	 */
-	runListMove(op: "move-up" | "move-down", probe = false): boolean {
-		// 1.5.0 A3c (§6): not while the paragraph plain editing's field is open
-		if (this.session?.plainEdit?.isActive()) return false;
-		return !this.closed && this.session !== null && this.session.sourceOwner.runListOutline(op, probe) === "committed";
-	}
 	/** 1.5.0 A3a (D-A3-5): a heading fold command (`outline-commands.ts`). */
 	runFoldCommand(kind: "toggle" | "fold-all" | "unfold-all"): boolean {
 		// 1.5.0 A3c (§6): not while the paragraph plain editing's field is open (its words are the toolbar's: "not available during paragraph plain editing")
 		if (this.session?.plainEdit?.isActive()) { new Notice(t("pm.command.disabled.plainEdit"), 2500); return false; }
+		// 1.6.0 X3 (D-X-11): nor while the whole note is shown plain (the display has no fold then; the folds are kept for when it is not)
+		if (this.plugin.settings.wysiwyg.plainTextView === true) { new Notice(t("pm.command.disabled.plainTextView"), 2500); return false; }
 		return !this.closed && (this.session?.foldCommand(kind) ?? false);
 	}
 	/**
-	 * D-T-2: the same switch as the current mode's: `common.writingMode` is changed and saved, and every open view is told (the plugin's `updateSettings`). A composition is not stopped by it.
-	 * Round 2 (P3-7, the author's decision): the reading mode's page mode is not turned off by it, as the current writing mode's button leaves it: the plugin's rule turns it off for a change of
+	 * D-T-2: `common.writingMode` is changed and saved, and every open view is told (the plugin's `updateSettings`). A composition is not stopped by it.
+	 * Round 2 (P3-7, the author's decision): the reading mode's page mode is not turned off by it: the plugin's rule turns it off for a change of
 	 * `common` unless `preview.pageModeEnabled` is given, so it is given, as it is now.
 	 */
 	private async toggleWritingMode(): Promise<void> {
@@ -877,9 +874,9 @@ export class PmModeView extends ItemView {
 		const { common, preview } = this.plugin.settings;
 		await this.plugin.updateSettings({ common: { ...common, writingMode: common.writingMode === "vertical-rl" ? "horizontal-tb" : "vertical-rl" }, preview: { ...preview, pageModeEnabled: preview.pageModeEnabled } });
 	}
-	/** D-T-3: the display settings panel of the current mode (`mode: "sot"`); what it changes is shared, so it reaches this view through the plugin's `updateSettings` too. */
+	/** D-T-3: the display settings panel (`mode: "pm"`); what it changes is shared, so it reaches this view through the plugin's `updateSettings` too. */
 	private openSettingsPanel(): void {
-		new SettingsPanelModal(this.app, this.plugin, async newSettings => { await this.plugin.updateSettings(newSettings); }, { mode: "pm", isCeImeMode: false, sotTypewriterUnavailable: false }).open();
+		new SettingsPanelModal(this.app, this.plugin, async newSettings => { await this.plugin.updateSettings(newSettings); }, { mode: "pm" }).open();
 	}
 	/** 1.5.0 A3e (D-A3e-2): the outline of the new writing mode: a list in this view (`outline-panel.ts`), opened and closed by the button; Obsidian's own outline is not used. */
 	private openOutline(): void { this.outlinePanel().toggle(); }

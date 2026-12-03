@@ -19,6 +19,7 @@ import type { SurfaceState } from "../input/surface-state";
 import { selectionOf, type ViewRoot } from "./composed-tree";
 import type { PlacementRect } from "./surface-placement";
 import type { ContentOrigin } from "./content-coordinates";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** Minimum caret line length (long axis) so that a degenerate rect still gives a visible mark. */
 export const PSEUDO_CARET_MIN_LENGTH_PX = 8;
@@ -89,7 +90,7 @@ export function isSurfaceRangeSelected(element: HTMLElement, root: ViewRoot): bo
 
 /** The overlay element: made once, child of the scrolling element, above the input surface (z-index 20). */
 export function createPseudoCaretOverlay(scrollHost: HTMLElement) {
-	const element = scrollHost.ownerDocument.createElement("div");
+	const element = windowDomHelpers(scrollHost.ownerDocument).createDiv();
 	element.className = "tategaki-pm-pseudo-caret";
 	element.setAttribute("aria-hidden", "true");
 	element.dataset.shown = "off";

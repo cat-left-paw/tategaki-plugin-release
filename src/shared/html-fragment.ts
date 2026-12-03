@@ -73,14 +73,14 @@ type SanitizeHtmlToDom = (html: string) => DocumentFragment;
 type ObsidianModule = Record<string, unknown>;
 
 /**
- * obsidian モジュールを動的に取得する。
- * ts-node / headless テスト環境では obsidian モジュールが存在しないため、
- * require に失敗した場合は null を返す（frontmatter.ts の parseYaml と同じ方式）。
+ * obsidian モジュールを遅れて読む（読めなければ null）。
+ * 執筆モードの純粋な層からこの file に届く（source/inline-ruby.ts → shared/aozora-ruby.ts → この file）。その層の試験には
+ * obsidian の代わりを用意せずに走るもの（`ts-node tests/pm-mode/run.ts` など）があるので、ふつうの import にはしない。
  * require 自体が結果をキャッシュするので、ここでは持たない（試験が差し替えた module に追従する）。
  */
 function getObsidianModule(): ObsidianModule | null {
 	try {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires -- obsidian is loaded lazily because the module does not exist in the ts-node test environment
+		// eslint-disable-next-line @typescript-eslint/no-var-requires -- see above
 		return require("obsidian") as ObsidianModule;
 	} catch {
 		// obsidian is unavailable (headless tests only)
@@ -141,14 +141,13 @@ export function setSanitizedHtml(el: Element, html: string): void {
 		el.replaceChildren((sanitize as SanitizeHtmlToDom)(html));
 		return;
 	}
-	const doc = el.ownerDocument;
-	const parsed = parseHtmlToInertContainer(html, doc);
+	const parsed = parseHtmlToInertContainer(html, el.ownerDocument);
 	if (obsidian) {
 		dropMinimalUnsafeParts(parsed);
 	}
-	const fragment = doc.createDocumentFragment();
-	while (parsed.firstChild) {
-		fragment.appendChild(parsed.firstChild);
-	}
-	el.replaceChildren(fragment);
+	// (1.6.0 S3 round 1, R2) the children go in one insertion, as one fragment taken out of the inert document by a range: no DOM helper of
+	// Obsidian here (this way runs where there is no Obsidian), and no spread of a child list of any length into the arguments
+	const range = parsed.ownerDocument.createRange();
+	range.selectNodeContents(parsed);
+	el.replaceChildren(range.extractContents());
 }

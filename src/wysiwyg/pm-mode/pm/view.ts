@@ -6,6 +6,7 @@ import { ChunkLayout } from "./chunk-layout";
 import { collapsedPreviewText } from "./collapse-preview";
 import { createCompositionWidgetPlugin, type CompositionRect, type PmModeCompositionWidgetFactory } from "./composition-widget";
 import { createSlotNodeViews, type PmModePartRegistry, type PmModePartRenderer } from "./slot-parts";
+import { domElementFactory, type PmModeElementFactory } from "./elements";
 import type { SourceModelOptions } from "../source/source-model";
 
 /** What the display gets from outside the pure PM layer (M1-4). All optional for the pure tests. */
@@ -38,6 +39,8 @@ export interface PmModeDisplayEnv {
 	readonly createCompositionWidget?: PmModeCompositionWidgetFactory;
 	/** A1e (E1): shows the preview of what a folded heading hides next to its balloon icon (`obsidian/collapse-preview.ts` puts it in the icon's window); none in the pure tests. */
 	readonly collapsePreview?: PmModeCollapsePreview;
+	/** 1.6.0 S3 (D-S3-2): makes the elements of the view's nodeViews and widgets (`obsidian/` gives Obsidian's `createEl` on the element's window); the pure layer has the DOM's own (`pm/elements.ts`). */
+	readonly createElement?: PmModeElementFactory;
 }
 /** A1e (E1): the one preview that can be on show. `hide(element)` takes it away only when it belongs to `element`; `hide()` takes away whatever is shown. */
 export interface PmModeCollapsePreview {
@@ -59,9 +62,9 @@ export const CHUNK_SKIP_ATTRIBUTE = "data-tategaki-pm-chunk-skip";
  * written by obsidian/chunk-skip.ts) are not document changes: ProseMirror would otherwise read the
  * chunk's whole DOM again.
  */
-function chunkNodeView(hooks: PmModeChunkHooks): NodeViewConstructor {
+function chunkNodeView(hooks: PmModeChunkHooks, element: PmModeElementFactory): NodeViewConstructor {
 	return (node, view) => {
-		const dom = view.dom.ownerDocument.createElement("tg-chunk");
+		const dom = element(view.dom, "tg-chunk");
 		dom.className = "tategaki-pm-chunk";
 		let current = node;
 		hooks.created(dom, current);
@@ -153,25 +156,27 @@ export class PmModeDisplay {
 		const t0 = performance.now();
 		this.documentState = PmModeDocumentState.build(source, options);
 		const t1 = performance.now();
+		const createElement = env.createElement ?? domElementFactory;
 		this.hooks = {
 			icon: env.icon ?? (() => {}),
 			label: env.label ?? (key => key),
 			toggleFold: pos => this.toggleFoldAt(pos),
 			showCollapsePreview: (element, pos) => this.showCollapsePreviewAt(element, pos),
 			hideCollapsePreview: element => this.env.collapsePreview?.hide(element),
+			element: createElement,
 		};
 		this.decorationSettings = env.decorationSettings ?? DEFAULT_DECORATION_SETTINGS;
 		this.layout = env.chunked === false ? null : ChunkLayout.build(this.documentState.blocks.map(block => block.node));
 		const t2 = performance.now();
 		this.decorations = buildDecorations(this.documentState, this.decorationSettings, this.hooks, this.layout ?? undefined);
 		const t3 = performance.now();
-		this.slots = env.parts && env.partHost ? createSlotNodeViews(env.partHost, env.parts) : null;
+		this.slots = env.parts && env.partHost ? createSlotNodeViews(env.partHost, env.parts, createElement) : null;
 		this.rootAttributes = env.accessibilityHidden === false ? {} : { ...ACCESSIBILITY_HIDDEN };
 		const skipping = !!(env.chunks && this.layout);
 		if (skipping) this.rootAttributes[CHUNK_SKIP_ATTRIBUTE] = "on";
 		const presentation = env.presentation;
 		if (presentation) this.presentation = presentation.classes.join(" ") + "|" + presentation.writingMode;
-		this.composition = createCompositionWidgetPlugin(env.createCompositionWidget);
+		this.composition = createCompositionWidgetPlugin(env.createCompositionWidget, createElement);
 		this.view = new EditorView({ mount }, {
 			state: EditorState.create({ schema: pmModeSchema, doc: this.layout ? this.layout.doc : this.documentState.doc, plugins: [new Plugin({ props: { decorations: () => this.focusDecorations } }), new Plugin({ props: { decorations: () => this.tailDecorations } }), new Plugin({ props: { decorations: () => this.plainDecorations } }), this.composition.plugin] }),
 			editable: () => false,
@@ -179,7 +184,7 @@ export class PmModeDisplay {
 				? { ...this.rootAttributes, class: presentation.classes.join(" "), "data-writing-mode": presentation.writingMode }
 				: { ...this.rootAttributes, class: "tategaki-pm-root" },
 			decorations: () => this.decorations,
-			nodeViews: { ...(this.slots?.nodeViews ?? {}), ...(skipping && env.chunks ? { chunk: chunkNodeView(env.chunks) } : {}) },
+			nodeViews: { ...(this.slots?.nodeViews ?? {}), ...(skipping && env.chunks ? { chunk: chunkNodeView(env.chunks, createElement) } : {}) },
 			dispatchTransaction: transaction => {
 				// (the update draws the focus decorations that were set before it, too: M3c round 2, R2-5)
 				if (!transaction.docChanged) { this.focusPending = false; this.view.updateState(this.view.state.apply(transaction)); }

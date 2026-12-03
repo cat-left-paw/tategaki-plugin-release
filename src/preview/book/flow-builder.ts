@@ -2,6 +2,7 @@ import { parseHtmlToInertContainer, setSanitizedHtml } from "../../shared/html-f
 import { hasVisibleText } from "../../wysiwyg/reading-mode/visible-content";
 import { applyAutoTcy, type BookAutoTcyOptions } from "./auto-tcy";
 import { applyImageWidths } from "./image-width";
+import { windowDomHelpers } from "../../shared/dom-helpers";
 
 /**
  * Builds one flow's DOM in chunks (B1a spike, layout (iv)): the body HTML is parsed once into an inert tree, then its top-level blocks are
@@ -216,7 +217,7 @@ export class FlowBuilder {
 	private appendSanitized(into: HTMLElement, nodes: Node[]): void {
 		if (nodes.length === 0) return;
 		// wrapped in a div: the sanitizer reads a string like a document, so a chunk that starts with whitespace, a comment or a <style> would lose it
-		const scratch = this.doc.createElement("div");
+		const scratch = windowDomHelpers(this.doc).createDiv();
 		setSanitizedHtml(scratch, `<div>${nodes.map(serializeNode).join("")}</div>`);
 		const wrapper = scratch.firstElementChild;
 		const appended: Node[] = Array.from((wrapper ?? scratch).childNodes);

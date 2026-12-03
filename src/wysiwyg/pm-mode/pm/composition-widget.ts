@@ -15,6 +15,7 @@
 //   (a keyboard puts it outside: B14), and the owner writes a text typed there outside the Ruby, before it or after it. The room is made where the text will be written: outside the Ruby
 //   at that edge. A position between two characters of the base is where the text is written inside the Ruby: no room there, as before.
 import { Decoration, DecorationSet, Plugin, PluginKey, type EditorView, type PMNode } from "./prosemirror";
+import { domElementFactory, type PmModeElementFactory } from "./elements";
 
 /** A box in viewport coordinates. */
 export interface CompositionRect { left: number; right: number; top: number; bottom: number }
@@ -53,12 +54,12 @@ export function roomPosition(state: { doc: PMNode }, pos: number): number | null
 }
 
 /** The reserved area of a composition that stays out of the document: a plugin of the display and the way to ask for it. */
-export function createCompositionWidgetPlugin(createElement: PmModeCompositionWidgetFactory | undefined) {
+export function createCompositionWidgetPlugin(createElement: PmModeCompositionWidgetFactory | undefined, element: PmModeElementFactory = domElementFactory) {
 	const key = new PluginKey<Cycle | null>("tategaki-pm-composition");
 	let view: EditorView | null = null, nextCycle = 0;
 	const make: PmModeCompositionWidgetFactory = text => {
 		if (createElement) return createElement(text);
-		const dom = (view as EditorView).dom.ownerDocument.createElement("span");
+		const dom = element((view as EditorView).dom, "span");
 		dom.textContent = text;
 		return dom;
 	};

@@ -1,7 +1,7 @@
 // Copied from src/wysiwyg/sot-wysiwyg-view.ts (V:2549-2555, 2574-3025) @ d65c4c7 (2026-10-17).
 // Local changes: Pass linkReferenceMap through the line model instead of this.
 // Local changes: Remove redundant non-null assertions on bounds-checked indexes (lint).
-import type { SoTLineModelState } from "../../sot/sot-line-model";
+import type { LineModelState } from "./line-block-kinds";
 import type { HiddenRange, InlineRange, InlineStyleClass, LinkRange } from "./types";
 export function normalizeLinkLabel(label: string): string {
 	return label
@@ -18,7 +18,7 @@ export function collectLinkRangesForLine(
 	hidden: HiddenRange[],
 	styles: InlineRange[],
 	links: LinkRange[],
-	model: SoTLineModelState,
+	model: LineModelState,
 ): void {
 	// Markdownのリンク記法は環境差で構文木が取りにくいため、行内の最小パーサで隠す/装飾する。
 	// 対象:

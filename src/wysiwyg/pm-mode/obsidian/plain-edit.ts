@@ -21,9 +21,11 @@ import {
 	plainEditBlockAt, plainEditDestinationCaret, plainEditHeadingLevel, plainEditLineAt, plainEditOpenSelection, plainEditTargetHolds, planPlainEditKey, planPlainEditWrite, resolvePlainEditBlock,
 	type PlainEditBlock, type PlainEditDestination, type PlainEditWritingMode,
 } from "../input/plain-edit";
-import { resolveSoTPlainEditHomeEndSelection } from "../../sot/sot-plain-edit-navigation";
+import { resolvePlainEditHomeEndSelection } from "../input/plain-edit-navigation";
 import { blockIndexOfLine } from "./focus-block";
 import { readContentOrigin, toContentLeft, toContentRight, toContentTop } from "./content-coordinates";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
+import { asElement } from "./composed-tree";
 
 /** Why the field was not opened. */
 export type PlainEditRefusal = "plain-text-view" | "busy" | "read-only" | "no-block";
@@ -178,7 +180,7 @@ export class PmModePlainEdit implements PmModePlainEditPort {
 	private openBlock(block: PlainEditBlock, selection: { readonly start: number; readonly end: number }): boolean {
 		const { deps } = this, doc = deps.scrollHost.ownerDocument, state = deps.display.state;
 		const first = blockIndexOfLine(state.blockLine, block.startLine), last = blockIndexOfLine(state.blockLine, block.endLine);
-		const field = doc.createElement("textarea"), room = doc.createElement("div");
+		const field = windowDomHelpers(doc).createEl("textarea"), room = windowDomHelpers(doc).createDiv();
 		field.className = "tategaki-pm-plain-edit";
 		field.value = block.text;
 		field.spellcheck = false;
@@ -216,7 +218,8 @@ export class PmModePlainEdit implements PmModePlainEditPort {
 	/** A double click on a part (a table, a callout, a math block, a definition list, the frontmatter, an image): the field opens on its block (Q2 (a)). */
 	private openOnPart(event: MouseEvent): void {
 		if (this.destroyed || !event.isTrusted) return;
-		const frame = event.composedPath().find((node): node is HTMLElement => node instanceof Element && (node.tagName === "TG-WIDGET" || node.tagName === "TG-FRONTMATTER"));
+		// (1.6.0 Y1, D-Y-1: a popout window is another realm, where `instanceof Element` is false; asElement looks at nodeType)
+		const frame = event.composedPath().map(node => asElement(node)).find((node): node is HTMLElement => node !== null && (node.tagName === "TG-WIDGET" || node.tagName === "TG-FRONTMATTER"));
 		if (!frame) return;
 		const { display, owner } = this.deps, state = display.state;
 		let index: number;
@@ -292,7 +295,7 @@ export class PmModePlainEdit implements PmModePlainEditPort {
 			return;
 		}
 		if (event.key === "Home" || event.key === "End") {
-			const selection = resolveSoTPlainEditHomeEndSelection({ text: field.value, key: event.key, selectionStart: field.selectionStart ?? 0, selectionEnd: field.selectionEnd ?? 0, selectionDirection: field.selectionDirection,
+			const selection = resolvePlainEditHomeEndSelection({ text: field.value, key: event.key, selectionStart: field.selectionStart ?? 0, selectionEnd: field.selectionEnd ?? 0, selectionDirection: field.selectionDirection,
 				shiftKey: event.shiftKey, altKey: event.altKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey });
 			if (selection) { event.preventDefault(); field.setSelectionRange(selection.start, selection.end, selection.direction); }
 			return;
@@ -487,7 +490,7 @@ export class PmModePlainEdit implements PmModePlainEditPort {
 		this.layout();
 	}
 	/**
-	 * R13: the note changed under a field that holds only what it was opened with (or last read): the block is decided again at the line the range was carried to (`resolveSoTFocusBlockForLineIndex`, as for any block) and the
+	 * R13: the note changed under a field that holds only what it was opened with (or last read): the block is decided again at the line the range was carried to (`resolveFocusBlockForLineIndex`, as for any block) and the
 	 * field is made again with the note's text now, its caret carried through the change; it is not kept (nothing of the writer's is in it), nothing is told, and the focus is not taken (R2: the field's own focus is as it was).
 	 * Where there is no block to read (the range was replaced as a whole, the line is hidden) the field is closed: it holds nothing that would be lost.
 	 */

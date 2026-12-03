@@ -7,8 +7,8 @@
 //   selection of record) and the line index is found in the display state's line ranges. The answer is turned into the model blocks the lines belong to, which
 //   `PmModeDisplay.setFocusBlocks` decorates. Nothing here reads the DOM. The computation of what is focused is V's (what "the focus block" is, which kinds make a block,
 //   when the visual focus is inactive: a range, no block, the plain text view); the new mode only draws it.
-import { resolveSoTFocusVisualState, type SoTFocusVisualState } from "../../sot/sot-focus-visual-state";
-import type { SoTFocusBlockResolverState } from "../../sot/sot-focus-block-resolver";
+import { resolveFocusVisualState, type FocusVisualState } from "./focus-visual-state";
+import type { FocusBlockResolverState } from "../source/focus-block-resolver";
 import type { PmModeDocumentState } from "../pm/document-state";
 import type { PMNode } from "../pm/prosemirror";
 import { HIDDEN_LINE_KINDS } from "../input/model-position";
@@ -39,7 +39,7 @@ export function takesFocusClass(node: PMNode): boolean {
 }
 
 export interface FocusResolution {
-	readonly visual: SoTFocusVisualState;
+	readonly visual: FocusVisualState;
 	/** The model blocks `first..last` that make the focused block, or null when the visual focus has none to draw (inactive, or no flag that draws a block). */
 	readonly blocks: { readonly first: number; readonly last: number } | null;
 }
@@ -47,13 +47,13 @@ export interface FocusResolution {
 /** V's visual focus state for the display's document and a (source) selection; collapsed selections only are active. */
 export function resolveFocus(state: PmModeDocumentState, selection: { readonly anchor: number; readonly head: number } | null, settings: Pick<PmModeDisplaySettings, "blockHighlight" | "currentLine" | "nonFocusDim" | "plainTextView">): FocusResolution {
 	const model = state.lineModel;
-	const blockResolverState: SoTFocusBlockResolverState = {
+	const blockResolverState: FocusBlockResolverState = {
 		lineBlockKinds: model.lineBlockKinds, lineCodeBlockPart: model.lineCodeBlockPart, lineMathBlockStart: model.lineMathBlockStart, lineMathBlockEnd: model.lineMathBlockEnd,
 		lineCalloutBlockStart: model.lineCalloutBlockStart, lineCalloutBlockEnd: model.lineCalloutBlockEnd, lineTableBlockStart: model.lineTableBlockStart, lineTableBlockEnd: model.lineTableBlockEnd,
 		lineDeflistBlockStart: model.lineDeflistBlockStart, lineDeflistBlockEnd: model.lineDeflistBlockEnd, lineHeadingSectionEnd: model.lineHeadingSectionEnd, lineHeadingHiddenBy: model.lineHeadingHiddenBy,
-		lineRanges: state.lineRanges as SoTFocusBlockResolverState["lineRanges"],
+		lineRanges: state.lineRanges as FocusBlockResolverState["lineRanges"],
 	};
-	const visual = resolveSoTFocusVisualState({
+	const visual = resolveFocusVisualState({
 		sourceModeEnabled: false, plainTextViewEnabled: settings.plainTextView, ceImeMode: false,
 		blockHighlightEnabled: settings.blockHighlight, currentLineHighlightEnabled: settings.currentLine, nonFocusDimEnabled: settings.nonFocusDim,
 		selection: selection ? { anchor: selection.anchor, head: selection.head } : null,

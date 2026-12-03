@@ -1,5 +1,5 @@
-import { computeLineRanges, type LineRange } from "../../sot/line-ranges";
-import type { SoTLineModelState } from "../../sot/sot-line-model";
+import { computeLineRanges, type LineRange } from "./line-ranges";
+import type { LineModelState } from "./line-block-kinds";
 import { recomputeLineModel } from "./line-model";
 import { normalizeLinkLabel } from "./inline-links";
 import { computeLineDecoration } from "./line-decoration";
@@ -22,7 +22,7 @@ export interface SourceModel {
 	source: string;
 	lines: string[];
 	lineRanges: LineRange[];
-	lineModel: SoTLineModelState;
+	lineModel: LineModelState;
 	presentations: LinePresentation[];
 	decorations: BlockLineDecoration[];
 	blocks: SourceBlock[];
@@ -32,7 +32,7 @@ export interface GroupingInput {
 	source: string;
 	lines: readonly string[];
 	lineRanges: readonly LineRange[];
-	lineModel: SoTLineModelState;
+	lineModel: LineModelState;
 	settings: RenderSettings;
 }
 /** Decoration of one line under the settings (plain text view has none). Pure. */

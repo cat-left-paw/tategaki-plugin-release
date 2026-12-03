@@ -14,6 +14,7 @@ import { isValidAutoTcyBody } from "../../../shared/aozora-tcy";
 import type { DocumentBlock, DocumentUpdate, PmModeDocumentState } from "./document-state";
 import type { ChunkLayout, DisplayUpdate } from "./chunk-layout";
 import { definitionLabelRange } from "../source/line-decoration";
+import { domElementFactory, type PmModeElementFactory } from "./elements";
 
 export interface PmModeDecorationSettings {
 	readonly autoTcy: { readonly enabled: boolean; readonly minDigits: number; readonly maxDigits: number; readonly digitsOnly: boolean };
@@ -30,6 +31,8 @@ export interface PmModeDecorationHooks {
 	showCollapsePreview?(element: HTMLElement, pos: number): void;
 	/** A1e (E1): the pointer left `element`, or its icon was taken away: its preview goes (a preview that belongs to another icon stays). */
 	hideCollapsePreview?(element: HTMLElement): void;
+	/** 1.6.0 S3 (D-S3-2): makes the widgets' elements (`obsidian/` gives Obsidian's helper through `PmModeDisplayEnv.createElement`); without it, the DOM's own (`pm/elements.ts`). */
+	element?: PmModeElementFactory;
 }
 export const DEFAULT_DECORATION_SETTINGS: PmModeDecorationSettings = { autoTcy: { enabled: false, minDigits: 2, maxDigits: 4, digitsOnly: false }, writingMode: "vertical-rl" };
 
@@ -59,7 +62,7 @@ export function tailSpacerDecorations(doc: PMNode, extent: number, create: PmMod
  */
 export type PmModeTailSpacerFactory = (ownerDocument: Document, extent: number) => HTMLElement;
 const defaultTailSpacer: PmModeTailSpacerFactory = (ownerDocument, extent) => {
-	const spacer = ownerDocument.createElement("div");
+	const spacer = domElementFactory(ownerDocument, "div");
 	spacer.className = "tategaki-pm-tail-spacer";
 	spacer.setAttribute("aria-hidden", "true");
 	spacer.dataset.extent = String(extent);
@@ -103,7 +106,7 @@ export function decorationsForBlock(block: DocumentBlock, pmFrom: number, settin
 	if (dataset.headingFoldable === "1") {
 		const collapsed = dataset.headingCollapsed === "1", icon = foldIcon(collapsed, settings.writingMode);
 		out.push(Decoration.widget(pmFrom + 1, (view, getPos) => {
-			const toggle = view.dom.ownerDocument.createElement("span");
+			const toggle = (hooks.element ?? domElementFactory)(view.dom, "span");
 			toggle.className = "tategaki-md-heading-toggle";
 			toggle.dataset.headingToggle = "1";
 			toggle.setAttribute("role", "button");
@@ -122,7 +125,7 @@ export function decorationsForBlock(block: DocumentBlock, pmFrom: number, settin
 	if (dataset.mdKind === "task") {
 		const checked = dataset.taskChecked === "1";
 		out.push(Decoration.widget(pmFrom + 1, view => {
-			const box = view.dom.ownerDocument.createElement("span");
+			const box = (hooks.element ?? domElementFactory)(view.dom, "span");
 			box.className = "tategaki-md-task-box";
 			box.dataset.taskToggle = "1";
 			box.setAttribute("role", "checkbox");
@@ -143,7 +146,7 @@ export function decorationsForBlock(block: DocumentBlock, pmFrom: number, settin
 	}
 	if (dataset.mdKind === "heading" && dataset.headingCollapsed === "1") {
 		out.push(Decoration.widget(pmFrom + node.nodeSize - 1, (view, getPos) => {
-			const ellipsis = view.dom.ownerDocument.createElement("span");
+			const ellipsis = (hooks.element ?? domElementFactory)(view.dom, "span");
 			ellipsis.className = "tategaki-md-heading-ellipsis";
 			hooks.icon(ellipsis, "message-circle-more");
 			// A1e (E1): V's tooltip of the lines the heading hides (V:14249-14258). What it shows is read when the pointer comes (the icon is kept across updates that do not change the heading).

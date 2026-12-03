@@ -62,7 +62,7 @@ export interface SourceOwnerBinding {
 	canWrite?(): boolean;
 	readonly rangeDisplay: "custom-highlight" | "rect-layer";
 	/** `operation`: a refused key (Backspace, Delete, Enter) or a refused cut or paste (D-C-19) has no text kept on the input surface; a refused commit (none) has. */
-	notice(reason: Exclude<CommitReceipt, "committed"> | "mismatch", operation?: "key" | "clipboard"): void;
+	notice(this: void, reason: Exclude<CommitReceipt, "committed"> | "mismatch", operation?: "key" | "clipboard"): void;
 	/** 1.5.0 A2 (D-A2-6): a write took away what the display did not show as text (a folded section's lines, notations that show nothing): told once, after it was written. */
 	deleted?(info: DeletedDisplay): void;
 }

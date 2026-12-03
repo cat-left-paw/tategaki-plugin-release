@@ -25,3 +25,16 @@ B3（強調の読み方）で写したもの。Nyozeの別のcommit（新執筆�
 試験の元（Nyozeの`tests/e2e/page-viewer-window.spec.ts`の`auditPageViewerFrame`、`tests/e2e/helpers/pageColumnGapProbe.ts`）の写しは `tests/book-mode/b1a/audit.ts`（B1a spike）にある。CSS（frame・flow・両端揃え・VLB1・`break-before`・画像・見出しのorphans/widows）は`PageViewerWindowRoot.css`の`:798-1303`・`:1321-1340`・`:1354-1366`から、`styles.css`の書籍モードの欄へ写した（class名はこのpluginの`tategaki-book-*`）。
 
 Nyozeを元にしない、このpluginのfile: `book-pager.ts`（pager本体）、`flow-builder.ts`（ブロックを少しずつ足す）、`book-position.ts`（読んでいる位置を最初の字で持つ）、B2で足した`anchor-relocate.ts`（前後の字で位置を探し直す・tabの復元のstateの読み書き）、`auto-tcy.ts`（自動の縦中横）、`image-width.ts`（画像の幅）、`render-schedule.ts`（B1ラウンド2）。
+
+## 1.6.0 S3（2026-12-02、審査向けの整理）
+
+上の表の file のうち、1.6.0 S3 で書き換えたもの。動きは変えていない。file の頭の出所の注は変えていない。
+
+| 写し先（`src/preview/book/`） | 元 | Local changes |
+| --- | --- | --- |
+| `book-scrubber.ts` | 上の表の行 | 1.6.0 S3: scrubber の 4 つの div を Obsidian の窓の helper（`src/shared/dom-helpers.ts` の `windowDomHelpers(doc).createDiv()`）で作る |
+| `column-layout.ts` | 上の表の行 | 1.6.0 S3: 窓の型を `typeof window` に（`Window & typeof globalThis` と同じ型。型だけ） |
+
+## 1.6.0 S4（2026-12-03、審査向けの整理）
+
+上で`PageViewerWindowRoot.css`から`styles.css`の書籍モードの欄へ写した CSS のうち、1.6.0 S4 で書き換えたもの（審査が部分的な対応に数える property を減らす。見た目は変えていない）: flow の`hanging-punctuation`はやめた（Chromium は対応していない）。flow の`column-width`・`column-gap`の初期値はやめた（`column-layout.ts`が大きさを測る前に必ず inline で書く）。見せていない frame を隠すのは`clip-path: inset(50%)`から`clip: rect(0 0 0 0)`にした（frame は`position: absolute`で、`clip`も子へ引き継がれない。1.5.1 R10 の理由のまま）。

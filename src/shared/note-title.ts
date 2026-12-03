@@ -2,11 +2,11 @@ import type { MetadataCache, TFile } from "obsidian";
 
 /**
  * 1.5.0 A0 (D-A0-5): the title a Tategaki tab shows for a note. The frontmatter `title` if it has one, otherwise the file's name.
- * The current writing mode (`sot-wysiwyg-view.ts`) and the new writing mode (`pm-mode-view.ts`) both read it here; what the current one shows is as it was.
+ * The writing mode (`pm-mode-view.ts`) reads it here.
  * Only Obsidian's types are imported (nothing of Obsidian runs), so the tests load it as it is.
  */
 
-/** What the tab shows when a view has no note yet (the current writing mode's own fallback). */
+/** What the tab shows when a view has no note yet. */
 export const NOTE_TITLE_FALLBACK = "Tategaki";
 
 /** `frontmatter.title` as text: a string or a number as it is written, trimmed; nothing, or only white space, is no title (null). */

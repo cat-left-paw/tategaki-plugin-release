@@ -53,6 +53,8 @@ export interface PmModeCommandHost {
 	/** 1.5.0 A3c: the paragraph plain editing's field is open (the commands that change the note's lines or its history are not used meanwhile: §6), and the button and the command that open and close it. */
 	plainEditActive?(): boolean;
 	togglePlainEdit?(): void;
+	/** 1.6.0 S1 round 1 (D-S1R-1): the plain-text display is on (the paragraph plain editing's button is not pressed then). */
+	plainTextViewActive?(): boolean;
 }
 
 /** The commands that need the input surface to be ready (nothing composing, committing or held): they replace the view, write the note, or move the selection the surface holds. */
@@ -72,16 +74,18 @@ const NOTATION_COMMANDS: ReadonlySet<string> = new Set<NotationId>(["link", "rub
 
 /** Why a command cannot be used now: the words for a label or a notice, and whether the reason is that there is no selection (the toolbar's label leaves that one out: A1f). */
 export interface PmModeDisabled { readonly reason: string; readonly noSelection: boolean }
-type DisabledHost = Pick<PmModeCommandHost, "documentActionStatus" | "canWriteNote" | "hasNote" | "inlineFormatReading" | "blockCommandReading" | "notationReading" | "plainEditActive">;
+type DisabledHost = Pick<PmModeCommandHost, "documentActionStatus" | "canWriteNote" | "hasNote" | "inlineFormatReading" | "blockCommandReading" | "notationReading" | "plainEditActive" | "plainTextViewActive">;
 /** 1.5.0 A3c (§6): the commands the paragraph plain editing's field does not allow while it is open (they would change the lines it holds, or the history under it): the formats, the blocks and lists, the ruby, tate-chu-yoko, the link, the format clearing, Undo, Redo and Select all. */
 const BLOCKED_BY_PLAIN_EDIT: ReadonlySet<string> = new Set(["undo", "redo", "selectAll"]);
 
 /**
  * Why a command cannot be used now, in words for a label (null: it can), and the kind of the reason. The writing direction, the display settings, the outline, the ruby display, the Typewriter menu and the
- * plain-text display and the toolbar display menu change a setting and nothing in the note or the surface, so they are always available (the writing direction button already worked during a composition).
+ * toolbar display menu change a setting and nothing in the note or the surface, so they are always available (the writing direction button already worked during a composition). The plain-text display is too,
+ * except while the paragraph plain editing's field is open (1.6.0 S1 round 1, D-S1R-1: the two are not on together; the field is open on the display the plain-text display would replace).
  */
 export function pmModeCommandDisabled(host: DisabledHost, command: string, strict = false): PmModeDisabled | null {
 	const other = (reason: string): PmModeDisabled => ({ reason, noSelection: false });
+	if (command === "plainTextView") return host.plainEditActive?.() === true ? other(t("pm.command.disabled.plainEdit")) : null;
 	const inline = Object.prototype.hasOwnProperty.call(INLINE_COMMAND, command) ? INLINE_COMMAND[command] : null;
 	const block = BLOCK_COMMANDS.has(command) ? command as BlockCommandId : null;
 	const notation = NOTATION_COMMANDS.has(command) ? command as NotationId : null;
@@ -93,6 +97,9 @@ export function pmModeCommandDisabled(host: DisabledHost, command: string, stric
 	if (status === "busy-flushing" && strict) return other(t("pm.command.disabled.committing"));
 	if (status === "recovery-required") return other(t("pm.command.disabled.retained"));
 	if (!host.hasNote()) return other(t("pm.command.disabled.noNote"));
+	// (D-S1R-1: the paragraph plain editing's button is not pressed in the plain-text display: the field does not open there, and the shared toolbar has disabled it there since A3c, with no reason told. Its command
+	// `pm-plain-edit-toggle` is as it was: in the plain-text display it tells why, and where a field is open it closes it)
+	if (command === "sourceMode" && host.plainTextViewActive?.() === true) return other(t("pm.command.disabled.plainTextView"));
 	const plainEdit = host.plainEditActive?.() === true;
 	if (plainEdit && (BLOCKED_BY_PLAIN_EDIT.has(command) || inline || block || notation)) return other(t("pm.command.disabled.plainEdit"));
 	// (the button that closes the field is available where it is open; the one that opens it needs a note that can be written)

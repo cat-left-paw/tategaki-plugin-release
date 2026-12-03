@@ -3,7 +3,7 @@
 //   them, the lines that are its own: the depth of each list line (F4: `list-tree.ts`) and the tables it reads the way Obsidian does (F5, D-A3d-33: `obsidianTables`). Every place of the new mode that makes a line model calls this, so that the display, the edits' own checks and the tests see one
 //   model. The current writing mode is not touched.
 // Local changes: none (new).
-import { recomputeLineBlockKinds, type SoTLineModelState } from "../../sot/sot-line-model";
+import { recomputeLineBlockKinds, type LineModelState } from "./line-block-kinds";
 import { computeListDepths } from "./list-tree";
 
 export interface LineModelOptions {
@@ -12,7 +12,7 @@ export interface LineModelOptions {
 	readonly normalizeLinkLabel: (label: string) => string;
 }
 
-export function recomputeLineModel(options: LineModelOptions): SoTLineModelState {
+export function recomputeLineModel(options: LineModelOptions): LineModelState {
 	const model = recomputeLineBlockKinds({ lines: options.lines, collapsedHeadingLines: new Set(options.collapsedHeadingLines), normalizeLinkLabel: options.normalizeLinkLabel, obsidianTables: true });
 	model.lineListDepth = computeListDepths(options.lines, model);
 	return model;

@@ -1,6 +1,7 @@
 import { Modal, Notice, type App } from "obsidian";
 import { t } from "../../../shared/i18n";
 import type { InputSurface } from "./input-surface";
+import { windowDomHelpers } from "../../../shared/dom-helpers";
 
 /** K4 / E4: only the second request for the same cycle may ask to discard it. No elapsed-time inference. */
 export class PmModeCompositionRecovery {
@@ -69,9 +70,9 @@ class DiscardCompositionModal extends Modal {
 	constructor(app: App, private readonly decide: (confirmed: boolean) => void) { super(app); }
 	onOpen(): void {
 		this.titleEl.textContent = t("pm.recovery.title");
-		const doc = this.contentEl.ownerDocument, message = doc.createElement("p"), actions = doc.createElement("div");
+		const doc = this.contentEl.ownerDocument, message = windowDomHelpers(doc).createEl("p"), actions = windowDomHelpers(doc).createDiv();
 		message.textContent = t("pm.recovery.message");
-		const cancel = doc.createElement("button"), discard = doc.createElement("button");
+		const cancel = windowDomHelpers(doc).createEl("button"), discard = windowDomHelpers(doc).createEl("button");
 		cancel.textContent = t("pm.recovery.cancel");
 		discard.textContent = t("pm.recovery.discard"); discard.className = "mod-warning";
 		cancel.addEventListener("click", () => this.close());

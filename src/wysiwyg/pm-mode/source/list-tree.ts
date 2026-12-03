@@ -2,7 +2,7 @@
 // Origin: this repo, `input/source-list-outline.ts` (1.5.0 A3a): the tree core of a note's lists (the items of a line, the reading of a line for the outline, the tree of the items, the depth of an item), moved here for 1.5.0 A3d F4 so that the
 //   display model (`pm/document-state.ts`, `line-decoration.ts`) counts an item's depth the way the outline operations do (CommonMark's: an item belongs to the item above it when it is indented to that item's text), and not by its own blanks.
 // Local changes: the code is the same as it was in `source-list-outline.ts` (exported); `computeListDepths` is new. No `this`, no DOM.
-import type { SoTLineModelState } from "../../sot/sot-line-model";
+import type { LineModelState } from "./line-block-kinds";
 import { definitionLine } from "./line-decoration";
 
 const ITEM = /^([ \t]*)(?:([-+*])|(\d{1,9})([.)]))([ \t]+)(.*)$/;
@@ -148,7 +148,7 @@ const LEADS = "!#>[-+*_0123456789";
  * a folded section, the frontmatter, a single-line image or embed) or `normal`. It is the kind `computeLineDecoration` gives the line (the units compare the two over a corpus), told from the text and the line model alone, without
  * making a decoration, so that the whole note can be read at each update.
  */
-export function listBaseOf(text: string, index: number, model: SoTLineModelState): Base {
+export function listBaseOf(text: string, index: number, model: LineModelState): Base {
 	if (model.lineHeadingHiddenBy[index] !== null) return "part";
 	const kind = model.lineBlockKinds[index] ?? "normal";
 	if (kind === "math" || kind === "math-fence" || kind === "code" || kind === "code-fence" || kind === "frontmatter" || kind === "frontmatter-fence") return "part";
@@ -174,7 +174,7 @@ export function listBaseOf(text: string, index: number, model: SoTLineModelState
  * The depth the display gives each line of a note (A3d F4, D-A3d-25 and D-A3d-26): for a list item, the count of the items it belongs to (an item belongs to the item above it that it is indented to the text of; the tree the
  * outline operations read, "display" form: every line the display shows as a list line is an item); 0 for every other line. A list in a quote has no depth, as it never had. One pass over the note.
  */
-export function computeListDepths(lines: readonly string[], model: SoTLineModelState): number[] {
+export function computeListDepths(lines: readonly string[], model: LineModelState): number[] {
 	const depths = new Array<number>(lines.length).fill(0), bases: Base[] = [];
 	let any = false;
 	for (let i = 0; i < lines.length; i++) { const base = listBaseOf(lines[i], i, model); bases.push(base); if (base === "list") any = true; }

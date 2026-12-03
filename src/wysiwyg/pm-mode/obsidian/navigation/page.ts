@@ -7,7 +7,7 @@
 //   M3c round 2 (R2-7): `tail` (the tail spacer's extent, 0 without one) keeps a PageDown out of the spacer, with V's `clampSoTPageDownDelta` (sot-scroll-past-end.ts, a pure function):
 //   the scroll stops where the content ends. A PageUp, and any PageDown with no spacer (`tail` 0, which is every case outside Typewriter), are the plan as it was.
 import type { EditorView } from "../../pm/prosemirror";
-import { clampSoTPageDownDelta } from "../../../sot/sot-scroll-past-end";
+import { clampPageDownDelta } from "../scroll-past-end";
 import { readCaretRect } from "../display-geometry";
 import { partPositionAtPoint, positionAtPoint } from "./point";
 import type { SupportedEditorWritingMode } from "./writing-mode";
@@ -35,7 +35,7 @@ export function resolvePageScrollPlan(
 	const plan = resolveUnclampedPageScrollPlan(host, direction, writingMode);
 	if (direction !== 'pageDown' || !(tail > 0) || plan.delta === 0) return plan;
 	const vertical = plan.axis === 'vertical';
-	const delta = clampSoTPageDownDelta({
+	const delta = clampPageDownDelta({
 		scrollAxis: vertical ? 'y' : 'x', writingMode, proposedDelta: plan.delta, scrollPosition: plan.currentOffset,
 		scrollExtent: vertical ? host.scrollHeight : host.scrollWidth, clientExtent: vertical ? host.clientHeight : host.clientWidth, tailSpacerExtent: tail,
 	});
